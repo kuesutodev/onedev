@@ -9,8 +9,8 @@ import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.HashSet;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
@@ -30,6 +30,7 @@ import io.onedev.commons.utils.ExceptionUtils;
 import io.onedev.server.model.EmailAddress;
 import io.onedev.server.model.User;
 import io.onedev.server.model.support.administration.authenticator.Authenticated;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.persistence.TransactionService;
 import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.service.EmailAddressService;
@@ -73,6 +74,18 @@ public class DefaultAuthenticatingService extends AuthenticatingRealm implements
 		return token instanceof UsernamePasswordToken;
 	}
 
+	private void checkPasswordPolicy() {
+		if (SsoAccountHelper.isPasswordAuthenticationDisabled())
+			throw new AuthenticationException("Password authentication is disabled. Use a linked SSO account.");
+	}
+
+	@Override
+	protected void assertCredentialsMatch(AuthenticationToken token, AuthenticationInfo info) {
+		// Also enforce the policy when Shiro serves cached authentication information.
+		checkPasswordPolicy();
+		super.assertCredentialsMatch(token, info);
+	}
+
 	private User newUser(String userName, Authenticated authenticated, @Nullable String defaultGroupName) {
 		User user = new User();
 		user.setName(userName);
@@ -85,7 +98,6 @@ public class DefaultAuthenticatingService extends AuthenticatingRealm implements
 			emailAddress.setVerificationCode(null);
 			emailAddress.setOwner(user);
 			emailAddress.setPrimary(true);
-			emailAddress.setGit(true);
 			emailAddressService.create(emailAddress);
 
 			user.getEmailAddresses().add(emailAddress);
@@ -133,6 +145,7 @@ public class DefaultAuthenticatingService extends AuthenticatingRealm implements
 	@Override
 	protected final AuthenticationInfo doGetAuthenticationInfo(AuthenticationToken token) 
 			throws AuthenticationException {
+		checkPasswordPolicy();
 		return transactionService.call(() -> {
 			try {
 				var userName = normalizeUserName((String) token.getPrincipal());

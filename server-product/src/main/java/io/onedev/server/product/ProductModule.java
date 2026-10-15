@@ -9,6 +9,7 @@ import io.onedev.server.SubscriptionService;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.jetty.ServerConfigurator;
 import io.onedev.server.jetty.ServletConfigurator;
+import io.onedev.server.job.JobTerminalService;
 import io.onedev.server.persistence.HibernateConfig;
 import io.onedev.server.service.AuditService;
 import io.onedev.server.util.ProjectNameReservation;
@@ -34,6 +35,7 @@ public class ProductModule extends AbstractPluginModule {
 		bind(SubscriptionService.class).to(ProductSubscriptionService.class);
 		bind(AuditService.class).to(ProductAuditService.class);
 		bind(ChatService.class).to(ProductChatService.class);
+		bind(JobTerminalService.class).to(ProductJobTerminalService.class);
 		bind(MainMenuCustomization.class).to(ProductMainMenuCustomization.class);
 		Multibinder.newSetBinder(binder(), AdministrationMenuContribution.class);
 

@@ -5,17 +5,22 @@
 	<parent>
 		<groupId>io.onedev</groupId>
 		<artifactId>server-plugin</artifactId>
-		<version>14.1.9</version>
+		<version>16.9.1</version>
 	</parent>
 	<properties>
 		<moduleClass>io.onedev.server.plugin.sso.solana.SolanaModule</moduleClass>
 	</properties>
 	<dependencies>
+		<dependency>
+			<groupId>org.apache.wicket</groupId>
+			<artifactId>wicket-tester</artifactId>
+			<version>${wicket.version}</version>
+			<scope>test</scope>
+		</dependency>
 		<!-- BouncyCastle for Ed25519 signature verification -->
 		<dependency>
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcprov-jdk18on</artifactId>
-			<version>1.77</version>
 		</dependency>
 	</dependencies>
 </project>

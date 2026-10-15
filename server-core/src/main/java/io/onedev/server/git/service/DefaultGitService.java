@@ -27,8 +27,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReadWriteLock;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.apache.commons.lang3.SerializationUtils;
 import org.bouncycastle.openpgp.PGPSecretKeyRing;
@@ -51,8 +51,6 @@ import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.TagBuilder;
 import org.eclipse.jgit.lib.TreeFormatter;
-import org.eclipse.jgit.revwalk.LastCommitsOfChildren;
-import org.eclipse.jgit.revwalk.LastCommitsOfChildren.Value;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevTree;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -81,15 +79,18 @@ import io.onedev.server.cluster.ClusterTask;
 import io.onedev.server.event.ListenerRegistry;
 import io.onedev.server.event.project.DefaultBranchChanged;
 import io.onedev.server.event.project.RefUpdated;
+import io.onedev.server.exception.BadRequestException;
+import io.onedev.server.exception.NotFoundException;
 import io.onedev.server.git.BlameBlock;
 import io.onedev.server.git.Blob;
 import io.onedev.server.git.BlobContent;
 import io.onedev.server.git.BlobEdits;
 import io.onedev.server.git.BlobIdent;
 import io.onedev.server.git.BlobIdentFilter;
-import io.onedev.server.git.CommandUtils;
 import io.onedev.server.git.GitTask;
 import io.onedev.server.git.GitUtils;
+import io.onedev.server.git.LastCommitsOfChildren;
+import io.onedev.server.git.LastCommitsOfChildren.Value;
 import io.onedev.server.git.Submodule;
 import io.onedev.server.git.command.BlameCommand;
 import io.onedev.server.git.command.GetRawCommitCommand;
@@ -99,10 +100,8 @@ import io.onedev.server.git.command.LogCommand;
 import io.onedev.server.git.command.LogCommit;
 import io.onedev.server.git.command.RevListCommand;
 import io.onedev.server.git.command.RevListOptions;
-import io.onedev.server.git.exception.NotFileException;
 import io.onedev.server.git.exception.NotTreeException;
 import io.onedev.server.git.exception.ObjectAlreadyExistsException;
-import io.onedev.server.git.exception.ObjectNotFoundException;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.support.code.BranchProtection;
 import io.onedev.server.persistence.SessionService;
@@ -116,6 +115,8 @@ public class DefaultGitService implements GitService, Serializable {
 	private static final Logger logger = LoggerFactory.getLogger(DefaultGitService.class);
 	
 	private static final int LAST_COMMITS_CACHE_THRESHOLD = 1000;
+
+	private static final int LAST_COMMITS_CACHE_VERSION = 3;
 	
 	private final ProjectService projectService;
 	
@@ -454,10 +455,10 @@ public class DefaultGitService implements GitService, Serializable {
 			String sourceProjectPath, String... refSpecs) {
 		String sourceActiveServer = projectService.getActiveServer(sourceProjectId, true);
 		if (sourceActiveServer.equals(clusterService.getLocalServerAddress())) {
-			Commandline git = CommandUtils.newGit();
+			Commandline git = GitUtils.newGit();
 			fetch(git, targetProjectId, getGitDir(sourceProjectId).getAbsolutePath(), refSpecs);
 		} else {
-			CommandUtils.callWithClusterCredential(git -> {
+			GitUtils.callWithClusterCredential(git -> {
 				String remoteUrl = clusterService.getServerUrl(sourceActiveServer) 
 						+ "/" + sourceProjectPath;
 				fetch(git, targetProjectId, remoteUrl, refSpecs);
@@ -468,7 +469,7 @@ public class DefaultGitService implements GitService, Serializable {
 	
 	private void fetch(Commandline git, Long projectId, String remoteUrl, String... refSpecs) {
 		git.workingDir(getGitDir(projectId));
-		git.addArgs("fetch", "--quiet", remoteUrl);
+		git.args("fetch", "--quiet", remoteUrl);
 		git.addArgs(refSpecs);
 		git.execute(newInfoLogger(), newErrorLogger()).checkReturnCode();
 	}
@@ -486,9 +487,9 @@ public class DefaultGitService implements GitService, Serializable {
 			
 			// Do not optimize to push to local directory when source and target are on same host, as otherwise
 			// environments in git pre/post receive hooks will not be set
-			CommandUtils.callWithClusterCredential(git -> {
+			GitUtils.callWithClusterCredential(git -> {
 				git.workingDir(getGitDir(sourceProjectId));
-				git.addArgs("push", "--quiet", clusterService.getServerUrl(targetActiveServer) + "/" + targetProjectPath);
+				git.args("push", "--quiet", clusterService.getServerUrl(targetActiveServer) + "/" + targetProjectPath);
 				git.addArgs(sourceRev + ":" + targetRev);
 				git.execute(newInfoLogger(), newErrorLogger()).checkReturnCode();
 				return null;
@@ -509,12 +510,12 @@ public class DefaultGitService implements GitService, Serializable {
 		runOnProjectServer(sourceProjectId, () -> {
 			String targetActiveServer = projectService.getActiveServer(targetProjectId, true);
 
-			CommandUtils.callWithClusterCredential((GitTask<Void>) git -> {
+			GitUtils.callWithClusterCredential((GitTask<Void>) git -> {
 				git.workingDir(getGitDir(sourceProjectId));
 				
 				String remoteUrl = clusterService.getServerUrl(targetActiveServer) + "/" + targetProjectPath;						
 				AtomicReference<String> remoteCommitId = new AtomicReference<>(null);
-				git.addArgs("ls-remote", remoteUrl, "HEAD", targetRef);
+				git.args("ls-remote", remoteUrl, "HEAD", targetRef);
 				git.execute(new LineConsumer() {
 
 					@Override
@@ -749,7 +750,7 @@ public class DefaultGitService implements GitService, Serializable {
 						String nonExistPath = currentOldPaths.iterator().next();
 						if (parentPath != null)
 							nonExistPath = parentPath + "/" + nonExistPath;
-						throw new ObjectNotFoundException("Unable to find path " + nonExistPath);
+						throw new NotFoundException("Unable to find path " + nonExistPath);
 					}
 
 					if (!currentNewBlobs.isEmpty()) {
@@ -937,16 +938,10 @@ public class DefaultGitService implements GitService, Serializable {
 							ObjectId blobId = treeWalk.getObjectId(0);
 							if (blobIdent.isGitLink()) {
 								String url = getSubmodules().get(blobIdent.path);
-								if (url == null) {
-									logger.error("Unable to find submodule (revision: {}, path: {})",
-											revId.name(), path);
-									blob = new Blob(blobIdent, blobId, treeWalk.getObjectReader());
-								} else {
-									String hash = blobId.name();
-									blob = new Blob(blobIdent, blobId, new Submodule(url, hash).toString().getBytes());
-								}
+								String hash = blobId.name();
+								blob = new Blob(blobIdent, blobId, new Submodule(url, hash).toString().getBytes());
 							} else if (blobIdent.isTree()) {
-								throw new NotFileException("Path '" + blobIdent.path + "' is a tree");
+								throw new BadRequestException("Path '" + blobIdent.path + "' is a tree");
 							} else {
 								blob = new Blob(blobIdent, blobId, treeWalk.getObjectReader());
 							}
@@ -1247,14 +1242,23 @@ public class DefaultGitService implements GitService, Serializable {
 			
 			final Set<ObjectId> commitIds = new HashSet<>(); 
 			
-			lock.readLock().lock();
+			lock.writeLock().lock();
 			try {
-				if (cacheDir.exists()) {
-					for (String each: cacheDir.list()) 
+				File versionFile = new File(cacheDir, "version.txt");
+				String version = String.valueOf(LAST_COMMITS_CACHE_VERSION);
+				if (!versionFile.exists()
+						|| !FileUtils.readFileToString(versionFile, StandardCharsets.UTF_8).trim().equals(version)) {
+					FileUtils.cleanDir(cacheDir);
+					FileUtils.writeFile(versionFile, version, StandardCharsets.UTF_8);
+				}
+				for (String each: cacheDir.list()) {
+					if (!each.equals(versionFile.getName()))
 						commitIds.add(ObjectId.fromString(each));
-				} 	
+				}
+			} catch (IOException e) {
+				throw new RuntimeException(e);
 			} finally {
-				lock.readLock().unlock();
+				lock.writeLock().unlock();
 			}
 			
 			LastCommitsOfChildren.Cache cache;

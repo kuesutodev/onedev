@@ -5,8 +5,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-import javax.validation.Constraint;
-import javax.validation.Payload;
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
 
 import io.onedev.server.validation.validator.AgentQueryValidator;
 
@@ -15,7 +15,7 @@ import io.onedev.server.validation.validator.AgentQueryValidator;
 @Constraint(validatedBy=AgentQueryValidator.class) 
 public @interface AgentQuery {
 	
-	boolean forExecutor() default true;
+	boolean forRunner() default true;
 	
     String message() default "";
 

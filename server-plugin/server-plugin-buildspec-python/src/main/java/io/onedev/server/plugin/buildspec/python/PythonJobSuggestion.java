@@ -26,10 +26,9 @@ import io.onedev.server.buildspec.job.trigger.BranchUpdateTrigger;
 import io.onedev.server.buildspec.job.trigger.PullRequestUpdateTrigger;
 import io.onedev.server.buildspec.step.CheckoutStep;
 import io.onedev.server.buildspec.step.CommandStep;
-import io.onedev.server.buildspec.step.GenerateChecksumStep;
 import io.onedev.server.buildspec.step.SetBuildVersionStep;
 import io.onedev.server.buildspec.step.SetupCacheStep;
-import io.onedev.server.buildspec.step.commandinterpreter.ShellInterpreter;
+import io.onedev.server.buildspec.step.commandinterpreter.PosixInterpreter;
 import io.onedev.server.git.Blob;
 import io.onedev.server.git.BlobIdent;
 import io.onedev.server.model.Project;
@@ -76,9 +75,10 @@ public class PythonJobSuggestion implements JobSuggestion {
 	private SetupCacheStep newPipCacheSetupStep() {
 		var setupCache = new SetupCacheStep();
 		setupCache.setName("set up dependency cache");
-		setupCache.setKey("pip_cache_@file:checksum@");
+		setupCache.setKey("pip_cache");
+
+		setupCache.setChecksumFiles("requirements.txt setup.py setup.cfg pyproject.toml");
 		setupCache.setPaths(Lists.newArrayList("/root/.cache/pip"));
-		setupCache.getLoadKeys().add("pip_cache");
 		return setupCache;
 	}
 	
@@ -88,9 +88,10 @@ public class PythonJobSuggestion implements JobSuggestion {
 			command = prefix + "pytest --cov --junitxml=./pytest-result.xml\n";
 		else
 			command = prefix + "coverage run -m unittest\n";
-		return command + 
+		return "test_status=0\n" + command.stripTrailing() + " || test_status=$?\n" +
 				prefix + "coverage xml\n" +
-				"#" + prefix + "ruff check --exit-zero --output-format=json --output-file=ruff-result.json --exclude=.git";
+				"#" + prefix + "ruff check --no-fix --exit-zero --output-format=json --output-file=ruff-result.json --exclude=.git\n" +
+				"exit $test_status";
 	}
 	
 	private String getCoveragePackage(boolean withPytest) {
@@ -99,20 +100,13 @@ public class PythonJobSuggestion implements JobSuggestion {
 	
 	private CommandStep newPipBuildAndTestStep(String dependencyInstallCommand, boolean withPytest) {
 		CommandStep buildAndTest = new CommandStep();
-		var interpreter = new ShellInterpreter();
+		var interpreter = new PosixInterpreter();
+		interpreter.setShell("bash");
 		buildAndTest.setInterpreter(interpreter);
 		buildAndTest.setName("build and test");
 		buildAndTest.setImage("python");
 		interpreter.setCommands("set -e\n" + dependencyInstallCommand + "\n" + "pip install " + getCoveragePackage(withPytest) + " ruff\n" + getCoverageAndRuffCommand(withPytest, ""));
 		return buildAndTest;
-	}
-	
-	private GenerateChecksumStep newChecksumGenerateStep(String files) {
-		var generateChecksum = new GenerateChecksumStep();
-		generateChecksum.setName("generate dependency checksum");
-		generateChecksum.setFiles(files);
-		generateChecksum.setTargetFile("checksum");
-		return generateChecksum;
 	}
 	
 	@Nullable
@@ -189,12 +183,12 @@ public class PythonJobSuggestion implements JobSuggestion {
 			Blob blob;
 			if ((blob = project.getBlob(new BlobIdent(commitId.name(), "tox.ini", FileMode.TYPE_FILE), false)) != null) {
 				var job = newJob();
-				job.getSteps().add(newChecksumGenerateStep("tox.ini"));
 				var setupCache = new SetupCacheStep();
 				setupCache.setName("set up dependency cache");
-				setupCache.setKey("tox_cache_@file:checksum@");
+				setupCache.setKey("tox_cache");
+		
+				setupCache.setChecksumFiles("tox.ini");
 				setupCache.setPaths(Lists.newArrayList(".tox"));
-				setupCache.getLoadKeys().add("tox_cache");
 				job.getSteps().add(setupCache);
 
 				CommandStep buildAndTest = new CommandStep();
@@ -208,22 +202,24 @@ public class PythonJobSuggestion implements JobSuggestion {
 				jobs.add(job);
 			} else if ((blob = project.getBlob(new BlobIdent(commitId.name(), "poetry.lock", FileMode.TYPE_FILE), false)) != null) {
 				var job = newJob();
-				job.getSteps().add(newChecksumGenerateStep("poetry.lock"));
 
 				var setupCache = new SetupCacheStep();
 				setupCache.setName("set up dependency cache");
-				setupCache.setKey("poetry_cache_@file:checksum@");
+				setupCache.setKey("poetry_cache");
+		
+				setupCache.setChecksumFiles("poetry.lock");
 				setupCache.setPaths(Lists.newArrayList("/root/.cache/pypoetry"));
-				setupCache.getLoadKeys().add("poetry_cache");
 				job.getSteps().add(setupCache);
 
 				var pyproject = project.getBlob(new BlobIdent(commitId.name(), "pyproject.toml", FileMode.TYPE_FILE), false);
 				var pyprojectToml = pyproject != null ? new Toml().read(pyproject.getText().getContent()) : null;
-				if (pyprojectToml != null && pyprojectToml.getString("tool.poetry.version") != null) {
+				var versionProperty = pyprojectToml != null && pyprojectToml.getString("project.version") != null
+						? "project.version" : "tool.poetry.version";
+				if (pyprojectToml != null && pyprojectToml.getString(versionProperty) != null) {
 					CommandStep detectBuildVersion = new CommandStep();
 					detectBuildVersion.setName("detect build version");
 					detectBuildVersion.setImage("1dev/yq:1.0.0");
-					detectBuildVersion.getInterpreter().setCommands("yq '.tool.poetry.version' pyproject.toml > buildVersion");
+					detectBuildVersion.getInterpreter().setCommands("yq '." + versionProperty + "' pyproject.toml > buildVersion");
 					job.getSteps().add(detectBuildVersion);
 
 					SetBuildVersionStep setBuildVersion = new SetBuildVersionStep();
@@ -258,18 +254,10 @@ public class PythonJobSuggestion implements JobSuggestion {
 				jobs.add(job);
 			} else if ((blob = project.getBlob(new BlobIdent(commitId.name(), "pyproject.toml", FileMode.TYPE_FILE), false)) != null) {
 				var job = newJob();
-				var dependencyFiles = "pyproject.toml";
 				var setupPy = project.getBlob(new BlobIdent(commitId.name(), "setup.py", FileMode.TYPE_FILE), false);
-				if (setupPy != null)
-					dependencyFiles += " setup.py";
 				var setupCfg = project.getBlob(new BlobIdent(commitId.name(), "setup.cfg", FileMode.TYPE_FILE), false);
-				if (setupCfg != null)
-					dependencyFiles += " setup.cfg";
 				var requirements = project.getBlob(new BlobIdent(commitId.name(), "requirements.txt", FileMode.TYPE_FILE), false);
-				if (requirements != null)
-					dependencyFiles += " requirements.txt";
 
-				job.getSteps().add(newChecksumGenerateStep(dependencyFiles));
 				job.getSteps().add(newPipCacheSetupStep());
 
 				var blobContent = blob.getText().getContent();
@@ -309,15 +297,9 @@ public class PythonJobSuggestion implements JobSuggestion {
 				jobs.add(job);
 			} else if ((blob = project.getBlob(new BlobIdent(commitId.name(), "setup.py", FileMode.TYPE_FILE), false)) != null) {
 				var job = newJob();
-				var dependencyFiles = "setup.py";
 				var setupCfg = project.getBlob(new BlobIdent(commitId.name(), "setup.cfg", FileMode.TYPE_FILE), false);
-				if (setupCfg != null)
-					dependencyFiles += " setup.cfg";
 				var requirements = project.getBlob(new BlobIdent(commitId.name(), "requirements.txt", FileMode.TYPE_FILE), false);
-				if (requirements != null)
-					dependencyFiles += " requirements.txt";
-				
-				job.getSteps().add(newChecksumGenerateStep(dependencyFiles));
+
 				job.getSteps().add(newPipCacheSetupStep());
 
 				var blobContent = blob.getText().getContent();
@@ -340,7 +322,6 @@ public class PythonJobSuggestion implements JobSuggestion {
 				jobs.add(job);
 			} else if ((blob = project.getBlob(new BlobIdent(commitId.name(), "requirements.txt", FileMode.TYPE_FILE), false)) != null) {
 				var job = newJob();
-				job.getSteps().add(newChecksumGenerateStep("requirements.txt"));
 				job.getSteps().add(newPipCacheSetupStep());
 
 				var withPytest = blob.getText().getContent().contains("pytest");
@@ -351,13 +332,13 @@ public class PythonJobSuggestion implements JobSuggestion {
 				jobs.add(job);
 			} else if ((blob = project.getBlob(new BlobIdent(commitId.name(), "environment.yml", FileMode.TYPE_FILE), false)) != null) {
 				var job = newJob();
-				job.getSteps().add(newChecksumGenerateStep("environment.yml"));
 
 				var setupCache = new SetupCacheStep();
 				setupCache.setName("set up dependency cache");
-				setupCache.setKey("conda_cache_@file:checksum@");
+				setupCache.setKey("conda_cache");
+		
+				setupCache.setChecksumFiles("environment.yml");
 				setupCache.setPaths(Lists.newArrayList("/root/miniconda3/envs"));
-				setupCache.getLoadKeys().add("conda_cache");
 				job.getSteps().add(setupCache);
 
 				var blobContent = blob.getText().getContent();
@@ -366,7 +347,9 @@ public class PythonJobSuggestion implements JobSuggestion {
 				CommandStep buildAndTest = new CommandStep();
 				buildAndTest.setName("build and test");
 				buildAndTest.setImage("1dev/conda:1.0.4");
-				buildAndTest.setInterpreter(new ShellInterpreter());
+				var interpreter = new PosixInterpreter();
+				interpreter.setShell("bash");
+				buildAndTest.setInterpreter(interpreter);
 				String commands = "" +
 						"set -e\n" +
 						"source /root/.bashrc\n" +

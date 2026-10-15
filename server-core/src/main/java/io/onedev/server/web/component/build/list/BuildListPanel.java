@@ -41,8 +41,7 @@ import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.markup.repeater.Item;
 import org.apache.wicket.markup.repeater.OddEvenItem;
-import org.apache.wicket.markup.repeater.RepeatingView;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
@@ -102,13 +101,14 @@ import io.onedev.server.web.component.modal.confirm.ConfirmModalPanel;
 import io.onedev.server.web.component.project.selector.ProjectSelector;
 import io.onedev.server.web.component.revision.RevisionSelector;
 import io.onedev.server.web.component.savedquery.SavedQueriesClosed;
+import io.onedev.server.web.component.savedquery.SavedQueriesLink;
 import io.onedev.server.web.component.savedquery.SavedQueriesOpened;
 import io.onedev.server.web.component.sortedit.SortEditPanel;
 import io.onedev.server.web.component.stringchoice.StringMultiChoice;
 import io.onedev.server.web.page.builds.BuildListPage;
 import io.onedev.server.web.page.project.blob.ProjectBlobPage;
 import io.onedev.server.web.page.project.builds.ProjectBuildsPage;
-import io.onedev.server.web.page.project.builds.detail.dashboard.BuildDashboardPage;
+import io.onedev.server.web.page.project.builds.detail.BuildDefaultPage;
 import io.onedev.server.web.page.project.pullrequests.detail.activities.PullRequestActivitiesPage;
 import io.onedev.server.web.util.Cursor;
 import io.onedev.server.web.util.LoadableDetachableDataProvider;
@@ -134,7 +134,6 @@ public abstract class BuildListPanel extends Panel {
 		
 	};
 	
-	private Component countLabel;
 	
 	private DataTable<Build, Void> buildsTable;
 	
@@ -224,7 +223,6 @@ public abstract class BuildListPanel extends Panel {
 	
 	private void doQuery(AjaxRequestTarget target) {
 		buildsTable.setCurrentPage(0);
-		target.add(countLabel);
 		target.add(body);
 		if (selectionColumn != null)
 			selectionColumn.getSelections().clear();
@@ -237,7 +235,7 @@ public abstract class BuildListPanel extends Panel {
 	protected void onInitialize() {
 		super.onInitialize();
 
-		add(new AjaxLink<Void>("showSavedQueries") {
+		add(new SavedQueriesLink("showSavedQueries") {
 
 			@Override
 			public void onEvent(IEvent<?> event) {
@@ -250,7 +248,7 @@ public abstract class BuildListPanel extends Panel {
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(getQuerySaveSupport() != null && !getQuerySaveSupport().isSavedQueriesVisible());
+				setVisible(getQuerySaveSupport() != null);
 			}
 
 			@Override
@@ -279,7 +277,7 @@ public abstract class BuildListPanel extends Panel {
 				if (!querySubmitted)
 					tag.put("data-tippy-content", _T("Query not submitted"));
 				else if (queryModel.getObject() == null)
-					tag.put("data-tippy-content", _T("Can not save malformed query"));
+					tag.put("data-tippy-content", _T("Cannot save malformed query"));
 			}
 
 			@Override
@@ -314,7 +312,7 @@ public abstract class BuildListPanel extends Panel {
 								for (IModel<Build> each: selectionColumn.getSelections()) {
 									Build build = each.getObject();
 									if (build.isFinished()) {
-										errorMessage = MessageFormat.format(_T("Build #{0} already finished"), build.getNumber());
+										errorMessage = MessageFormat.format(_T("Build #{0} already finished"), String.valueOf(build.getNumber()));
 										break;
 									} 
 								}
@@ -386,7 +384,7 @@ public abstract class BuildListPanel extends Panel {
 								for (IModel<Build> each: selectionColumn.getSelections()) {
 									Build build = each.getObject();
 									if (!build.isFinished()) {
-										errorMessage = MessageFormat.format(_T("Build #{0} not finished yet"), build.getNumber());
+										errorMessage = MessageFormat.format(_T("Build #{0} not finished yet"), String.valueOf(build.getNumber()));
 										break;
 									} 
 								}
@@ -472,7 +470,6 @@ public abstract class BuildListPanel extends Panel {
 											}												
 										});
 
-										target.add(countLabel);
 										target.add(body);
 										selectionColumn.getSelections().clear();
 									}
@@ -532,7 +529,7 @@ public abstract class BuildListPanel extends Panel {
 								for (Iterator<Build> it = (Iterator<Build>) dataProvider.iterator(0, buildsTable.getItemCount()); it.hasNext();) { 
 									Build build = it.next();
 									if (build.isFinished()) {
-										errorMessage = MessageFormat.format(_T("Build #{0} already finished"), build.getNumber());
+										errorMessage = MessageFormat.format(_T("Build #{0} already finished"), String.valueOf(build.getNumber()));
 										break;
 									}
 								}
@@ -605,7 +602,7 @@ public abstract class BuildListPanel extends Panel {
 								for (Iterator<Build> it = (Iterator<Build>) dataProvider.iterator(0, buildsTable.getItemCount()); it.hasNext();) { 
 									Build build = it.next();
 									if (!build.isFinished()) {
-										errorMessage = MessageFormat.format(_T("Build #{0} not finished yet"), build.getNumber());
+										errorMessage = MessageFormat.format(_T("Build #{0} not finished yet"), String.valueOf(build.getNumber()));
 										break;
 									}
 								}
@@ -691,19 +688,18 @@ public abstract class BuildListPanel extends Panel {
 											}												
 										});
 										dataProvider.detach();
-										target.add(countLabel);
 										target.add(body);
 										selectionColumn.getSelections().clear();
 									}
 									
 									@Override
 									protected String getConfirmMessage() {
-										return _T("Type <code>yes</code> below to delete all queried builds");
+										return _T("Type <code>delete ALL builds</code> below to delete all queried builds");
 									}
 									
 									@Override
 									protected String getConfirmInput() {
-										return "yes";
+										return "delete ALL builds";
 									}
 									
 								};
@@ -790,8 +786,8 @@ public abstract class BuildListPanel extends Panel {
 				form.add(new AjaxButton("save") {
 
 					@Override
-					protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-						super.onSubmit(target, form);
+					protected void onSubmit(AjaxRequestTarget target) {
+						super.onSubmit(target);
 						if (getProject() != null) {
 							var oldAuditContent = VersionedXmlDoc.fromBean(getProject().getBuildSetting().getListParams(true)).toXML();
 							getProject().getBuildSetting().setListParams(listParams);
@@ -864,7 +860,7 @@ public abstract class BuildListPanel extends Panel {
 					public void setObject(EntityQuery<Build> object) {
 						BuildListPanel.this.getFeedbackMessages().clear();
 						queryStringModel.setObject(object.toString());
-						var target = RequestCycle.get().find(AjaxRequestTarget.class);
+						var target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 						target.add(queryInput);
 						doQuery(target);
 					}
@@ -909,7 +905,7 @@ public abstract class BuildListPanel extends Panel {
 							query = new BuildQuery();
 						query.setSorts(object);
 						queryStringModel.setObject(query.toString());
-						AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class);
+						AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 						target.add(queryInput);
 						doQuery(target);
 					}
@@ -925,7 +921,7 @@ public abstract class BuildListPanel extends Panel {
 			extraActionsView.add(renderer.render(extraActionsView.newChildId()));
 		
 		queryInput = new TextField<String>("input", queryStringModel);
-		queryInput.add(new BuildQueryBehavior(new AbstractReadOnlyModel<Project>() {
+		queryInput.add(new BuildQueryBehavior(new IModel<Project>() {
 
 			@Override
 			public Project getObject() {
@@ -940,6 +936,11 @@ public abstract class BuildListPanel extends Panel {
 				querySubmitted = StringUtils.trimToEmpty(queryStringModel.getObject())
 						.equals(StringUtils.trimToEmpty(inputContent));
 				target.add(saveQueryLink);
+			}
+			
+			@Override
+			protected boolean isSelectOnFocus() {
+				return true;
 			}
 			
 		});
@@ -958,8 +959,8 @@ public abstract class BuildListPanel extends Panel {
 		queryForm.add(new AjaxButton("submit") {
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				super.onSubmit(target);
 				BuildListPanel.this.getFeedbackMessages().clear();
 				doQuery(target);
 			}
@@ -1020,21 +1021,6 @@ public abstract class BuildListPanel extends Panel {
 			});
 		}
 
-		add(countLabel = new Label("count", new AbstractReadOnlyModel<String>() {
-			@Override
-			public String getObject() {
-				if (dataProvider.size() > 1)
-					return MessageFormat.format(_T("found {0} builds"), dataProvider.size());
-				else
-					return _T("found 1 build");					
-			}
-		}) {
-			@Override
-			protected void onConfigure() {
-				super.onConfigure();
-				setVisible(dataProvider.size() != 0);
-			}
-		}.setOutputMarkupPlaceholderTag(true));
 		
 		dataProvider = new LoadableDetachableDataProvider<>() {
 
@@ -1103,7 +1089,7 @@ public abstract class BuildListPanel extends Panel {
 				Long buildId = build.getId();
 
 				WebMarkupContainer link = new ActionablePageLink("link",
-						BuildDashboardPage.class, BuildDashboardPage.paramsOf(build)) {
+						BuildDefaultPage.class, BuildDefaultPage.paramsOf(build)) {
 
 					@Override
 					protected void doBeforeNav(AjaxRequestTarget target) {
@@ -1126,15 +1112,17 @@ public abstract class BuildListPanel extends Panel {
 					}
 
 				}));
-				link.add(new Label("summary", new AbstractReadOnlyModel<String>() {
+				link.add(new Label("caption", new IModel<String>() {
 
 					@Override
 					public String getObject() {
-						return rowModel.getObject().getSummary(getProject());
+						return rowModel.getObject().getCaption(getProject(), false);
 					}
 
 				}));
 				fragment.add(link);
+
+				fragment.add(new Label("number", rowModel.getObject().getReference().toString(getProject())));
 
 				fragment.add(new EntityLabelsPanel<>("labels", rowModel));
 
@@ -1162,7 +1150,7 @@ public abstract class BuildListPanel extends Panel {
 							Fragment fragment = new Fragment(componentId, "linkFrag", BuildListPanel.this);
 							PageParameters params = PullRequestActivitiesPage.paramsOf(build.getRequest());
 							Link<Void> link = new BookmarkablePageLink<Void>("link", PullRequestActivitiesPage.class, params);
-							link.add(new Label("label", MessageFormat.format(_T("pull request #{0}"), build.getRequest().getNumber())));
+							link.add(new Label("label", MessageFormat.format(_T("pull request #{0}"), String.valueOf(build.getRequest().getNumber()))));
 							fragment.add(link);
 							cellItem.add(fragment);
 						} else if (build.getBranch() != null) {
@@ -1194,7 +1182,7 @@ public abstract class BuildListPanel extends Panel {
 						}
 					} else {
 						if (build.getRequest() != null)
-							cellItem.add(new Label(componentId, MessageFormat.format(_T("pull request #{0}"), build.getRequest().getNumber())));
+							cellItem.add(new Label(componentId, MessageFormat.format(_T("pull request #{0}"), String.valueOf(build.getRequest().getNumber()))));
 						else if (build.getBranch() != null)
 							cellItem.add(new Label(componentId, MessageFormat.format(_T("branch {0}"), build.getBranch())));
 						else if (build.getTag() != null)
@@ -1269,7 +1257,7 @@ public abstract class BuildListPanel extends Panel {
 				Long buildId = build.getId();
 
 				Fragment fragment = new Fragment(componentId, "dateFrag", BuildListPanel.this);
-				fragment.add(new Label("name", new AbstractReadOnlyModel<String>() {
+				fragment.add(new Label("name", new IModel<String>() {
 
 					@Override
 					public String getObject() {
@@ -1293,7 +1281,14 @@ public abstract class BuildListPanel extends Panel {
 						return DateUtils.formatAge(rowModel.getObject().getStatusDate());
 					}
 
-				}));
+				}).add(new AttributeAppender("data-tippy-content", new LoadableDetachableModel<String>() {
+
+					@Override
+					protected String load() {
+						return DateUtils.formatDateTime(rowModel.getObject().getStatusDate());
+					}
+
+				})));
 				fragment.add(newBuildObserver(buildId));
 				fragment.setOutputMarkupId(true);
 				cellItem.add(fragment);
@@ -1301,7 +1296,7 @@ public abstract class BuildListPanel extends Panel {
 		});		
 		
 		body.add(buildsTable = new DefaultDataTable<>("builds", columns, dataProvider,
-				WebConstants.PAGE_SIZE, getPagingHistorySupport()));
+				WebConstants.PAGE_SIZE, getPagingHistorySupport(), true));
 		
 		setOutputMarkupId(true);
 	}

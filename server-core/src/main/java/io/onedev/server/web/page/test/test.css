@@ -1,5 +1,7 @@
-.chart {
-    width: 100%;
-    height: 400px;
-    margin: 20px 0;
+.test-page {
+	min-height: 100vh;
+	display: flex;
+	align-items: flex-end;
+	gap: 1rem;
+	padding: 1rem;
 }

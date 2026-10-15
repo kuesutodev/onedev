@@ -19,11 +19,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Size;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,6 +75,8 @@ public class Translate extends CommandHandler {
 
 	private static final Pattern VALID_TRANSLATION_PATTERN = Pattern.compile("^<a>(\\d+)</a>(.*)$");
 
+	private static final String NO_TRANSLATION_PREFIX = "nt:";
+
 	private static final int TRANSLATE_BATCH = 100;
 
 	private static final String ENV_BASE_URL = "OPENAI_BASE_URL";
@@ -124,117 +126,123 @@ public class Translate extends CommandHandler {
 
 			Set<String> scannedTranslationKeys = new TreeSet<>();
 
-			Files.walk(projectDir.toPath())
-					.filter(it -> it.toString().endsWith(".class"))
-					.forEach(it -> {
-						var classPath = it;
-						String relative = null;
-						var parentPath = classPath.getParent();
-						while (!parentPath.equals(projectDir.toPath())) {
-							if (parentPath.getFileName().toString().equals("classes")) {
-								relative = parentPath.relativize(classPath).toString();
-								break;
+			try (var paths = Files.walk(projectDir.toPath())) {
+				paths
+						.filter(it -> it.toString().endsWith(".class"))
+						.forEach(it -> {
+							var classPath = it;
+							String relative = null;
+							var parentPath = classPath.getParent();
+							while (!parentPath.equals(projectDir.toPath())) {
+								if (parentPath.getFileName().toString().equals("classes")) {
+									relative = parentPath.relativize(classPath).toString();
+									break;
+								}
+								parentPath = parentPath.getParent();
 							}
-							parentPath = parentPath.getParent();
-						}
 
-						if (relative != null && relative.startsWith("io/onedev/server/")) {
-							var className = StringUtils.substringBeforeLast(relative, ".").replace("/", ".");
-							if (!className.endsWith("Panel") && !className.endsWith("Page")
-									&& !className.endsWith("Behavior")) {
-								try {
-									var clazz = Class.forName(className);
-									var editable = clazz.getAnnotation(Editable.class);
-									if (editable != null) {
-										scannedTranslationKeys.add(EditableUtils.getDisplayName(clazz));
-										var group = EditableUtils.getGroup(clazz);
-										if (group != null)
-											scannedTranslationKeys.add(group);
-										var description = editable.description();
-										if (description.length() != 0) {
-											scannedTranslationKeys.add(description);
-										}
-									}
-									for (var method : clazz.getDeclaredMethods()) {
-										editable = method.getAnnotation(Editable.class);
+							if (relative != null && relative.startsWith("io/onedev/server/")) {
+								var className = StringUtils.substringBeforeLast(relative, ".").replace("/", ".");
+								if (!className.endsWith("Panel") && !className.endsWith("Page")
+										&& !className.endsWith("Behavior")) {
+									try {
+										var clazz = Class.forName(className);
+										var editable = clazz.getAnnotation(Editable.class);
 										if (editable != null) {
-											scannedTranslationKeys.add(EditableUtils.getDisplayName(method));
-											var group = EditableUtils.getGroup(method);
+											scannedTranslationKeys.add(EditableUtils.getDisplayName(clazz));
+											var group = EditableUtils.getGroup(clazz);
 											if (group != null)
 												scannedTranslationKeys.add(group);
 											var description = editable.description();
 											if (description.length() != 0) {
 												scannedTranslationKeys.add(description);
 											}
-											var placeholder = editable.placeholder();
-											if (placeholder.length() != 0) {
-												scannedTranslationKeys.add(placeholder);
+										}
+										for (var method : clazz.getDeclaredMethods()) {
+											editable = method.getAnnotation(Editable.class);
+											if (editable != null) {
+												scannedTranslationKeys.add(EditableUtils.getDisplayName(method));
+												var group = EditableUtils.getGroup(method);
+												if (group != null)
+													scannedTranslationKeys.add(group);
+												var description = editable.description();
+												if (description.length() != 0) {
+													scannedTranslationKeys.add(description);
+												}
+												var placeholder = editable.placeholder();
+												if (placeholder.length() != 0) {
+													scannedTranslationKeys.add(placeholder);
+												}
+												var topPlaceholder = editable.topPlaceholder();
+												if (topPlaceholder.length() != 0) {
+													scannedTranslationKeys.add(topPlaceholder);
+												}
 											}
-											var rootPlaceholder = editable.rootPlaceholder();
-											if (rootPlaceholder.length() != 0) {
-												scannedTranslationKeys.add(rootPlaceholder);
+											var notEmpty = method.getAnnotation(NotEmpty.class);
+											if (notEmpty != null && notEmpty.message().length() != 0) {
+												scannedTranslationKeys.add(notEmpty.message());
+											}
+											var notNull = method.getAnnotation(NotNull.class);
+											if (notNull != null && notNull.message().length() != 0) {
+												scannedTranslationKeys.add(notNull.message());
+											}
+											var size = method.getAnnotation(Size.class);
+											if (size != null && size.message().length() != 0) {
+												scannedTranslationKeys.add(size.message());
+											}
+											var metricIndicator = method.getAnnotation(MetricIndicator.class);
+											if (metricIndicator != null) {
+												if (metricIndicator.name().length() != 0)
+													scannedTranslationKeys.add(metricIndicator.name());
+												if (metricIndicator.group().length() != 0)
+													scannedTranslationKeys.add(metricIndicator.group());
 											}
 										}
-										var notEmpty = method.getAnnotation(NotEmpty.class);
-										if (notEmpty != null && notEmpty.message().length() != 0) {
-											scannedTranslationKeys.add(notEmpty.message());
+										if (clazz.isEnum()) {
+											for (var constant : clazz.getEnumConstants()) {
+												scannedTranslationKeys.add(TextUtils.getDisplayValue((Enum<?>) constant));
+											}
 										}
-										var notNull = method.getAnnotation(NotNull.class);
-										if (notNull != null && notNull.message().length() != 0) {
-											scannedTranslationKeys.add(notNull.message());
-										}
-										var size = method.getAnnotation(Size.class);
-										if (size != null && size.message().length() != 0) {
-											scannedTranslationKeys.add(size.message());
-										}
-										var metricIndicator = method.getAnnotation(MetricIndicator.class);
-										if (metricIndicator != null) {
-											if (metricIndicator.name().length() != 0)
-												scannedTranslationKeys.add(metricIndicator.name());
-											if (metricIndicator.group().length() != 0)
-												scannedTranslationKeys.add(metricIndicator.group());
-										}
+									} catch (ClassNotFoundException e) {
+										throw new RuntimeException(e);
 									}
-									if (clazz.isEnum()) {
-										for (var constant : clazz.getEnumConstants()) {
-											scannedTranslationKeys.add(TextUtils.getDisplayValue((Enum<?>) constant));
-										}
-									}
-								} catch (ClassNotFoundException e) {
-									throw new RuntimeException(e);
 								}
 							}
-						}
-					});
+						});
+			}
 
-			Files.walk(projectDir.toPath())
-					.filter(it -> it.toString().contains("src/main/java/io/onedev/server"))
-					.filter(it -> it.toString().endsWith(".java"))
-					.forEach(it -> {
-						try {
-							scannedTranslationKeys.addAll(scanJavaMethods(Files.readString(it)));
-						} catch (IOException e) {
-							throw new RuntimeException(e);
-						}
-					});
+			try (var paths = Files.walk(projectDir.toPath())) {
+				paths
+						.filter(it -> it.toString().contains("src/main/java/io/onedev/server"))
+						.filter(it -> it.toString().endsWith(".java"))
+						.forEach(it -> {
+							try {
+								scannedTranslationKeys.addAll(scanJavaMethods(Files.readString(it)));
+							} catch (IOException e) {
+								throw new RuntimeException(e);
+							}
+						});
+			}
 
-			Files.walk(projectDir.toPath())
-					.filter(it -> it.toString().contains("src/main/java/io/onedev/server"))
-					.filter(it -> it.toString().endsWith(".html"))
-					.forEach(it -> {
-						try {
-							var content = Files.readString(it);
-							scannedTranslationKeys.addAll(scanHtmlTags(content));
-							scannedTranslationKeys.addAll(scanHtmlAttributes(content));
-						} catch (IOException e) {
-							throw new RuntimeException(e);
-						}
-					});
+			try (var paths = Files.walk(projectDir.toPath())) {
+				paths
+						.filter(it -> it.toString().contains("src/main/java/io/onedev/server"))
+						.filter(it -> it.toString().endsWith(".html"))
+						.forEach(it -> {
+							try {
+								var content = Files.readString(it);
+								scannedTranslationKeys.addAll(scanHtmlTags(content));
+								scannedTranslationKeys.addAll(scanHtmlAttributes(content));
+							} catch (IOException e) {
+								throw new RuntimeException(e);
+							}
+						});
+			}
 
 			var model = OpenAiChatModel.builder()
 					.apiKey(apiKey)
 					.baseUrl(baseUrl)
-					.modelName("gpt-4o")
+					.modelName("openai/gpt-4o")
 					.temperature(0.0)
 					.timeout(Duration.ofSeconds(30))
 					.build();
@@ -244,7 +252,8 @@ public class Translate extends CommandHandler {
 			var englishTranslations = new TreeMap<String, String>();
 			Translation.init(englishTranslations);
 			for (var key: scannedTranslationKeys) {
-				englishTranslations.putIfAbsent(key, key);
+				if (!key.startsWith(NO_TRANSLATION_PREFIX))
+					englishTranslations.putIfAbsent(key, key);
 			}
 			for (var key: Translation.getExtraKeys()) {			
 				englishTranslations.putIfAbsent(key, key);
@@ -272,7 +281,8 @@ public class Translate extends CommandHandler {
 					var userPromptPrefix =  
 							"Now translate below lines. Each input line should produce exactly one output line. No merge or split. " + 
 							"Each line should be translated independently, without using any context from other lines. Html tags " + 
-							"and placeholders should be preserved. Content inside html tag <code> should not be translated.";
+							"and placeholders should be preserved. Line break marks ({{LINE_BREAK}}) and content inside html tag " +
+							"<code> should not be translated.";
 
 					var translator = new Function<List<String>, List<String>>() {
 						@Override
@@ -282,7 +292,7 @@ public class Translate extends CommandHandler {
 								var untranslated = new ArrayList<String>();
 								for (int i=0; i<input.size(); i++) {
 									if (!translated.containsKey(i)) {
-										untranslated.add("<a>" + i + "</a>" + input.get(i));
+										untranslated.add("<a>" + i + "</a>" + input.get(i).replace("\n", "{{LINE_BREAK}}"));
 									}
 								}
 								logger.info("Translating {} lines...", untranslated.size());
@@ -294,7 +304,7 @@ public class Translate extends CommandHandler {
 									if (matcher.matches()) {
 										var index = Integer.parseInt(matcher.group(1));
 										if (index >= 0 && index < input.size()) {
-											var normalized = StringUtils.substringBefore(matcher.group(2), "<<<").trim();
+											var normalized = StringUtils.substringBefore(matcher.group(2), "<<<").trim().replace("{{LINE_BREAK}}", "\n");
 											if (normalized.length() != 0)
 												translated.put(index, normalized);
 											else

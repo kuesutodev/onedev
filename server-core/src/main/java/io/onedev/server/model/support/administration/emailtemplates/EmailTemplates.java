@@ -6,7 +6,7 @@ import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.OmitName;
 import io.onedev.server.util.GroovyUtils;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 import java.io.IOException;
 import java.io.Serializable;
 import java.net.URL;
@@ -48,6 +48,8 @@ public class EmailTemplates implements Serializable {
 	public static final String PROP_BUILD_NOTIFICATION = "buildNotification";
 
 	public static final String PROP_PACK_NOTIFICATION = "packNotification";
+
+	public static final String PROP_DEV_SESSION_NOTIFICATION = "workspaceNotification";
 
 	public static final String PROP_COMMIT_NOTIFICATION = "commitNotification";
 	
@@ -115,6 +117,8 @@ public class EmailTemplates implements Serializable {
 	private String buildNotification = DEFAULT_SIMPLE_NOTIFICATION;
 	
 	private String packNotification = DEFAULT_SIMPLE_NOTIFICATION;
+
+	private String workspaceNotification = DEFAULT_SIMPLE_NOTIFICATION;
 
 	private String commitNotification = DEFAULT_SIMPLE_NOTIFICATION;
 	
@@ -230,6 +234,18 @@ public class EmailTemplates implements Serializable {
 
 	public void setPackNotification(String packNotification) {
 		this.packNotification = packNotification;
+	}
+
+	@Editable(order=565)
+	@Code(language=Code.GROOVY_TEMPLATE)
+	@OmitName
+	@NotEmpty
+	public String getWorkspaceNotification() {
+		return workspaceNotification;
+	}
+
+	public void setWorkspaceNotification(String workspaceNotification) {
+		this.workspaceNotification = workspaceNotification;
 	}
 
 	@Editable(order=570)

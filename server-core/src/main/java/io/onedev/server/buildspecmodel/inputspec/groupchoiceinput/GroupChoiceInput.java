@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.ValidationException;
-import javax.validation.Validator;
+import jakarta.validation.ValidationException;
+import jakarta.validation.Validator;
+
+import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Lists;
 
@@ -27,7 +29,7 @@ public class GroupChoiceInput {
 	}
 
 	public static String getPropertyDef(InputSpec inputSpec, Map<String, Integer> indexes, 
-			ChoiceProvider choiceProvider, DefaultValueProvider defaultValueProvider) {
+			ChoiceProvider choiceProvider, @Nullable DefaultValueProvider defaultValueProvider) {
 		int index = indexes.get(inputSpec.getName());
 		StringBuffer buffer = new StringBuffer();
 		inputSpec.appendField(buffer, index, "String");

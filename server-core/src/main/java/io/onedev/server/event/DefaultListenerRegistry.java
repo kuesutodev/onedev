@@ -15,8 +15,8 @@ import io.onedev.server.security.SecurityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.io.ObjectStreamException;
 import java.io.Serializable;
 import java.lang.reflect.Method;
@@ -122,8 +122,8 @@ public class DefaultListenerRegistry implements ListenerRegistry, Serializable {
 					} else {
 						sessionService.run(() -> invokeListeners(event));
 					}
-				} catch (Exception e) {
-					logger.error("Error invoking listeners", e);
+				} catch (Throwable t) {
+					logger.error("Error invoking listeners", t);
 				}
 				return null;
 			}));
@@ -135,8 +135,8 @@ public class DefaultListenerRegistry implements ListenerRegistry, Serializable {
 				transactionService.runAfterCommit(() -> clusterService.submitToServer(activeServer, () -> {
 					try {
 						sessionService.run(() -> invokeListeners(event));
-					} catch (Exception e) {
-						logger.error("Error invoking listeners", e);
+					} catch (Throwable t) {
+						logger.error("Error invoking listeners", t);
 					}
 					return null;
 				}));
@@ -146,8 +146,8 @@ public class DefaultListenerRegistry implements ListenerRegistry, Serializable {
 			transactionService.runAfterCommit(() -> clusterService.submitToServer(activeServerChanged.getActiveServer(), () -> {
 				try {
 					sessionService.run(() -> invokeListeners(event));
-				} catch (Exception e) {
-					logger.error("Error invoking listeners", e);
+				} catch (Throwable t) {
+					logger.error("Error invoking listeners", t);
 				}
 				return null;
 			}));

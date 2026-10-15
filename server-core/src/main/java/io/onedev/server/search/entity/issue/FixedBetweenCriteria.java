@@ -7,10 +7,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
@@ -23,9 +23,9 @@ import io.onedev.server.git.service.GitService;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.Project;
-import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.util.ProjectScope;
 import io.onedev.server.util.ProjectScopedCommit;
+import io.onedev.server.util.QueryUtils;
 import io.onedev.server.util.criteria.Criteria;
 
 public class FixedBetweenCriteria extends Criteria<Issue> {
@@ -70,10 +70,10 @@ public class FixedBetweenCriteria extends Criteria<Issue> {
 	
 	private static ProjectScopedCommit getCommitId(@Nullable Project project, int type, String value) {
 		if (type == IssueQueryLexer.Build) {
-			Build build = EntityQuery.getBuild(project, value);
+			Build build = QueryUtils.getBuild(project, value);
 			return new ProjectScopedCommit(build.getProject(), build.getCommitId());
 		} else {
-			return EntityQuery.getCommitId(project, value);
+			return QueryUtils.getCommitId(project, value);
 		}
 	}
 	

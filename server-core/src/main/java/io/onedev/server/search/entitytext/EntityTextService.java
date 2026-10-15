@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.CharArraySet;
@@ -220,13 +220,17 @@ public abstract class EntityTextService<T extends ProjectBelonging> implements S
 	public void on(ProjectDeleted event) {
 		Long projectId = event.getProjectId();
 		clusterService.submitToAllServers(() -> {
-			callWithWriter(writer -> {
-				try {
-					return writer.deleteDocuments(newExactQuery(FIELD_PROJECT_ID, projectId));
-				} catch (IOException e) {
-					throw new RuntimeException(e);
-				}
-			});
+			try {
+				callWithWriter(writer -> {
+					try {
+						return writer.deleteDocuments(newExactQuery(FIELD_PROJECT_ID, projectId));
+					} catch (IOException e) {
+						throw new RuntimeException(e);
+					}
+				});
+			} catch (Throwable t) {	
+				logger.error("Error deleting lucene documents", t);
+			}
 			return null;
 		});
 	}

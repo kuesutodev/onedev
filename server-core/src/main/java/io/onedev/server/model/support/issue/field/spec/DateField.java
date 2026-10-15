@@ -3,7 +3,7 @@ package io.onedev.server.model.support.issue.field.spec;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.buildspecmodel.inputspec.dateinput.DateInput;
@@ -27,8 +27,8 @@ public class DateField extends FieldSpec {
 	}
 
 	@Override
-	public String getPropertyDef(Map<String, Integer> indexes) {
-		return DateInput.getPropertyDef(this, indexes, defaultValueProvider);
+	public String getPropertyDef(Map<String, Integer> indexes, boolean withDefaultValue) {
+		return DateInput.getPropertyDef(this, indexes, withDefaultValue?defaultValueProvider:null);
 	}
 
 	@Override

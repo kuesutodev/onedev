@@ -1,44 +1,47 @@
 package io.onedev.server.security;
 
 import io.onedev.server.cluster.ClusterService;
+import io.onedev.server.event.project.ProjectEvent;
 import io.onedev.server.service.AccessTokenService;
 import io.onedev.server.service.AgentTokenService;
 import io.onedev.server.service.UserService;
+import io.onedev.server.workspace.WorkspaceService;
 import io.onedev.server.job.JobService;
 import io.onedev.server.persistence.annotation.Sessional;
 import org.apache.shiro.authc.IncorrectCredentialsException;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.servlet.ServletRequest;
-import javax.servlet.ServletResponse;
-import javax.servlet.http.HttpServletRequest;
+import java.io.IOException;
+
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 
 @Singleton
 public class BearerAuthenticationFilter extends ExceptionHandleFilter {
 	
-	private final UserService userService;
-	
-	private final AccessTokenService accessTokenService;
-	
-	private final AgentTokenService agentTokenService;
-	
-	private final JobService jobService;
-	
-	private final ClusterService clusterService;
+	@Inject
+	private UserService userService;
 	
 	@Inject
-	public BearerAuthenticationFilter(AccessTokenService accessTokenService, AgentTokenService agentTokenService,
-                                      JobService jobService, UserService userService, ClusterService clusterService) {
-		this.accessTokenService = accessTokenService;
-		this.agentTokenService = agentTokenService;
-		this.jobService = jobService;
-		this.userService = userService;
-		this.clusterService = clusterService;
-	}
+	private AccessTokenService accessTokenService;
+	
+	@Inject
+	private AgentTokenService agentTokenService;
+	
+	@Inject
+	private JobService jobService;
 
+	@Inject
+	private WorkspaceService workspaceService;
+	
+	@Inject
+	private ClusterService clusterService;
+	
 	@Sessional
     @Override
 	protected boolean onPreHandle(ServletRequest request, ServletResponse response, Object mappedValue) {
@@ -52,14 +55,31 @@ public class BearerAuthenticationFilter extends ExceptionHandleFilter {
 					var accessToken = accessTokenService.findByValue(bearerToken);
 					if (accessToken != null) {
 						ThreadContext.bind(accessToken.asSubject());
-					} else if (agentTokenService.find(bearerToken) == null 
-							&& jobService.getJobContext(bearerToken, false) == null) {
-						throw new IncorrectCredentialsException("Invalid or expired access token");
+					} else {
+						var workspaceContext = workspaceService.getWorkspaceContext(bearerToken, false);
+						if (workspaceContext != null) {
+							var workspace = workspaceService.load(workspaceContext.getWorkspaceId());
+							ThreadContext.bind(workspace.getUser().asSubject());
+							ProjectEvent.setContextualParticipatingUserIds(workspace.getParticipatingUserIds());
+						} else if (agentTokenService.find(bearerToken) == null 
+								&& jobService.getJobContext(bearerToken, false) == null) {
+							throw new IncorrectCredentialsException("Invalid or expired access token");
+						}
 					}
 				}
 	        } 
 		}
 		return true;
+	}
+
+	@Override
+	protected void cleanup(ServletRequest request, ServletResponse response, Exception existing)
+			throws ServletException, IOException {
+		try {
+			super.cleanup(request, response, existing);
+		} finally {
+			ProjectEvent.clearContextualParticipatingUserIds();
+		}
 	}
 
 }

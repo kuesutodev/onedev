@@ -4,9 +4,9 @@ import static io.onedev.commons.utils.LockUtils.read;
 import static io.onedev.commons.utils.LockUtils.write;
 import static io.onedev.k8shelper.KubernetesHelper.BEARER;
 import static io.onedev.server.model.Project.ATTACHMENT_DIR;
-import static io.onedev.server.util.DirectoryVersionUtils.isVersionFile;
 import static io.onedev.server.util.IOUtils.BUFFER_SIZE;
-import static javax.ws.rs.core.HttpHeaders.AUTHORIZATION;
+import static io.onedev.server.util.SiteSyncUtils.isVersionFile;
+import static jakarta.ws.rs.core.HttpHeaders.AUTHORIZATION;
 
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -22,16 +22,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.ws.rs.client.Client;
-import javax.ws.rs.client.ClientBuilder;
-import javax.ws.rs.client.Entity;
-import javax.ws.rs.client.Invocation;
-import javax.ws.rs.client.WebTarget;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
-import javax.ws.rs.core.StreamingOutput;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.ws.rs.client.Client;
+import jakarta.ws.rs.client.ClientBuilder;
+import jakarta.ws.rs.client.Entity;
+import jakarta.ws.rs.client.Invocation;
+import jakarta.ws.rs.client.WebTarget;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 
 import org.glassfish.jersey.client.ClientProperties;
 import org.quartz.CronScheduleBuilder;
@@ -45,12 +45,9 @@ import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.StringUtils;
 import io.onedev.commons.utils.TarUtils;
 import io.onedev.k8shelper.KubernetesHelper;
-import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.cluster.ClusterRunnable;
+import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.cluster.ClusterTask;
-import io.onedev.server.service.IssueService;
-import io.onedev.server.service.ProjectService;
-import io.onedev.server.service.SettingService;
 import io.onedev.server.event.Listen;
 import io.onedev.server.event.entity.EntityRemoved;
 import io.onedev.server.event.project.build.BuildSubmitted;
@@ -78,6 +75,9 @@ import io.onedev.server.persistence.TransactionService;
 import io.onedev.server.persistence.annotation.Sessional;
 import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.persistence.dao.Dao;
+import io.onedev.server.service.IssueService;
+import io.onedev.server.service.ProjectService;
+import io.onedev.server.service.SettingService;
 import io.onedev.server.taskschedule.SchedulableTask;
 import io.onedev.server.taskschedule.TaskScheduler;
 import io.onedev.server.util.IOUtils;
@@ -167,7 +167,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 					});
 					write(getAttachmentLockName(targetProjectId, attachmentGroup), () -> {
 						try {
-							FileUtils.deleteDir(targetGroupDir);
+							FileUtils.deletePath(targetGroupDir);
 							FileUtils.moveDirectory(tempGroupDir, targetGroupDir);
 						} catch (IOException e) {
 							throw new RuntimeException(e);
@@ -175,7 +175,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 						return null;
 					});
 				} finally {
-					FileUtils.deleteDir(tempGroupDir);
+					FileUtils.deletePath(tempGroupDir);
 				}
 				projectService.directoryModified(targetProjectId, sourceGroupDir.getParentFile());
 				projectService.directoryModified(targetProjectId, targetGroupDir.getParentFile());
@@ -194,7 +194,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 
 					write(getAttachmentLockName(targetProjectId, attachmentGroup), () -> {
 						try {
-							FileUtils.deleteDir(targetGroupDir);
+							FileUtils.deletePath(targetGroupDir);
 							FileUtils.moveDirectory(tempGroupDir, targetGroupDir);
 						} catch (IOException e) {
 							throw new RuntimeException(e);
@@ -202,7 +202,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 						return null;
 					});
 				} finally {
-					FileUtils.deleteDir(tempGroupDir);
+					FileUtils.deletePath(tempGroupDir);
 				}
 				projectService.directoryModified(targetProjectId, targetGroupDir.getParentFile());
 			}
@@ -216,7 +216,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 					for (var attachmentGroup: attachmentGroups) {
 						var sourceGroupDir = getPermanentAttachmentGroupDir(sourceBaseDir, attachmentGroup);
 						write(getAttachmentLockName(sourceProjectId, attachmentGroup), () -> {
-							FileUtils.deleteDir(sourceGroupDir);
+							FileUtils.deletePath(sourceGroupDir);
 							return null;
 						});
 						projectService.directoryModified(sourceProjectId, sourceGroupDir.getParentFile());
@@ -257,14 +257,14 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 					});
 					write(getAttachmentLockName(targetProjectId, targetAttachmentGroup), () -> {
 						try {
-							FileUtils.deleteDir(targetGroupDir);
+							FileUtils.deletePath(targetGroupDir);
 							FileUtils.moveDirectory(tempGroupDir, targetGroupDir);
 						} catch (IOException e) {
 							throw new RuntimeException(e);
 						}
 					});
 				} finally {
-					FileUtils.deleteDir(tempGroupDir);
+					FileUtils.deletePath(tempGroupDir);
 				}
 				projectService.directoryModified(targetProjectId, targetGroupDir.getParentFile());
 			}
@@ -280,14 +280,14 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 							sourceProjectId, sourceIssue.getAttachmentGroup());
 					write(getAttachmentLockName(targetProjectId, targetIssue.getAttachmentGroup()), () -> {
 						try {
-							FileUtils.deleteDir(targetGroupDir);
+							FileUtils.deletePath(targetGroupDir);
 							FileUtils.moveDirectory(tempGroupDir, targetGroupDir);
 						} catch (IOException e) {
 							throw new RuntimeException(e);
 						}
 					});
 				} finally {
-					FileUtils.deleteDir(tempGroupDir);
+					FileUtils.deletePath(tempGroupDir);
 				}
 				projectService.directoryModified(targetProjectId, targetGroupDir.getParentFile());
 			}
@@ -369,7 +369,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 						if (tempAttachmentBase.exists()) {
 							for (File attachmentGroupDir: tempAttachmentBase.listFiles()) {
 								if (System.currentTimeMillis() - attachmentGroupDir.lastModified() > TEMP_PRESERVE_PERIOD) {
-									FileUtils.deleteDir(attachmentGroupDir);
+									FileUtils.deletePath(attachmentGroupDir);
 								}
 							}
 						}
@@ -517,7 +517,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 									File attachmentDir = getPermanentAttachmentGroupDir(
 											projectService.getAttachmentDir(storageSupport.getAttachmentProject().getId()),
 											attachmentGroup);
-									FileUtils.deleteDir(attachmentDir);
+									FileUtils.deletePath(attachmentDir);
 									projectService.directoryModified(projectId, attachmentDir.getParentFile());
 									return null;
 								});
@@ -612,7 +612,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 			}
 			if (ex != null) {
 				if (file.exists())
-					FileUtils.deleteFile(file);
+					FileUtils.deletePath(file);
 				throw ExceptionUtils.unchecked(ex);
 			} else {
 				if (!attachmentDir.getParentFile().getName().equals(TEMP))
@@ -644,7 +644,7 @@ public class DefaultAttachmentService implements AttachmentService, SchedulableT
 			var attachmentGroupDir = getAttachmentGroupDir(projectId, attachmentGroup);
 			File attachmentFile = new File(attachmentGroupDir, attachment);
 			if (attachmentFile.exists()) {
-				FileUtils.deleteFile(attachmentFile);
+				FileUtils.deletePath(attachmentFile);
 				projectService.directoryModified(projectId, attachmentGroupDir);
 			}
 			return null;

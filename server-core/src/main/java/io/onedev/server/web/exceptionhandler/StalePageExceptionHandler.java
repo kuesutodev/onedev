@@ -4,7 +4,7 @@ import io.onedev.server.exception.HttpResponse;
 import io.onedev.server.exception.handler.AbstractExceptionHandler;
 import org.apache.wicket.core.request.mapper.StalePageException;
 
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 
 public class StalePageExceptionHandler extends AbstractExceptionHandler<StalePageException> {
 	
@@ -15,7 +15,7 @@ public class StalePageExceptionHandler extends AbstractExceptionHandler<StalePag
 		String errorMessage = exception.getMessage();
 		if (errorMessage == null)
 			errorMessage = "Stale page";
-		return new HttpResponse(HttpServletResponse.SC_REQUEST_TIMEOUT, errorMessage);
+		return new HttpResponse(HttpServletResponse.SC_BAD_REQUEST, errorMessage);
     }
     
 }

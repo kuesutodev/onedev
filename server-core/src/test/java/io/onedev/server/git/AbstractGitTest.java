@@ -11,10 +11,11 @@ import org.eclipse.jgit.api.RmCommand;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.internal.storage.file.FileRepository;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.ProgressMonitor;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.storage.file.FileBasedConfig;
 import org.eclipse.jgit.util.FS;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
 import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +50,12 @@ public abstract class AbstractGitTest extends AppLoaderMocker {
 					// avoid loading user config
 					return new FileBasedConfig(new File(getDirectory(), "config"), FS.DETECTED);
 				}
+
+				@Override
+				public void autoGC(ProgressMonitor monitor) {
+					// MergeCommand triggers autoGC; default background gc can unlock
+					// gc.log.lock after teardown deletes the temp repo.
+				}
 				
 			});
 		} catch (IOException e) {
@@ -66,15 +73,15 @@ public abstract class AbstractGitTest extends AppLoaderMocker {
 			
 		});
 		
-		String gitError = CommandUtils.checkError("git");
-	    Assert.assertTrue(gitError, gitError == null);
+		String gitError = GitUtils.checkError("git");
+	    Assertions.assertTrue(gitError == null, gitError);
 	}
 
 	protected void deleteDir(File dir, int retries) {
 		int retried = 0;
 		while (dir.exists()) {
 			try {
-				FileUtils.deleteDir(dir);
+				FileUtils.deletePath(dir);
 				break;
 			} catch (Exception e) {
 				if (retried++ < retries) {
@@ -93,7 +100,7 @@ public abstract class AbstractGitTest extends AppLoaderMocker {
 	@Override
 	protected void teardown() {
 		git.getRepository().close();
-		FileUtils.deleteDir(gitDir, 3);
+		FileUtils.deletePath(gitDir, 3);
 	}
 
 	protected void createDir(String path) {
@@ -101,7 +108,7 @@ public abstract class AbstractGitTest extends AppLoaderMocker {
 	}
 	
 	protected void deleteDir(String path) {
-		FileUtils.deleteDir(new File(gitDir, path));
+		FileUtils.deletePath(new File(gitDir, path));
 	}
 	
 	protected void writeFile(String path, String content) {

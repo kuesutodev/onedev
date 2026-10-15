@@ -5,13 +5,16 @@ import static java.util.stream.Collectors.toList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-import javax.validation.Valid;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
-import javax.validation.constraints.Pattern;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 import io.onedev.commons.codeassist.InputSuggestion;
+import io.onedev.k8shelper.CommandFacade;
+import io.onedev.k8shelper.RegistryLoginFacade;
 import io.onedev.k8shelper.StepFacade;
 import io.onedev.server.annotation.DependsOn;
 import io.onedev.server.annotation.Editable;
@@ -19,10 +22,10 @@ import io.onedev.server.annotation.Interpolative;
 import io.onedev.server.buildspec.BuildSpec;
 import io.onedev.server.buildspec.job.EnvVar;
 import io.onedev.server.buildspec.param.ParamCombination;
-import io.onedev.server.buildspec.step.commandinterpreter.DefaultInterpreter;
+import io.onedev.server.buildspec.step.commandinterpreter.PosixInterpreter;
 import io.onedev.server.buildspec.step.commandinterpreter.Interpreter;
 import io.onedev.server.model.Build;
-import io.onedev.server.model.support.administration.jobexecutor.DockerAware;
+import io.onedev.server.model.support.administration.DockerAware;
 import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
 
 @Editable(order=100, name="Execute Commands")
@@ -39,9 +42,9 @@ public class CommandStep extends Step {
 	
 	private String image;
 	
-	private Interpreter interpreter = new DefaultInterpreter();
+	private Interpreter interpreter = new PosixInterpreter();
 	
-	private String runAs;
+	private String runAs = "0:0";
 	
 	private List<RegistryLogin> registryLogins = new ArrayList<>();
 	
@@ -81,11 +84,10 @@ public class CommandStep extends Step {
 		this.interpreter = interpreter;
 	}
 
-	@Editable(order=8000, name="Run As", group = "More Settings", placeholder = "root", description = "Optionally specify uid:gid to run container as. " +
-			"<b class='text-warning'>Note:</b> This setting should be left empty if container runtime is rootless or " +
-			"using user namespace remapping")
+	@Editable(order=8000, name="Run As", group = "More Settings", description = "Specify uid:gid to run container as")
 	@DependsOn(property="runInContainer")
 	@Pattern(regexp="\\d+:\\d+", message = "Should be specified in form of <uid>:<gid>")
+	@NotEmpty
 	public String getRunAs() {
 		return runAs;
 	}
@@ -98,8 +100,7 @@ public class CommandStep extends Step {
 			"those defined in job executor. For built-in registry, use <code>@server_url@</code> for registry url, " +
 			"<code>@job_token@</code> for user name, and access token secret for password secret")
 	@DependsOn(property="runInContainer")
-	@Valid
-	public List<RegistryLogin> getRegistryLogins() {
+	public List<@Valid RegistryLogin> getRegistryLogins() {
 		return registryLogins;
 	}
 
@@ -109,8 +110,7 @@ public class CommandStep extends Step {
 	
 	@Editable(order=9900, name="Environment Variables", group="More Settings", description="Optionally specify environment "
 			+ "variables for this step")
-	@Valid
-	public List<EnvVar> getEnvVars() {
+	public List<@Valid EnvVar> getEnvVars() {
 		return envVars;
 	}
 
@@ -129,17 +129,22 @@ public class CommandStep extends Step {
 	}
 	
 	@Override
-	public StepFacade getFacade(Build build, JobExecutor jobExecutor, String jobToken, ParamCombination paramCombination) {
+	public final StepFacade getFacade(Build build, JobExecutor jobExecutor, String jobToken, ParamCombination paramCombination) {
+		var registryLogins = getRegistryLogins().stream().map(it->it.getFacade(build)).collect(toList());
 		var envMap = new HashMap<String, String>();
 		for (var envVar: envVars)
 			envMap.put(envVar.getName(), envVar.getValue());
-		
-		if (isRunInContainer()) {
-			var registryLogins = getRegistryLogins().stream().map(it->it.getFacade(build)).collect(toList());
-			return getInterpreter().getExecutable(jobExecutor, jobToken, getImage(), runAs, registryLogins, envMap, isUseTTY());
-		} else {
-			return getInterpreter().getExecutable(jobExecutor, jobToken, null, null, new ArrayList<>(), envMap, isUseTTY());
-		}
+
+		return getFacade(build, jobExecutor, jobToken, paramCombination, registryLogins, envMap);
+	}
+
+	protected String getEffectiveImage() {
+		return isRunInContainer()?getImage():null;
+	}
+
+	protected StepFacade getFacade(Build build, JobExecutor jobExecutor, String jobToken, ParamCombination paramCombination, 
+			List<RegistryLoginFacade> registryLogins, Map<String, String> envMap) {
+		return new CommandFacade(getEffectiveImage(), runAs, registryLogins, envMap, isUseTTY(), getInterpreter().getFacade());
 	}
 
 	@Override
@@ -157,7 +162,7 @@ public class CommandStep extends Step {
 	static List<InputSuggestion> suggestVariables(String matchWith) {
 		/* 
 		 * We do not support dynamic variable here as:
-		 * 1. @file:@ notion will not work for workspace files generated in current step
+		 * 1. @file:@ notion will not work for workdir files generated in current step
 		 * 2. It is very easy to use file content in shell script via shell utilities 
 		 *    in regardless the file is generated in current or previous steps
 		 */

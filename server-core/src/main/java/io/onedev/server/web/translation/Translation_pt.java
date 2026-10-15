@@ -17,7 +17,12 @@ public class Translation_pt extends TranslationResourceBundle {
 	@SystemPrompt("You are good at translating from English to Portuguese in DevOps software area.")
 	public static void init(Map<String, String> m) {
 		m.clear();
-		m.put(" Project path can be omitted if reference from current project", "O caminho do projeto pode ser omitido se referenciado a partir do projeto atual");
+		m.put("      Generate branch name based on issue title. It is highly recommended to configure\nAI model in <i>Administration / AI Settings</i> to generate good branch name", 
+			"Gerar nome de branch com base no título do problema. É altamente recomendado configurar\no modelo de IA em <i>Administração / Configurações de IA</i> para gerar um bom nome de branch");
+		m.put("#Entries", "#Entradas");
+		m.put("#Node Selector Entries", "#Entradas do Seletor de Nó");
+		m.put("#Params", "#Parâmetros");
+		m.put("#Paths", "#Caminhos");
 		m.put("'..' is not allowed in the directory", "'..' não é permitido no diretório");
 		m.put("(* = any string, ? = any character)", "(* = qualquer string, ? = qualquer caractere)");
 		m.put("(on behalf of <b>{0}</b>)", "(em nome de <b>{0}</b>)");
@@ -27,25 +32,34 @@ public class Translation_pt extends TranslationResourceBundle {
 			"** A edição Enterprise está desativada porque a assinatura de teste expirou, solicite uma assinatura para ativar ou entre em contato com support@onedev.io se precisar estender seu teste **");
 		m.put("** Enterprise edition is disabled as there is no remaining user months. Order more to enable **", 
 			"** A edição Enterprise está desativada porque não há meses de usuário restantes. Solicite mais para ativar **");
-		m.put("1. To use this package, add below to project pom.xml", "1. Para usar este pacote, adicione o seguinte ao pom.xml do projeto");
+		m.put("1 Year", "1 Ano");
+		m.put("1. Add below to build.gradle (Groovy)", "1. Adicione o seguinte ao build.gradle (Groovy)");
 		m.put("1. Use below repositories in project pom.xml", "1. Use os repositórios abaixo no pom.xml do projeto");
 		m.put("1w 1d 1h 1m", "1s 1d 1h 1m");
+		m.put("2. Add below to <code>$HOME/.gradle/gradle.properties</code> if you want to publish from command line", 
+			"2. Adicione o seguinte ao <code>$HOME/.gradle/gradle.properties</code> se você quiser publicar pela linha de comando");
 		m.put("2. Add below to <code>$HOME/.m2/settings.xml</code> if you want to deploy from command line", 
 			"2. Adicione o seguinte ao <code>$HOME/.m2/settings.xml</code> se quiser implantar a partir da linha de comando");
-		m.put("2. Also add below to $HOME/.m2/settings.xml if you want to compile project from command line", 
-			"2. Também adicione o seguinte ao $HOME/.m2/settings.xml se quiser compilar o projeto a partir da linha de comando");
+		m.put("3. For CI/CD job, it is more convenient to use a custom gradle.properties, for instance via below code in a command step:", 
+			"3. Para um trabalho de CI/CD, é mais conveniente usar um gradle.properties personalizado, por exemplo, através do código abaixo em um passo de comando:");
 		m.put("3. For CI/CD job, it is more convenient to use a custom settings.xml, for instance via below code in a command step:", 
 			"3. Para trabalho de CI/CD, é mais conveniente usar um settings.xml personalizado, por exemplo, via o código abaixo em um passo de comando:");
+		m.put("5 Years", "5 Anos");
+		m.put("6 Months", "6 Meses");
 		m.put("6-digits passcode", "Código de acesso de 6 dígitos");
 		m.put("7 days", "7 dias");
+		m.put("<a href=\"/~administration/settings/jev\" target=\"_blank\">Set up Jev</a> to mark the most likely", 
+			"<a href=\"/~administration/settings/jev\" target=\"_blank\">Configurar Jev</a> para marcar o mais provável");
 		m.put("<a href=\"/~administration/settings/lite-ai-model\" target=\"_blank\">Set up AI</a> to mark the most likely", 
 			"<a href=\"/~administration/settings/lite-ai-model\" target=\"_blank\">Configurar IA</a> para marcar o mais provável");
 		m.put("<a href=\"https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/User.java\">user</a> to reset password for", 
 			"<a href=\"https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/User.java\">usuário</a> para redefinir a senha");
 		m.put("<a href=\"https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/User.java\">user</a> to verify email for", 
 			"<a href=\"https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/User.java\">usuário</a> para verificar o e-mail");
-		m.put("<a href=\"https://guides.github.com/features/mastering-markdown/\" target=\"_blank\">GitHub flavored markdown</a> is accepted, with <a href=\"https://docs.onedev.io/appendix/markdown-syntax\" target=\"_blank\">mermaid and katex support</a>.", 
-			"<a href=\"https://guides.github.com/features/mastering-markdown/\" target=\"_blank\">Markdown com estilo GitHub</a> é aceito, com <a href=\"https://docs.onedev.io/appendix/markdown-syntax\" target=\"_blank\">suporte a mermaid e katex</a>.");
+		m.put("<a href=\"https://guides.github.com/features/mastering-markdown/\" target=\"_blank\">GitHub flavored markdown</a> is accepted, with <a href=\"https://docs.onedev.io/appendix/markdown-syntax\" target=\"_blank\">mermaid, plantuml and katex support</a>.", 
+			"<a href=\"https://guides.github.com/features/mastering-markdown/\" target=\"_blank\">Markdown com estilo GitHub</a> é aceito, com <a href=\"https://docs.onedev.io/appendix/markdown-syntax\" target=\"_blank\">suporte a mermaid, plantuml e katex</a>.");
+		m.put("<a href=\"https://typesafe.ai/\" target=\"_blank\" rel=\"noopener noreferrer\">Jev</a> marks the most likely symbol definition in symbol navigation and suggests field values when creating an issue.", 
+			"<a href=\"https://typesafe.ai/\" target=\"_blank\" rel=\"noopener noreferrer\">Jev</a> marca a definição de símbolo mais provável na navegação de símbolos e sugere valores de campo ao criar um problema.");
 		m.put("<a href='/~administration/settings/lite-ai-model' target='_blank'>Set up AI</a> to query with natural language", 
 			"<a href='/~administration/settings/lite-ai-model' target='_blank'>Configurar IA</a> para consultar com linguagem natural");
 		m.put("<a href='/~administration/settings/lite-ai-model' target='_blank'>Set up AI</a> to query with natural language</a>", 
@@ -63,23 +77,35 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("<a wicket:id=\"dependents\"><span wicket:id=\"label\"></span></a> depends on me", "<a wicket:id=\"dependents\"><span wicket:id=\"label\"></span></a> depende de mim");
 		m.put("<a wicket:id=\"removePassword\">Remove password</a> to force the user to authenticate via external system", 
 			"<a wicket:id=\"removePassword\">Remover senha</a> para forçar o usuário a autenticar via sistema externo");
-		m.put("<a wicket:id=\"verifyRecoveryCode\">Verify by recovery code</a> if you can not access your TOTP authenticator", 
+		m.put("<a wicket:id=\"verifyRecoveryCode\">Verify by recovery code</a> if you cannot access your TOTP authenticator", 
 			"<a wicket:id=\"verifyRecoveryCode\">Verificar por código de recuperação</a> se você não puder acessar seu autenticador TOTP");
 		m.put("<b class='text-danger'>NOTE: </b> This requires an enterprise subscription. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
 			"<b class='text-danger'>NOTA: </b> Isso requer uma assinatura empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
 		m.put("<b class='text-danger'>NOTE: </b> This step requires an enterprise subscription. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
 			"<b class='text-danger'>NOTA: </b> Este passo requer uma assinatura empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
+		m.put("<b class='text-danger'>NOTE: </b>Kubernetes provisioner is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
+			"<b class='text-danger'>NOTA: </b>O provisionador Kubernetes é um recurso empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
+		m.put("<b class='text-danger'>NOTE: </b>Remote docker provisioner is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
+			"<b class='text-danger'>NOTA: </b>O provisionador Docker remoto é um recurso empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
+		m.put("<b class='text-danger'>NOTE: </b>Remote shell provisioner is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
+			"<b class='text-danger'>NOTA: </b>O provisionador de shell remoto é um recurso empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
 		m.put("<b class='text-danger'>NOTE: </b>SendGrid integration is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
 			"<b class='text-danger'>NOTA: </b>A integração com SendGrid é um recurso empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
 		m.put("<b class='text-warning'>NOTE: </b><a href='https://docs.onedev.io/tutorials/issue/time-tracking' target='_blank'>Time tracking</a> is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
 			"<b class='text-warning'>NOTA: </b><a href='https://docs.onedev.io/tutorials/issue/time-tracking' target='_blank'>Rastreamento de tempo</a> é um recurso empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
 		m.put("<b>NOTE: </b> Service desk only takes effect if <a wicket:id=\"mailConnector\">mail service</a> is defined and its <tt>check incoming email</tt> option is enabled. Also <a href='https://en.wikipedia.org/wiki/Email_address#Subaddressing' target='_blank'>sub addressing</a> needs to be enabled for the system email address. Check <a href=\"https://medium.com/p/e56d62c27e57\" target='_blank'>this tutorial</a> for details", 
 			"<b>NOTA: </b> O service desk só tem efeito se <a wicket:id=\"mailConnector\">serviço de e-mail</a> estiver definido e sua opção <tt>verificar e-mail recebido</tt> estiver ativada. Além disso, <a href='https://en.wikipedia.org/wiki/Email_address#Subaddressing' target='_blank'>subendereçamento</a> precisa estar ativado para o endereço de e-mail do sistema. Confira <a href=\"https://medium.com/p/e56d62c27e57\" target='_blank'>este tutorial</a> para mais detalhes");
+		m.put("<b>NOTE: </b> Transition rules can also be configured and overridden at project level", 
+			"<b>NOTA: </b> As regras de transição também podem ser configuradas e substituídas no nível do projeto");
+		m.put("<b>NOTE: </b> Transition rules can also be configured and overridden at project level in enterprise edition", 
+			"<b>NOTA: </b> As regras de transição também podem ser configuradas e substituídas no nível do projeto na edição empresarial");
 		m.put("<b>NOTE:</b> Batch editing issues will not cause state transitions of other issues even if transition rule matches", 
 			"<b>NOTA:</b> A edição em lote de problemas não causará transições de estado de outros problemas, mesmo que a regra de transição corresponda");
 		m.put("<b>Project Owner</b> is a built-in role with full permission over projects", "<b>Proprietário do Projeto</b> é um papel embutido com permissão total sobre os projetos");
 		m.put("<b>Tips: </b> Type <tt>@</tt> to <a href='https://docs.onedev.io/appendix/job-variables' target='_blank' tabindex='-1'>insert variable</a>. Use <tt>@@</tt> for literal <tt>@</tt>", 
 			"<b>Dicas: </b> Digite <tt>@</tt> para <a href='https://docs.onedev.io/appendix/job-variables' target='_blank' tabindex='-1'>inserir variável</a>. Use <tt>@@</tt> para literal <tt>@</tt>");
+		m.put("<b>Tips: </b> Type <tt>@</tt> to <a href='https://docs.onedev.io/appendix/workspace-variables' target='_blank' tabindex='-1'>insert variable</a>. Use <tt>@@</tt> for literal <tt>@</tt>", 
+			"<b>Dicas: </b> Digite <tt>@</tt> para <a href='https://docs.onedev.io/appendix/workspace-variables' target='_blank' tabindex='-1'>inserir variável</a>. Use <tt>@@</tt> para <tt>@</tt> literal");
 		m.put("<div><span>Search Files</span> <span class='font-size-sm text-muted'>in default branch</span></div>", 
 			"<div><span>Buscar Arquivos</span> <span class='font-size-sm text-muted'>no branch padrão</span></div>");
 		m.put("<div><span>Search Symbols</span> <span class='font-size-sm text-muted'>in default branch</span></div>", 
@@ -87,6 +113,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("<div><span>Search Text</span> <span class='font-size-sm text-muted'>in default branch</span></div>", 
 			"<div><span>Buscar Texto</span> <span class='font-size-sm text-muted'>no branch padrão</span></div>");
 		m.put("<i>No Name</i>", "<i>Sem Nome</i>");
+		m.put("<i>None</i>", "<i>Nenhum</i>");
 		m.put("<span class=\"keycap ml-3 mr-1\">esc</span> to close", "<span class=\"keycap ml-3 mr-1\">esc</span> para fechar");
 		m.put("<span class=\"keycap mr-1\">&uarr;</span> <span class=\"keycap mr-1\">&darr;</span> to move", 
 			"<span class=\"keycap mr-1\">&uarr;</span> <span class=\"keycap mr-1\">&darr;</span> para mover");
@@ -104,9 +131,11 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Um <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>padrão Java</a> é esperado aqui");
 		m.put("A <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>Java regular expression</a> to validate commit message footer", 
 			"Uma <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>expressão regular Java</a> para validar o rodapé da mensagem de commit");
+		m.put("A JSON version of this API help is available for AI agents at", "Uma versão JSON desta ajuda da API está disponível para agentes de IA em");
 		m.put("A child project with name \"{0}\" already exists under \"{1}\"", "Um projeto filho com o nome \"{0}\" já existe sob \"{1}\"");
 		m.put("A file exists where you’re trying to create a subdirectory. Choose a new path and try again..", 
 			"Um arquivo existe onde você está tentando criar um subdiretório. Escolha um novo caminho e tente novamente.");
+		m.put("A page with this name already exists.", "Uma página com este nome já existe.");
 		m.put("A path with same name already exists.Please choose a different name and try again.", 
 			"Um caminho com o mesmo nome já existe. Por favor, escolha um nome diferente e tente novamente.");
 		m.put("A pull request is open for this change", "Um pull request está aberto para esta alteração");
@@ -126,15 +155,24 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("A {0} used as body of user invitation email", "Um {0} usado como corpo do e-mail de convite de usuário");
 		m.put("A {0} used as body of various issue notification emails", "Um {0} usado como corpo de vários e-mails de notificação de problema");
 		m.put("A {0} used as body of various pull request notification emails", "Um {0} usado como corpo de vários e-mails de notificação de pull request");
+		m.put("A {0} used as body of workspace notification email", "Um {0} usado como corpo do email de notificação do workspace");
+		m.put("ACTIVE", "ATIVO");
+		m.put("AI", "IA");
 		m.put("AI Model Settings", "Configurações do Modelo de IA");
 		m.put("AI Settings", "Configurações de IA");
+		m.put("AI behavior settings have been saved", "Configurações de comportamento de IA foram salvas");
 		m.put("AI entitlement settings have been saved", "Configurações de direitos de IA foram salvas");
 		m.put("AI model settings have been saved", "Configurações do modelo de IA foram salvas");
-		m.put("AI system prompt has been saved", "O prompt do sistema de IA foi salvo");
+		m.put("AI settings updated", "Configurações de IA atualizadas");
 		m.put("API Key", "Chave de API");
+		m.put("API Token", "Token da API");
+		m.put("API token should be generated with permission to read your account and repositories", 
+			"O token da API deve ser gerado com permissão para ler sua conta e repositórios");
 		m.put("API url of your JIRA cloud instance, for instance, <tt>https://your-domain.atlassian.net/rest/api/3</tt>", 
 			"URL da API da sua instância JIRA cloud, por exemplo, <tt>https://your-domain.atlassian.net/rest/api/3</tt>");
 		m.put("Able to merge without conflicts", "Capaz de mesclar sem conflitos");
+		m.put("Abort Merge", "Abortar Mesclagem");
+		m.put("Absolute", "Absoluto");
 		m.put("Absolute or relative url of the image", "URL absoluta ou relativa da imagem");
 		m.put("Absolute or relative url of the link", "URL absoluta ou relativa do link");
 		m.put("Access Anonymously", "Acessar Anonimamente");
@@ -149,9 +187,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Access Token Secret", "Segredo do Token de Acesso");
 		m.put("Access Token for Target Project", "Token de Acesso para Projeto Alvo");
 		m.put("Access Tokens", "Tokens de Acesso");
-		m.put("Access token is intended for api access and repository pull/push. It can not be used to sign in to web ui", 
+		m.put("Access token is intended for api access and repository pull/push. It cannot be used to sign in to web ui", 
 			"O token de acesso é destinado ao acesso à API e ao pull/push de repositório. Ele não pode ser usado para fazer login na interface web");
-		m.put("Access token is intended for api access or repository pull/push. It can not be used to sign in to web ui", 
+		m.put("Access token is intended for api access or repository pull/push. It cannot be used to sign in to web ui", 
 			"O token de acesso é destinado ao acesso à API ou ao pull/push de repositório. Ele não pode ser usado para fazer login na interface web");
 		m.put("Access token regenerated successfully", "Token de acesso regenerado com sucesso");
 		m.put("Access token regenerated, make sure to update the token at agent side", "Token de acesso regenerado, certifique-se de atualizar o token no lado do agente");
@@ -159,6 +197,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Account Name", "Nome da Conta");
 		m.put("Account is disabled", "Conta está desativada");
 		m.put("Account set up successfully", "Conta configurada com sucesso");
+		m.put("Active", "Ativo");
 		m.put("Active Directory", "Active Directory");
 		m.put("Active Since", "Ativo Desde");
 		m.put("Activities", "Atividades");
@@ -174,8 +213,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Add Issues to Iteration", "Adicionar Problemas à Iteração");
 		m.put("Add New", "Adicionar Novo");
 		m.put("Add New Board", "Adicionar Novo Quadro");
-		m.put("Add New Email Address", "Adicionar Novo Endereço de E-mail");
 		m.put("Add New Timesheet", "Adicionar Nova Folha de Horas");
+		m.put("Add Provisioner", "Adicionar Provisionador");
 		m.put("Add Rule", "Adicionar Regra");
 		m.put("Add SSH key", "Adicionar chave SSH");
 		m.put("Add SSO provider", "Adicionar provedor SSO");
@@ -191,32 +230,43 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Add all commits from source branch to target branch with a merge commit", "Adicionar todos os commits da branch de origem à branch de destino com um commit de merge");
 		m.put("Add assignee...", "Adicionar responsável...");
 		m.put("Add before", "Adicionar antes");
+		m.put("Add below to allow accessing via http protocol", "Adicione o seguinte para permitir o acesso via protocolo http");
 		m.put("Add below to allow accessing via http protocol in new Maven versions", "Adicionar abaixo para permitir acesso via protocolo http em novas versões do Maven");
+		m.put("Add below to build.gradle (Groovy)", "Adicione o seguinte ao build.gradle (Groovy)");
 		m.put("Add child project", "Adicionar projeto filho");
 		m.put("Add comment", "Adicionar comentário");
 		m.put("Add comment on this selection", "Adicionar comentário nesta seleção");
 		m.put("Add custom field", "Adicionar campo personalizado");
 		m.put("Add dashboard", "Adicionar painel");
 		m.put("Add default issue board", "Adicionar quadro de problemas padrão");
+		m.put("Add environment variable", "Adicionar variável de ambiente");
 		m.put("Add files to current directory", "Adicionar arquivos ao diretório atual");
 		m.put("Add files via upload", "Adicionar arquivos via upload");
 		m.put("Add groovy script", "Adicionar script groovy");
+		m.put("Add home page", "Adicionar página inicial");
 		m.put("Add issue description template", "Adicionar modelo de descrição de problema");
 		m.put("Add issue link", "Adicionar link de problema");
 		m.put("Add issue state", "Adicionar estado do problema");
 		m.put("Add issue state transition", "Adicionar transição de estado do problema");
 		m.put("Add link", "Adicionar link");
 		m.put("Add new", "Adicionar novo");
+		m.put("Add new cache config", "Adicionar nova configuração de cache");
 		m.put("Add new card to this column", "Adicionar novo cartão a esta coluna");
+		m.put("Add new config file", "Adicionar novo arquivo de configuração");
 		m.put("Add new file", "Adicionar novo arquivo");
 		m.put("Add new import", "Adicionar nova importação");
 		m.put("Add new issue creation setting", "Adicionar nova configuração de criação de problema");
 		m.put("Add new job dependency", "Adicionar nova dependência de trabalho");
+		m.put("Add new page", "Adicionar nova página");
 		m.put("Add new param", "Adicionar novo parâmetro");
 		m.put("Add new post-build action", "Adicionar nova ação pós-construção");
 		m.put("Add new project dependency", "Adicionar nova dependência de projeto");
+		m.put("Add new service locator", "Adicionar novo localizador de serviço");
 		m.put("Add new step", "Adicionar nova etapa");
 		m.put("Add new trigger", "Adicionar novo gatilho");
+		m.put("Add new user data", "Adicionar novos dados de usuário");
+		m.put("Add page", "Adicionar página");
+		m.put("Add page or upload files", "Adicionar página ou carregar arquivos");
 		m.put("Add project", "Adicionar projeto");
 		m.put("Add reviewer...", "Adicionar revisor...");
 		m.put("Add to batch to commit with other suggestions later", "Adicionar ao lote para confirmar com outras sugestões mais tarde");
@@ -224,11 +274,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Add to iteration...", "Adicionar à iteração...");
 		m.put("Add user to group...", "Adicionar usuário ao grupo...");
 		m.put("Add value", "Adicionar valor");
+		m.put("Add web hook", "Adicionar web hook");
 		m.put("Add {0}", "Adicionar {0}");
+		m.put("Added by them", "Adicionado por eles");
+		m.put("Added by us", "Adicionado por nós");
 		m.put("Added commit \"{0}\" (<i class='text-danger'>missing in repository</i>)", "Commit adicionado \"{0}\" (<i class='text-danger'>ausente no repositório</i>)");
 		m.put("Added commit \"{0}\" ({1})", "Commit adicionado \"{0}\" ({1})");
 		m.put("Added to group", "Adicionado ao grupo");
-		m.put("Additions", "Adições");
+		m.put("Additional Job Privileges", "Privilégios Adicionais de Trabalho");
+		m.put("Additional Privileges", "Privilégios Adicionais");
 		m.put("Administration", "Administração");
 		m.put("Administrative permission over a project", "Permissão administrativa sobre um projeto");
 		m.put("Advanced Search", "Pesquisa Avançada");
@@ -258,8 +312,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Alert settings have been updated", "As configurações de alerta foram atualizadas");
 		m.put("Alerts", "Alertas");
 		m.put("All", "Todos");
+		m.put("All AI users", "Todos os usuários de IA");
 		m.put("All Issues", "Todos os Problemas");
 		m.put("All RESTful Resources", "Todos os Recursos RESTful");
+		m.put("All Types", "Todos os Tipos");
 		m.put("All accessible", "Todos acessíveis");
 		m.put("All builds", "Todos os builds");
 		m.put("All changes", "Todas as alterações");
@@ -267,7 +323,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("All files", "Todos os arquivos");
 		m.put("All groups", "Todos os grupos");
 		m.put("All issues", "Todos os problemas");
-		m.put("All members of entitled groups will be able to access this AI service", "Todos os membros dos grupos autorizados poderão acessar este serviço de IA");
+		m.put("All members of entitled groups will be able to chat with the AI user and mention it in issues or pull requests to ask questions or give instructions", 
+			"Todos os membros de grupos autorizados poderão conversar com o usuário de IA e mencioná-lo em issues ou pull requests para fazer perguntas ou dar instruções");
 		m.put("All occurrences", "Todas as ocorrências");
 		m.put("All platforms in OCI layout", "Todas as plataformas no layout OCI");
 		m.put("All platforms in image", "Todas as plataformas na imagem");
@@ -281,14 +338,21 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Allow Multiple", "Permitir Múltiplos");
 		m.put("Allowed Licenses", "Licenças Permitidas");
 		m.put("Allowed Self Sign-Up Email Domain", "Domínio de Email Permitido para Auto Cadastro");
+		m.put("Also accepts cross-project linking in form of <code>projectpath#100</code> or <code>PROJECTKEY-100</code>", 
+			"Também aceita vinculação entre projetos no formato <code>projectpath#100</code> ou <code>PROJECTKEY-100</code>");
+		m.put("Also add below to $HOME/.gradle/gradle.properties if you want to compile project from command line", 
+			"Também adicione o seguinte ao $HOME/.gradle/gradle.properties se você quiser compilar o projeto pela linha de comando");
 		m.put("Also add below to $HOME/.m2/settings.xml if you want to compile project from command line", 
 			"Além disso, adicione abaixo ao $HOME/.m2/settings.xml se você quiser compilar o projeto a partir da linha de comando");
 		m.put("Always", "Sempre");
 		m.put("Always Pull Image", "Sempre Puxar Imagem");
+		m.put("Amend", "Emendar");
 		m.put("An issue already linked for {0}. Unlink it first", "Um problema já está vinculado a {0}. Desvincule-o primeiro");
 		m.put("An unexpected exception occurred", "Ocorreu uma exceção inesperada");
 		m.put("And configure auth token of the registry", "E configure o token de autenticação do registro");
+		m.put("And login to the registry", "E faça login no registro");
 		m.put("Another pull request already open for this change", "Já existe uma solicitação de pull aberta para esta alteração");
+		m.put("Another workspace spec with the same name already exists", "Outra especificação de workspace com o mesmo nome já existe");
 		m.put("Any agent", "Qualquer agente");
 		m.put("Any branch", "Qualquer branch");
 		m.put("Any commit message", "Qualquer mensagem de commit");
@@ -302,10 +366,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Any state", "Qualquer estado");
 		m.put("Any tag", "Qualquer tag");
 		m.put("Any user", "Qualquer usuário");
+		m.put("Anywhere", "Em qualquer lugar");
 		m.put("Api Key", "Chave da API");
 		m.put("Api Token", "Token da API");
 		m.put("Api Url", "URL da API");
 		m.put("Append", "Anexar");
+		m.put("Applicable AI Users for Task Automation", "Usuários de IA aplicáveis para Automação de Tarefas");
 		m.put("Applicable Branches", "Branches aplicáveis");
 		m.put("Applicable Builds", "Builds aplicáveis");
 		m.put("Applicable Code Comments", "Comentários de código aplicáveis");
@@ -318,7 +384,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Applicable Projects", "Projetos aplicáveis");
 		m.put("Applicable Pull Requests", "Solicitações de pull aplicáveis");
 		m.put("Applicable Senders", "Remetentes aplicáveis");
+		m.put("Applicable Services", "Serviços Aplicáveis");
 		m.put("Applicable Users", "Usuários aplicáveis");
+		m.put("Applicable Workspace Projects", "Projetos de Workspace Aplicáveis");
 		m.put("Application (client) ID", "ID da aplicação (cliente)");
 		m.put("Apply suggested change from code comment", "Aplicar alteração sugerida do comentário de código");
 		m.put("Apply suggested changes from code comments", "Aplicar alterações sugeridas dos comentários de código");
@@ -340,10 +408,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Assignees are expected to merge the pull request", "Os atribuídos devem mesclar a solicitação de pull");
 		m.put("Assignees have code write permission and will be responsible for merging the pull request", 
 			"Os atribuídos têm permissão de escrita de código e serão responsáveis por mesclar a solicitação de pull");
+		m.put("Associated Branch", "Branch Associada");
 		m.put("Asymmetric", "Assimétrico");
 		m.put("At least one branch or tag should be selected", "Pelo menos um branch ou tag deve ser selecionado");
 		m.put("At least one choice need to be specified", "Pelo menos uma escolha precisa ser especificada");
-		m.put("At least one email address should be configured, please add a new one first", "Pelo menos um endereço de e-mail deve ser configurado, por favor adicione um novo primeiro");
 		m.put("At least one email address should be specified", "Pelo menos um endereço de e-mail deve ser especificado");
 		m.put("At least one entry should be specified", "Pelo menos uma entrada deve ser especificada");
 		m.put("At least one event type needs to be selected", "Pelo menos um tipo de evento precisa ser selecionado");
@@ -388,11 +456,14 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Authorize user...", "Autorizar usuário...");
 		m.put("Authorized Projects", "Projetos autorizados");
 		m.put("Authorized Roles", "Papéis autorizados");
+		m.put("Auto", "Automático");
 		m.put("Auto Merge", "Mesclagem automática");
 		m.put("Auto Spec", "Especificação automática");
 		m.put("Auto update check is performed by requesting an image in your browser from onedev.io indicating new version availability, with color indicating severity of the update. It works the same way as how gravatar requests avatar images. If disabled, you are highly recommended to check update manually from time to time (can be done via help menu on left bottom of the screen) to see if there are any security/critical fixes", 
 			"A verificação de atualização automática é realizada solicitando uma imagem no seu navegador de onedev.io indicando a disponibilidade de nova versão, com cor indicando a gravidade da atualização. Funciona da mesma forma que como o gravatar solicita imagens de avatar. Se desativado, é altamente recomendado verificar atualizações manualmente de tempos em tempos (pode ser feito via menu de ajuda no canto inferior esquerdo da tela) para ver se há correções de segurança/críticas");
 		m.put("Auto-discovered executor", "Executor descoberto automaticamente");
+		m.put("Auto-update and auto-scroll steps and logs", "Atualização automática e rolagem automática de etapas e logs");
+		m.put("Automatic updates and scrolling are paused. Click to resume.", "Atualizações e rolagem automáticas estão pausadas. Clique para retomar.");
 		m.put("Available Agent Tokens", "Tokens de agente disponíveis");
 		m.put("Available Choices", "Escolhas disponíveis");
 		m.put("Avatar", "Avatar");
@@ -402,6 +473,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Backlog", "Backlog");
 		m.put("Backlog Base Query", "Consulta Base do Backlog");
 		m.put("Backup", "Backup");
+		m.put("Backup Email Addresses", "Endereços de Email de Backup");
 		m.put("Backup Now", "Fazer Backup Agora");
 		m.put("Backup Schedule", "Agendamento de Backup");
 		m.put("Backup Setting", "Configuração de Backup");
@@ -412,6 +484,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Base Gpg Key", "Chave Gpg Base");
 		m.put("Base Query", "Consulta Base");
 		m.put("Base URL", "URL Base");
+		m.put("Base URL of <b class='text-info'>OpenAI compatible</b> API endpoint.\n<b class='text-danger'>NOTE:</b> Make sure base URL specified here supports HTTP/2 connection. HTTP/1.1 is not\nsupported and will get a connection timeout error", 
+			"URL base do endpoint da API <b class='text-info'>compatível com OpenAI</b>.\n<b class='text-danger'>NOTA:</b> Certifique-se de que o URL base especificado aqui suporta conexão HTTP/2. HTTP/1.1 não\né suportado e resultará em um erro de tempo limite de conexão.");
+		m.put("Base URL of the Jev API, including any custom port. Defaults to https://api.typesafe.ai/v1. The /systemone endpoint is appended automatically", 
+			"URL base da API do Jev, incluindo qualquer porta personalizada. O padrão é https://api.typesafe.ai/v1. O endpoint /systemone é adicionado automaticamente");
 		m.put("Base64 encoded PEM format, starting with -----BEGIN CERTIFICATE----- and ending with -----END CERTIFICATE-----", 
 			"Formato PEM codificado em Base64, começando com -----BEGIN CERTIFICATE----- e terminando com -----END CERTIFICATE-----");
 		m.put("Basic Info", "Informações Básicas");
@@ -422,20 +498,18 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Batch Editing {0} Issues", "Editando em Lote {0} Issues");
 		m.put("Batched suggestions", "Sugestões em Lote");
 		m.put("Before modification", "Antes da modificação");
+		m.put("Behavior", "Comportamento");
+		m.put("Behavior Edit Bean", "Editar Bean de Comportamento");
 		m.put("Belonging Groups", "Grupos Pertencentes");
 		m.put("Below are some common criterias. Type in search box above to view the complete list and available combinations.", 
 			"Abaixo estão alguns critérios comuns. Digite na caixa de pesquisa acima para visualizar a lista completa e combinações disponíveis.");
-		m.put("Below content is restored from an unsaved change. <a class=\"clear-unsaved-change\">Clear</a> to discard", 
-			"O conteúdo abaixo foi restaurado de uma alteração não salva. <a class=\"clear-unsaved-change\">Limpar</a> para descartar");
-		m.put("Below content is restored from an unsaved change. Clear to discard", "O conteúdo abaixo foi restaurado de uma alteração não salva. Limpar para descartar");
+		m.put("Below content is restored from an unsaved change. <a class=\"discard-unsaved-change\">Discard</a>", 
+			"O conteúdo abaixo foi restaurado de uma alteração não salva. <a class=\"discard-unsaved-change\">Descartar</a>");
 		m.put("Below information will also be sent", "As informações abaixo também serão enviadas");
+		m.put("Binary file", "Arquivo binário");
 		m.put("Binary file.", "Arquivo binário.");
-		m.put("Bitbucket App Password", "Senha do App Bitbucket");
-		m.put("Bitbucket Login Name", "Nome de Login do Bitbucket");
 		m.put("Bitbucket Repositories to Import", "Repositórios do Bitbucket para Importar");
 		m.put("Bitbucket Workspace", "Workspace do Bitbucket");
-		m.put("Bitbucket app password should be generated with permission <b>account/read</b>, <b>repositories/read</b> and <b>issues:read</b>", 
-			"A senha do app Bitbucket deve ser gerada com permissão <b>account/read</b>, <b>repositories/read</b> e <b>issues:read</b>");
 		m.put("Blame", "Responsabilizar");
 		m.put("Blob", "Blob");
 		m.put("Blob hash", "Hash do Blob");
@@ -456,6 +530,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Body", "Corpo");
 		m.put("Bold", "Negrito");
 		m.put("Both", "Ambos");
+		m.put("Both added", "Ambos adicionados");
+		m.put("Both deleted", "Ambos excluídos");
+		m.put("Both modified", "Ambos modificados");
+		m.put("Both sides deleted this file", "Ambos os lados excluíram este arquivo");
 		m.put("Bottom", "Inferior");
 		m.put("Branch", "Ramo");
 		m.put("Branch \"{0}\" already exists, please choose a different name", "O ramo \"{0}\" já existe, por favor escolha um nome diferente");
@@ -465,15 +543,18 @@ public class Translation_pt extends TranslationResourceBundle {
 			"O ramo <a wicket:id=\"targetBranch\"></a> está atualizado com todos os commits do <a wicket:id=\"sourceBranch\"></a>. Tente <a wicket:id=\"swapBranches\">trocar origem e destino</a> para a comparação.");
 		m.put("Branch Choice Bean", "Bean de Escolha de Ramo");
 		m.put("Branch Name", "Nome do Ramo");
+		m.put("Branch Name Provider", "Provedor de Nome de Branch");
+		m.put("Branch Prefix", "Prefixo de Branch");
 		m.put("Branch Protection", "Proteção de Ramo");
 		m.put("Branch Revision", "Revisão do Ramo");
+		m.put("Branch is created", "A branch foi criada");
+		m.put("Branch is updated. Please refresh the page and resubmit the job", "O branch foi atualizado. Por favor, atualize a página e reenvie o trabalho");
 		m.put("Branch update", "Atualização de Ramo");
 		m.put("Branches", "Ramos");
 		m.put("Brand Setting Edit Bean", "Bean de Edição de Configuração de Marca");
 		m.put("Branding", "Branding");
 		m.put("Branding settings updated", "Configurações de branding atualizadas");
 		m.put("Browse Code", "Navegar Código");
-		m.put("Browse code", "Navegar código");
 		m.put("Bug Report", "Relatório de Bug");
 		m.put("Build", "Build");
 		m.put("Build #{0} already finished", "Build #{0} já finalizado");
@@ -482,8 +563,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Build Commit", "Commit de Build");
 		m.put("Build Context", "Contexto de Build");
 		m.put("Build Description", "Descrição de Build");
+		m.put("Build Failure Issue Prompt", "Prompt de Problema de Falha na Build");
 		m.put("Build Filter", "Filtro de Build");
-		m.put("Build Image", "Imagem de Build");
+		m.put("Build Image (Buildx)", "Construir Imagem (Buildx)");
 		m.put("Build Image (Kaniko)", "Imagem de Build (Kaniko)");
 		m.put("Build Management", "Gerenciamento de Build");
 		m.put("Build Notification", "Notificação de Build");
@@ -503,8 +585,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Build Volume Storage Size", "Tamanho de Armazenamento de Volume de Build");
 		m.put("Build administrative permission for all jobs inside a project, including batch operations over multiple builds", 
 			"Permissão administrativa de build para todos os jobs dentro de um projeto, incluindo operações em lote sobre múltiplos builds");
-		m.put("Build docker image with docker buildx. This step can only be executed by server docker executor or remote docker executor, and it uses the buildx builder specified in these executors to do the job. To build image with Kubernetes executor, please use kaniko step instead", 
-			"Build de imagem docker com docker buildx. Esta etapa só pode ser executada pelo executor docker do servidor ou executor docker remoto, e utiliza o builder buildx especificado nesses executores para realizar o trabalho. Para build de imagem com executor Kubernetes, use a etapa kaniko");
+		m.put("Build docker image with buildx. This step can only be executed by server docker executor or remote docker executor, and it uses the buildx builder specified in these executors to do the job. To build image with Kubernetes executor, please use kaniko step instead", 
+			"Construir imagem docker com buildx. Esta etapa só pode ser executada por executor docker do servidor ou executor docker remoto, e utiliza o builder buildx especificado nesses executores para realizar o trabalho. Para construir imagem com executor Kubernetes, use a etapa kaniko em vez disso");
 		m.put("Build docker image with kaniko. This step needs to be executed by server docker executor, remote docker executor, or Kubernetes executor", 
 			"Build de imagem docker com kaniko. Esta etapa precisa ser executada pelo executor docker do servidor, executor docker remoto ou executor Kubernetes");
 		m.put("Build duration statistics", "Estatísticas de duração de build");
@@ -523,12 +605,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Build statistics is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days", 
 			"Estatísticas de build são um recurso empresarial. <a href='https://onedev.io/pricing' target='_blank'>Experimente grátis</a> por 30 dias");
 		m.put("Build version", "Versão do build");
-		m.put("Build with Persistent Volume", "Build com Volume Persistente");
 		m.put("Build {0} deleted", "Build {0} excluído");
 		m.put("Builds", "Builds");
 		m.put("Builds are {0}", "Builds estão {0}");
 		m.put("Buildx Builder", "Buildx Builder");
 		m.put("Built In Fields Bean", "Campos Integrados Bean");
+		m.put("Builtin Chat Prompts", "Prompts de Chat Integrados");
 		m.put("Burndown", "Burndown");
 		m.put("Burndown chart", "Gráfico de Burndown");
 		m.put("Button Image Url", "URL da Imagem do Botão");
@@ -539,40 +621,41 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Por padrão, o código é clonado via uma credencial gerada automaticamente, que possui apenas permissão de leitura sobre o projeto atual. Caso o trabalho precise <a href='https://docs.onedev.io/tutorials/cicd/commit-and-push' target='_blank'>enviar código para o servidor</a>, você deve fornecer uma credencial personalizada com permissões apropriadas aqui");
 		m.put("By default issues of parent and child projects will also be listed. Use query <code>&quot;Project&quot; is current</code> to show issues only belong to this project", 
 			"Por padrão, os problemas dos projetos pai e filho também serão listados. Use a consulta <code>&quot;Project&quot; is current</code> para mostrar apenas os problemas pertencentes a este projeto");
+		m.put("By default, AI user only responds when assigned tasks or mentioned in issue/PR context.\nEnable this to have it respond as long as the comment is relevant even if not mentioned.\nThis provides a better interaction experience, especially in case of service desks,\nbut may consume more tokens", 
+			"Por padrão, o usuário de IA só responde quando tarefas são atribuídas ou mencionado no contexto de issue/PR.\nHabilite isso para que ele responda sempre que o comentário for relevante, mesmo que não seja mencionado.\nIsso proporciona uma melhor experiência de interação, especialmente no caso de service desks,\nmas pode consumir mais tokens");
+		m.put("By default, users are only allowed to edit fields specified above for issues submitted by themselves.\nEnable this option to allow to edit fields for issues submitted by others.", 
+			"Por padrão, os usuários só podem editar os campos especificados acima para problemas enviados por eles mesmos.\nHabilite esta opção para permitir a edição de campos para problemas enviados por outros.");
+		m.put("By default, users can access artifacts from all jobs. To assign additional privileges to specific jobs, specify them here.", 
+			"Por padrão, os usuários podem acessar artefatos de todos os trabalhos. Para atribuir privilégios adicionais a trabalhos específicos, especifique-os aqui.");
 		m.put("By month", "Por mês");
 		m.put("By week", "Por semana");
 		m.put("Bypass Certificate Check", "Ignorar Verificação de Certificado");
 		m.put("CANCELLED", "CANCELADO");
+		m.put("CONFLICTS", "CONFLITOS");
 		m.put("CORS Allowed Origins", "Origens Permitidas pelo CORS");
 		m.put("CPD Report", "Relatório CPD");
 		m.put("CPU", "CPU");
 		m.put("CPU Intensive Task Concurrency", "Concorrência de Tarefa Intensiva de CPU");
 		m.put("CPU capability in millis. This is normally (CPU cores)*1000", "Capacidade de CPU em millis. Normalmente é (núcleos de CPU)*1000");
+		m.put("CPU cores", "Núcleos de CPU");
+		m.put("CPU request for the workspace container.", "Solicitação de CPU para o contêiner do workspace.");
+		m.put("Cache \"{0}\" deleted", "Cache \"{0}\" excluído");
+		m.put("Cache Config", "Configuração de Cache");
+		m.put("Cache Entries", "Entradas de Cache");
+		m.put("Cache Entry", "Entrada de Cache");
 		m.put("Cache Key", "Chave de Cache");
 		m.put("Cache Management", "Gerenciamento de Cache");
-		m.put("Cache Paths", "Caminhos de Cache");
 		m.put("Cache Setting Bean", "Configuração de Cache Bean");
 		m.put("Cache will be deleted to save space if not accessed for this number of days", "O cache será excluído para economizar espaço se não for acessado por este número de dias");
+		m.put("Caches", "Caches");
 		m.put("Calculating merge preview...", "Calculando pré-visualização de merge...");
 		m.put("Callback URL", "URL de Callback");
 		m.put("Can Be Used By Jobs", "Pode Ser Usado Por Trabalhos");
+		m.put("Can Be Used By Workspace Specs", "Pode Ser Usado Por Especificações de Workspace");
+		m.put("Can Be Used By Workspaces", "Pode Ser Usado Por Workspaces");
 		m.put("Can Create Root Projects", "Pode Criar Projetos Raiz");
 		m.put("Can Edit Estimated Time", "Pode Editar Tempo Estimado");
-		m.put("Can not convert root user to service account", "Não é possível converter o usuário root para conta de serviço");
-		m.put("Can not convert yourself to service account", "Não é possível converter você mesmo para conta de serviço");
-		m.put("Can not delete default branch", "Não é possível excluir a branch padrão");
-		m.put("Can not delete root account", "Não é possível excluir a conta raiz");
-		m.put("Can not delete yourself", "Não é possível excluir a si mesmo");
-		m.put("Can not disable root account", "Não é possível desativar a conta raiz");
-		m.put("Can not disable yourself", "Não é possível desativar a si mesmo");
-		m.put("Can not find issue board: ", "Não é possível encontrar o quadro de problemas:");
-		m.put("Can not move project \"{0}\" to be under itself or its descendants", "Não é possível mover o projeto \"{0}\" para estar sob ele mesmo ou seus descendentes");
-		m.put("Can not perform this operation now", "Não é possível realizar esta operação agora");
-		m.put("Can not reset password for disabled account", "Não é possível redefinir a senha para conta desativada");
-		m.put("Can not reset password for service or AI account", "Não é possível redefinir a senha para conta de serviço ou de IA");
-		m.put("Can not reset password for user authenticating via external system", "Não é possível redefinir a senha para usuário autenticando via sistema externo");
-		m.put("Can not save malformed query", "Não é possível salvar consulta malformada");
-		m.put("Can not use current or descendant project as parent", "Não é possível usar o projeto atual ou descendente como pai");
+		m.put("Can Edit Fields Of Other Issues", "Pode Editar Campos de Outros Problemas");
 		m.put("Can only compare with common ancestor when different projects are involved", "Só é possível comparar com o ancestral comum quando projetos diferentes estão envolvidos");
 		m.put("Cancel", "Cancelar");
 		m.put("Cancel All Queried Builds", "Cancelar Todos os Builds Consultados");
@@ -582,10 +665,30 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Cancel this build", "Cancelar este build");
 		m.put("Cancelled", "Cancelado");
 		m.put("Cancelled By", "Cancelado Por");
+		m.put("Cannot convert root user to service account", "Não é possível converter o usuário root para conta de serviço");
+		m.put("Cannot convert yourself to service account", "Não é possível converter você mesmo para conta de serviço");
+		m.put("Cannot delete branch as it has workspaces", "Não é possível excluir a branch pois ela possui workspaces");
+		m.put("Cannot delete default branch", "Não é possível excluir a branch padrão");
+		m.put("Cannot delete issue as it has workspaces", "Não é possível excluir o problema, pois ele possui workspaces");
+		m.put("Cannot delete pull request as it has workspaces", "Não é possível excluir a pull request, pois ela possui workspaces");
+		m.put("Cannot delete root account", "Não é possível excluir a conta raiz");
+		m.put("Cannot delete source branch as it has workspaces", "Não é possível excluir a branch de origem pois ela possui workspaces");
+		m.put("Cannot delete yourself", "Não é possível excluir a si mesmo");
+		m.put("Cannot disable root account", "Não é possível desativar a conta raiz");
+		m.put("Cannot disable yourself", "Não é possível desativar a si mesmo");
+		m.put("Cannot display wiki pages hosted on other servers.", "Não é possível exibir páginas wiki hospedadas em outros servidores.");
+		m.put("Cannot find issue board: ", "Não é possível encontrar o quadro de problemas:");
+		m.put("Cannot move issue as it has workspaces", "Não é possível mover o problema, pois ele possui workspaces");
+		m.put("Cannot move project \"{0}\" to be under itself or its descendants", "Não é possível mover o projeto \"{0}\" para estar sob ele mesmo ou seus descendentes");
+		m.put("Cannot perform this operation now", "Não é possível realizar esta operação agora");
+		m.put("Cannot remove agent \"{0}\" as it has workspaces", "Não é possível remover o agente \"{0}\" pois ele possui workspaces");
+		m.put("Cannot remove agent as it has workspaces", "Não é possível remover o agente pois ele possui workspaces");
+		m.put("Cannot save malformed query", "Não é possível salvar consulta malformada");
+		m.put("Cannot unauthorize yourself", "Não é possível desautorizar a si mesmo");
+		m.put("Cannot use current or descendant project as parent", "Não é possível usar o projeto atual ou descendente como pai");
 		m.put("Case Sensitive", "Sensível a Maiúsculas e Minúsculas");
 		m.put("Certificates to Trust", "Certificados para Confiar");
 		m.put("Change", "Alterar");
-		m.put("Change Detection Excludes", "Exclusões de Detecção de Alteração");
 		m.put("Change My Password", "Alterar Minha Senha");
 		m.put("Change To", "Alterar Para");
 		m.put("Change already merged", "Alteração já mesclada");
@@ -596,6 +699,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Change to another state", "Alterar para outro estado");
 		m.put("Change to another value", "Alterar para outro valor");
 		m.put("Changes", "Alterações");
+		m.put("Changes committed successfully", "Alterações confirmadas com sucesso");
 		m.put("Changes since last review", "Alterações desde a última revisão");
 		m.put("Changes since last visit", "Alterações desde a última visita");
 		m.put("Changes since this action", "Alterações desde esta ação");
@@ -603,8 +707,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Channel Notification", "Notificação de Canal");
 		m.put("Chart Metadata", "Metadados do Gráfico");
 		m.put("Chat Preserve Days", "Dias de Preservação do Chat");
+		m.put("Chat Prompts", "Prompts de Chat");
 		m.put("Chat deleted", "Chat excluído");
 		m.put("Chat preserve days setting has been saved", "A configuração de dias de preservação do chat foi salva");
+		m.put("Chat prompt has been reverted to default", "O prompt do chat foi revertido para o padrão");
+		m.put("Chat prompt has been saved", "O prompt do chat foi salvo");
 		m.put("Chat with", "Conversar com");
 		m.put("Chat with AI", "Conversar com IA");
 		m.put("Chats older than the specified number of days will be automatically deleted during daily maintenance.", 
@@ -618,9 +725,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Check Commit Message Footer", "Verificar Rodapé da Mensagem de Commit");
 		m.put("Check Incoming Email", "Verificar Email de Entrada");
 		m.put("Check Issue Integrity", "Verificar Integridade de Problemas");
+		m.put("Check Licenses", "Verificar Licenças");
+		m.put("Check Secrets", "Verificar Segredos");
 		m.put("Check Update", "Verificar Atualização");
+		m.put("Check Vulnerabilities", "Verificar Vulnerabilidades");
 		m.put("Check Workflow Integrity", "Verificar Integridade do Workflow");
-		m.put("Check out to local workspace", "Fazer checkout para espaço de trabalho local");
+		m.put("Check out to local directory", "Verificar para diretório local");
 		m.put("Check this to compare right side with common ancestor of left and right", "Marque isto para comparar o lado direito com o ancestral comum do lado esquerdo e direito");
 		m.put("Check this to enforce two-factor authentication for all users in the system", "Marque isto para impor autenticação de dois fatores para todos os usuários no sistema");
 		m.put("Check this to enforce two-factor authentication for all users in this group", "Marque isto para impor autenticação de dois fatores para todos os usuários deste grupo");
@@ -642,15 +752,23 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Checkout Pull Request Head", "Fazer checkout da cabeça do pull request");
 		m.put("Checkout Pull Request Merge Preview", "Fazer checkout da prévia de merge do pull request");
 		m.put("Checkstyle Report", "Relatório do Checkstyle");
+		m.put("Checksum", "Checksum");
+		m.put("Checksum Files", "Arquivos de Checksum");
 		m.put("Cherry-Pick", "Cherry-Pick");
 		m.put("Cherry-picked successfully", "Cherry-pick realizado com sucesso");
+		m.put("Child Project", "Projeto Filho");
 		m.put("Child Projects", "Projetos filhos");
 		m.put("Child Projects Of", "Projetos filhos de");
+		m.put("Children Import Projects", "Importar Projetos Filhos");
+		m.put("Children Import Repositories", "Importar Repositórios Filhos");
+		m.put("Children Import Server", "Importar Servidor Filho");
 		m.put("Choice Provider", "Provedor de escolha");
 		m.put("Choose", "Escolher");
 		m.put("Choose JIRA project to import issues from", "Escolha o projeto JIRA para importar problemas");
 		m.put("Choose Revision", "Escolher revisão");
 		m.put("Choose YouTrack project to import issues from", "Escolha o projeto YouTrack para importar problemas");
+		m.put("Choose a fast, cost-effective model for lightweight tasks such as interpreting natural language queries, generating branch names from issue titles, and suggesting titles and descriptions for pull requests that contain multiple commits.", 
+			"Escolha um modelo rápido e econômico para tarefas leves, como interpretar consultas em linguagem natural, gerar nomes de branch a partir de títulos de problemas e sugerir títulos e descrições para pull requests que contêm múltiplos commits.");
 		m.put("Choose a project...", "Escolha um projeto...");
 		m.put("Choose a user...", "Escolha um usuário...");
 		m.put("Choose branch...", "Escolha um branch...");
@@ -674,6 +792,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Choose users...", "Escolha usuários...");
 		m.put("Choose...", "Escolha...");
 		m.put("Circular build spec imports ({0})", "Importações circulares de especificação de build ({0})");
+		m.put("Click to copy", "Clique para copiar");
 		m.put("Click to select a commit, or shift-click to select multiple commit", "Clique para selecionar um commit, ou shift-clique para selecionar múltiplos commits");
 		m.put("Click to show comment of marked text", "Clique para mostrar o comentário do texto marcado");
 		m.put("Click to show issue details", "Clique para mostrar detalhes do problema");
@@ -689,6 +808,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Clone in VSCode", "Clonar no VSCode");
 		m.put("Close", "Fechar");
 		m.put("Close Iteration", "Fechar iteração");
+		m.put("Close terminal", "Fechar terminal");
 		m.put("Close this iteration", "Fechar esta iteração");
 		m.put("Closed", "Fechado");
 		m.put("Closed Issue State", "Estado de problema fechado");
@@ -700,23 +820,21 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Clustered Servers", "Servidores agrupados");
 		m.put("Cobertura Coverage Report", "Relatório de cobertura do Cobertura");
 		m.put("Code", "Código");
-		m.put("Code Analysis", "Análise de código");
-		m.put("Code Analysis Setting", "Configuração de análise de código");
-		m.put("Code Analysis Settings", "Configurações de análise de código");
 		m.put("Code Changes", "Alterações de código");
 		m.put("Code Comment", "Comentário de código");
 		m.put("Code Comment Management", "Gerenciamento de comentários de código");
 		m.put("Code Comments", "Comentários de código");
 		m.put("Code Compare", "Comparação de código");
-		m.put("Code Contribution Statistics", "Estatísticas de contribuição de código");
+		m.put("Code Contributions", "Contribuições de Código");
 		m.put("Code Coverage", "Cobertura de código");
-		m.put("Code Line Statistics", "Estatísticas de linhas de código");
+		m.put("Code Explanation Prompt", "Prompt de Explicação de Código");
+		m.put("Code Indexing", "Indexação de Código");
+		m.put("Code Indexing Setting", "Configuração de Indexação de Código");
+		m.put("Code Indexing Settings", "Configurações de Indexação de Código");
 		m.put("Code Management", "Gerenciamento de código");
 		m.put("Code Privilege", "Privilégio de código");
 		m.put("Code Problem Statistics", "Estatísticas de problemas de código");
 		m.put("Code Search", "Busca de código");
-		m.put("Code Statistics", "Estatísticas de código");
-		m.put("Code analysis settings updated", "Configurações de análise de código atualizadas");
 		m.put("Code changes since...", "Alterações de código desde...");
 		m.put("Code clone or download", "Clonar ou baixar código");
 		m.put("Code comment", "Comentário de código");
@@ -724,6 +842,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Code comment administrative permission inside a project, including batch operations over multiple code comments", 
 			"Permissão administrativa de comentário de código dentro de um projeto, incluindo operações em lote sobre múltiplos comentários de código");
 		m.put("Code commit", "Commit de código");
+		m.put("Code indexing settings updated", "Configurações de indexação de código atualizadas");
 		m.put("Code is committed", "Código foi commitado");
 		m.put("Code push", "Push de código");
 		m.put("Code read permission is required to import build spec (import project: {0}, import revision: {1})", 
@@ -732,8 +851,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Code write permission is required for this operation", "Permissão de escrita de código é necessária para esta operação");
 		m.put("Collapse all", "Colapsar tudo");
 		m.put("Color", "Cor");
+		m.put("Color mode", "Modo de cor");
 		m.put("Columns", "Colunas");
+		m.put("Command", "Comando");
 		m.put("Command Palette", "Paleta de Comandos");
+		m.put("Command to Run Task", "Comando para Executar Tarefa");
 		m.put("Commands", "Comandos");
 		m.put("Comment", "Comentário");
 		m.put("Comment Content", "Conteúdo do Comentário");
@@ -749,7 +871,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Commit Batched Suggestions", "Commit de Sugestões em Lote");
 		m.put("Commit Message", "Mensagem de Commit");
 		m.put("Commit Message Bean", "Bean de Mensagem de Commit");
-		m.put("Commit Message Fix Patterns", "Padrões de Correção de Mensagem de Commit");
+		m.put("Commit Message Checker", "Verificador de Mensagem de Commit");
+		m.put("Commit Message Fix Setting", "Configuração de Correção de Mensagem de Commit");
+		m.put("Commit Message Fix Settings", "Configurações de Correção de Mensagem de Commit");
 		m.put("Commit Message Footer Pattern", "Padrão de Rodapé de Mensagem de Commit");
 		m.put("Commit Notification", "Notificação de Commit");
 		m.put("Commit Notification Template", "Template de Notificação de Commit");
@@ -763,12 +887,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Commit hash", "Hash do Commit");
 		m.put("Commit history of current path", "Histórico de Commit do caminho atual");
 		m.put("Commit index version", "Versão do índice de Commit");
-		m.put("Commit message can be used to fix issues by prefixing and suffixing issue number with specified pattern. Each line of the commit message will be matched against each entry defined here to find issues to be fixed", 
-			"A mensagem de commit pode ser usada para corrigir problemas prefixando e sufixando o número do problema com o padrão especificado. Cada linha da mensagem de commit será comparada com cada entrada definida aqui para encontrar problemas a serem corrigidos");
+		m.put("Commit message", "Mensagem de commit");
 		m.put("Commit not exist or access denied", "Commit não existe ou acesso negado");
 		m.put("Commit of the build is missing", "Commit da build está ausente");
 		m.put("Commit signature required but no GPG signing key specified", "Assinatura de commit necessária, mas nenhuma chave de assinatura GPG especificada");
 		m.put("Commit suggestion", "Sugestão de commit");
+		m.put("Commit to conclude the merge, or", "Commit para concluir a mesclagem, ou");
 		m.put("Commits", "Commits");
 		m.put("Commits are taken from default branch of non-forked repositories", "Commits são retirados do branch padrão de repositórios não-forkados");
 		m.put("Commits generated by OneDev previously will be shown as unverified if this key is deleted. Type <code>yes</code> below if you want to continue.", 
@@ -782,13 +906,19 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Committed By", "Commitado Por");
 		m.put("Committer", "Committer");
 		m.put("Compare", "Comparar");
+		m.put("Compare and set", "Comparar e definir");
 		m.put("Compare with base revision", "Comparar com revisão base");
 		m.put("Compare with this parent", "Comparar com este pai");
 		m.put("Concurrency", "Concorrência");
 		m.put("Condition", "Condição");
 		m.put("Confidential", "Confidencial");
 		m.put("Config File", "Arquivo de Configuração");
+		m.put("Config Files", "Arquivos de Configuração");
 		m.put("Configuration Discovery Url", "Url de Descoberta de Configuração");
+		m.put("Configure how coding agents should reference fixed issues in commit messages, and specify prefix/suffix patterns to detect fixed issues in commit messages.", 
+			"Configure como os agentes de codificação devem referenciar problemas corrigidos em mensagens de commit e especifique padrões de prefixo/sufixo para detectar problemas corrigidos em mensagens de commit.");
+		m.put("Configure shell of the workspace. It will be used to launch workspace terminal, run workspace setup commands etc\n", 
+			"Configure o shell do espaço de trabalho. Ele será usado para iniciar o terminal do espaço de trabalho, executar comandos de configuração do espaço de trabalho, etc\n");
 		m.put("Configure your scope to use below registry", "Configure seu escopo para usar o registro abaixo");
 		m.put("Confirm Approve", "Confirmar Aprovação");
 		m.put("Confirm Delete Source Branch", "Confirmar Exclusão do Branch de Origem");
@@ -798,6 +928,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Confirm Restore Source Branch", "Confirmar Restauração do Branch de Origem");
 		m.put("Confirm password here", "Confirme a senha aqui");
 		m.put("Confirm your action", "Confirme sua ação");
+		m.put("Conflict", "Conflito");
+		m.put("Conflicts found when trying to merge", "Conflitos encontrados ao tentar mesclar");
 		m.put("Connect New Agent", "Conectar Novo Agente");
 		m.put("Connect with your SSO account", "Conecte-se com sua conta SSO");
 		m.put("Connection lost or session expired, reload to recover", "Conexão perdida ou sessão expirada, recarregue para recuperar");
@@ -811,20 +943,28 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Content is identical", "Conteúdo é idêntico");
 		m.put("Continue to add other user after create", "Continuar adicionando outro usuário após criar");
 		m.put("Contributed settings", "Configurações Contribuídas");
-		m.put("Contributions", "Contribuições");
 		m.put("Contributions to {0} branch, excluding merge commits", "Contribuições para o branch {0}, excluindo commits de merge");
+		m.put("Conventional Commit", "Commit Convencional");
 		m.put("Convert All Queried to Service Accounts", "Converter Todos Consultados para Contas de Serviço");
 		m.put("Convert Selected to Service Accounts", "Converter Selecionados para Contas de Serviço");
 		m.put("Converting to service accounts will remove password, email addresses, all assignments and watches. Type <code>yes</code> to confirm", 
 			"Converter para contas de serviço removerá senha, endereços de email, todas as atribuições e observações. Digite <code>yes</code> para confirmar");
+		m.put("Copied", "Copiado");
+		m.put("Copied to clipboard", "Copiado para a área de transferência");
 		m.put("Copy", "Copiar");
 		m.put("Copy All Queried Issues To...", "Copiar Todas as Issues Consultadas Para...");
 		m.put("Copy Files with SCP", "Copiar Arquivos com SCP");
+		m.put("Copy Markdown", "Copiar Markdown");
 		m.put("Copy Selected Issues To...", "Copiar Issues Selecionadas Para...");
+		m.put("Copy as Markdown", "Copiar como Markdown");
 		m.put("Copy dashboard", "Copiar dashboard");
-		m.put("Copy issue number and title", "Copiar número e título da issue");
+		m.put("Copy permanent link", "Copiar link permanente");
 		m.put("Copy public key", "Copiar chave pública");
 		m.put("Copy selected text to clipboard", "Copiar texto selecionado para a área de transferência");
+		m.put("Copy this executor", "Copiar este executor");
+		m.put("Copy this provisioner", "Copiar este provisionador");
+		m.put("Copy this rule", "Copiar esta regra");
+		m.put("Copy this spec", "Copiar esta especificação");
 		m.put("Copy to clipboard", "Copiar para a área de transferência");
 		m.put("Count", "Contar");
 		m.put("Coverage Statistics", "Estatísticas de Cobertura");
@@ -840,6 +980,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Create Branch Bean With Revision", "Bean de Criação de Branch com Revisão");
 		m.put("Create Child Project", "Criar Projeto Filho");
 		m.put("Create Child Projects", "Criar Projetos Filhos");
+		m.put("Create Dependency Dashboard Issue", "Criar Problema no Painel de Dependências");
 		m.put("Create Issue", "Criar Problema");
 		m.put("Create Iteration", "Criar Iteração");
 		m.put("Create Merge Commit", "Criar Commit de Mesclagem");
@@ -854,16 +995,44 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Create Tag Bean", "Criar Bean de Tag");
 		m.put("Create Tag Bean With Revision", "Criar Bean de Tag com Revisão");
 		m.put("Create User", "Criar Usuário");
+		m.put("Create Workspace", "Criar Workspace");
+		m.put("Create Workspace Spec", "Criar Especificação de Workspace");
+		m.put("Create Workspaces", "Criar Workspaces");
+		m.put("Create a workspace spec running Claude Code directly with server shell environment.\nWorkspaces using created spec will share same environments and settings.\nTo use this template, please ensure that:\n<ul>\n    <li><a href='https://code.claude.com/docs/en/overview' target='_blank'>Claude Code</a> is installed on OneDev server</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> is installed on OneDev server and companion skills are installed for Claude Code</li>\n    <li>A shell provisioner is added in 'Administration / Workspace Provisioners' with 'applicable projects' configured properly</li>\n</ul>", 
+			"Crie uma especificação de workspace executando Claude Code diretamente com o ambiente shell do servidor.\nWorkspaces usando a especificação criada compartilharão os mesmos ambientes e configurações.\nPara usar este modelo, certifique-se de que:\n<ul>\n    <li><a href='https://code.claude.com/docs/en/overview' target='_blank'>Claude Code</a> está instalado no servidor OneDev</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> está instalado no servidor OneDev e habilidades complementares estão instaladas para o Claude Code</li>\n    <li>Um provisionador de shell foi adicionado em 'Administração / Provisionadores de Workspace' com 'projetos aplicáveis' configurados corretamente</li>\n</ul>");
+		m.put("Create a workspace spec running Claude Code inside container for isolation and security purpose.\nYou may customize the <a href='https://code.onedev.io/onedev/docker/claudecode' target='_blank'>container image</a>\nlater to suit your needs if desired", 
+			"Crie uma especificação de workspace executando Claude Code dentro de um contêiner para fins de isolamento e segurança.\nVocê pode personalizar a <a href='https://code.onedev.io/onedev/docker/claudecode' target='_blank'>imagem do contêiner</a>\nposteriormente para atender às suas necessidades, se desejar");
+		m.put("Create a workspace spec running Codex directly with server shell environment.\nWorkspaces using created spec will share same environments and settings.\nTo use this template, please ensure that:\n<ul>\n    <li><a href='https://openai.com/codex/' target='_blank'>Codex</a> is installed on OneDev server</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> is installed on OneDev server and companion skills are installed for Codex</li>\n    <li>A shell provisioner is added in 'Administration / Workspace Provisioners' with 'applicable projects' configured properly</li>\n</ul>", 
+			"Crie uma especificação de workspace executando Codex diretamente com o ambiente shell do servidor.\nWorkspaces usando a especificação criada compartilharão os mesmos ambientes e configurações.\nPara usar este modelo, certifique-se de que:\n<ul>\n    <li><a href='https://openai.com/codex/' target='_blank'>Codex</a> está instalado no servidor OneDev</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> está instalado no servidor OneDev e habilidades complementares estão instaladas para o Codex</li>\n    <li>Um provisionador de shell foi adicionado em 'Administração / Provisionadores de Workspace' com 'projetos aplicáveis' configurados corretamente</li>\n</ul>");
+		m.put("Create a workspace spec running Codex inside container for isolation and security purpose.\nYou may customize the <a href='https://code.onedev.io/onedev/docker/codex' target='_blank'>container image</a>\nlater to suit your needs if desired", 
+			"Crie uma especificação de workspace executando Codex dentro de um contêiner para fins de isolamento e segurança.\nVocê pode personalizar a <a href='https://code.onedev.io/onedev/docker/codex' target='_blank'>imagem do contêiner</a>\nposteriormente para atender às suas necessidades, se desejar");
+		m.put("Create a workspace spec running Cursor directly with server shell environment.\nWorkspaces using created spec will share same environments and settings.\nTo use this template, please ensure that:\n<ul>\n    <li><a href='https://cursor.com/docs/cli/overview' target='_blank'>Cursor CLI</a> is installed on OneDev server</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> is installed on OneDev server and companion skills are installed for Cursor CLI</li>\n    <li>A shell provisioner is added in 'Administration / Workspace Provisioners' with 'applicable projects' configured properly</li>\n</ul>", 
+			"Crie uma especificação de workspace executando o Cursor diretamente com o ambiente shell do servidor.\nWorkspaces usando a especificação criada compartilharão os mesmos ambientes e configurações.\nPara usar este modelo, certifique-se de que:\n<ul>\n    <li><a href='https://cursor.com/docs/cli/overview' target='_blank'>Cursor CLI</a> está instalado no servidor OneDev</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> está instalado no servidor OneDev e as habilidades complementares estão instaladas para o Cursor CLI</li>\n    <li>Um provisionador de shell foi adicionado em 'Administração / Provisionadores de Workspace' com 'projetos aplicáveis' configurados corretamente</li>\n</ul>");
+		m.put("Create a workspace spec running Cursor inside container for isolation and security purpose.\nYou may customize the <a href='https://code.onedev.io/onedev/docker/cursor' target='_blank'>container image</a>\nlater to suit your needs if desired", 
+			"Crie uma especificação de workspace executando o Cursor dentro de um contêiner para fins de isolamento e segurança.\nVocê pode personalizar a <a href='https://code.onedev.io/onedev/docker/cursor' target='_blank'>imagem do contêiner</a>\nposteriormente para atender às suas necessidades, se desejar");
+		m.put("Create a workspace spec running Open Code directly with server shell environment.\nWorkspaces using created spec will share same environments and settings.\nTo use this template, please ensure that:\n<ul>\n    <li><a href='https://opencode.ai/' target='_blank'>Open Code</a> is installed on OneDev server</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> is installed on OneDev server and companion skills are installed for Open Code</li>\n    <li>A shell provisioner is added in 'Administration / Workspace Provisioners' with 'applicable projects' configured properly</li>\n</ul>", 
+			"Crie uma especificação de workspace executando Open Code diretamente com o ambiente shell do servidor.\nWorkspaces usando a especificação criada compartilharão os mesmos ambientes e configurações.\nPara usar este modelo, certifique-se de que:\n<ul>\n    <li><a href='https://opencode.ai/' target='_blank'>Open Code</a> está instalado no servidor OneDev</li>\n    <li><a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>TOD</a> está instalado no servidor OneDev e habilidades complementares estão instaladas para o Open Code</li>\n    <li>Um provisionador de shell foi adicionado em 'Administração / Provisionadores de Workspace' com 'projetos aplicáveis' configurados corretamente</li>\n</ul>");
+		m.put("Create a workspace spec running Open Code inside container for isolation and security purpose.\nYou may customize the <a href='https://code.onedev.io/onedev/docker/opencode' target='_blank'>container image</a>\nlater to suit your needs if desired", 
+			"Crie uma especificação de workspace executando Open Code dentro de um contêiner para fins de isolamento e segurança.\nVocê pode personalizar a <a href='https://code.onedev.io/onedev/docker/opencode' target='_blank'>imagem do contêiner</a>\nposteriormente para atender às suas necessidades, se desejar");
+		m.put("Create an issue for this failure", "Criar um problema para esta falha");
 		m.put("Create body", "Criar corpo");
 		m.put("Create branch <b>{0}</b> from {1}", "Criar branch <b>{0}</b> de {1}");
 		m.put("Create child projects under a project", "Criar projetos filhos dentro de um projeto");
+		m.put("Create from Template", "Criar a partir do Modelo");
 		m.put("Create issue", "Criar problema");
 		m.put("Create merge commit", "Criar commit de mesclagem");
 		m.put("Create merge commit if necessary", "Criar commit de mesclagem se necessário");
 		m.put("Create new issue", "Criar novo problema");
 		m.put("Create tag", "Criar tag");
 		m.put("Create tag <b>{0}</b> from {1}", "Criar tag <b>{0}</b> de {1}");
+		m.put("Create workspace with this spec", "Criar workspace com esta especificação");
+		m.put("Create workspaces on any commit or branch under a project.\nThis permission implies the permission to read code.\n", 
+			"Criar workspaces em qualquer commit ou branch dentro de um projeto.\nEssa permissão implica a permissão para ler o código.\n");
+		m.put("Created", "Criado");
+		m.put("Created After", "Criado Após");
 		m.put("Created At", "Criado Em");
+		m.put("Created Before", "Criado Antes");
+		m.put("Created By", "Criado Por");
 		m.put("Creation of this branch is prohibited per branch protection rule", "A criação desta branch é proibida pela regra de proteção de branch");
 		m.put("Critical", "Crítico");
 		m.put("Critical Severity", "Severidade Crítica");
@@ -880,11 +1049,16 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Current context is different from this action, click to show the comment context", "O contexto atual é diferente desta ação, clique para mostrar o contexto do comentário");
 		m.put("Current platform", "Plataforma Atual");
 		m.put("Current project", "Projeto Atual");
-		m.put("Custom Linux Shell", "Shell Linux Personalizado");
+		m.put("Current step index / total number of steps", "Índice do passo atual / número total de passos");
+		m.put("Custom Headers", "Cabeçalhos Personalizados");
+		m.put("Customize", "Personalizar");
 		m.put("DISCARDED", "DESCARTADO");
+		m.put("Dark", "Escuro");
 		m.put("Dashboard Share Bean", "Bean de Compartilhamento de Painel");
 		m.put("Dashboard name", "Nome do Painel");
 		m.put("Dashboards", "Painéis");
+		m.put("Data Entries", "Entradas de Dados");
+		m.put("Data Key", "Chave de Dados");
 		m.put("Database Backup", "Backup de Banco de Dados");
 		m.put("Date", "Data");
 		m.put("Date Time", "Data e Hora");
@@ -892,12 +1066,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Deactivate Subscription", "Desativar Assinatura");
 		m.put("Deactivate Trial Subscription", "Desativar Assinatura de Teste");
 		m.put("Default", "Padrão");
-		m.put("Default (Shell on Linux, Batch on Windows)", "Padrão (Shell no Linux, Batch no Windows)");
 		m.put("Default Assignees", "Atribuídos Padrão");
 		m.put("Default Boards", "Quadros Padrão");
 		m.put("Default Fixed Issue Filter", "Filtro de Problemas Resolvidos Padrão");
 		m.put("Default Fixed Issue Filters", "Filtros de Problemas Resolvidos Padrão");
 		m.put("Default Fixed Issue Filters Bean", "Bean de Filtros de Problemas Resolvidos Padrão");
+		m.put("Default Fork Root", "Raiz Padrão do Fork");
 		m.put("Default Group", "Grupo Padrão");
 		m.put("Default Issue Boards", "Quadros de Problemas Padrão");
 		m.put("Default Merge Strategy", "Estratégia de Mesclagem Padrão");
@@ -921,10 +1095,14 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Defina todos os estados personalizados de problemas aqui. O primeiro estado será usado como estado inicial dos problemas criados");
 		m.put("Define branch protection rules. Rules defined in parent project are considered to be defined after rules defined here. For a given branch and user, the first matching rule will take effect", 
 			"Defina regras de proteção de branch. Regras definidas no projeto pai são consideradas definidas após as regras definidas aqui. Para uma determinada branch e usuário, a primeira regra correspondente terá efeito");
+		m.put("Define content of the <a href='https://groovy-lang.org' target='_blank'>groovy script</a>", 
+			"Defina o conteúdo do <a href='https://groovy-lang.org' target='_blank'>script groovy</a>");
 		m.put("Define default issue boards for all projects here. A certain project can override this setting to define its own issue boards.", 
 			"Defina quadros de problemas padrão para todos os projetos aqui. Um determinado projeto pode substituir essa configuração para definir seus próprios quadros de problemas.");
-		m.put("Define how issue states should be transited from one to another, either manually or automatically when some events happen. And the rule can be configured to apply to certain projects and issues via the applicable issues setting", 
-			"Defina como os estados de problemas devem ser transitados de um para outro, manualmente ou automaticamente quando alguns eventos ocorrerem. E a regra pode ser configurada para se aplicar a determinados projetos e problemas por meio da configuração de problemas aplicáveis");
+		m.put("Define how issues may move from one state to another in this project. At evaluation time, rules from this project, each ancestor project up to the root, and the global rules are merged in that order; the first matching rule applies.", 
+			"Defina como os problemas podem se mover de um estado para outro neste projeto. No momento da avaliação, as regras deste projeto, de cada projeto ancestral até a raiz, e as regras globais são mescladas nessa ordem; a primeira regra correspondente se aplica.");
+		m.put("Define how issues move between states: manually by users, or automatically in response to events. The first matching rule applies.", 
+			"Defina como os problemas se movem entre estados: manualmente pelos usuários ou automaticamente em resposta a eventos. A primeira regra correspondente se aplica.");
 		m.put("Define issue templates here. When a new issue is created, the first matching template will be used.", 
 			"Defina modelos de problemas aqui. Quando um novo problema é criado, o primeiro modelo correspondente será usado.");
 		m.put("Define labels to be assigned to project, build or pull request. For issues, custom fields can be used which is much more powerful than labels", 
@@ -935,6 +1113,8 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Defina regras para preservar builds. Um build será preservado enquanto uma regra definida aqui ou em projetos pai o preservar. Todos os builds serão preservados se nenhuma regra for definida aqui e em projetos pai");
 		m.put("Define tag protection rules. Rules defined in parent project are considered to be defined after rules defined here. For a given tag and user, the first matching rule will take effect", 
 			"Defina regras de proteção de tag. Regras definidas no projeto pai são consideradas definidas após as regras definidas aqui. Para uma determinada tag e usuário, a primeira regra correspondente terá efeito");
+		m.put("Define workspace specs for the project. Child projects inherit specs from parent projects. Specs defined in child project override those with the same name from parent project", 
+			"Defina especificações de workspace para o projeto. Projetos filhos herdam especificações de projetos pais. Especificações definidas no projeto filho substituem aquelas com o mesmo nome do projeto pai");
 		m.put("Delay for the first retry in seconds. Delay of subsequent retries will be calculated using an exponential back-off based on this value", 
 			"Atraso para a primeira tentativa em segundos. O atraso das tentativas subsequentes será calculado usando um back-off exponencial baseado neste valor");
 		m.put("Delete", "Excluir");
@@ -946,6 +1126,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Delete All Queried Projects", "Excluir Todos os Projetos Consultados");
 		m.put("Delete All Queried Pull Requests", "Excluir Todas as Solicitações de Pull Consultadas");
 		m.put("Delete All Queried Users", "Excluir Todos os Usuários Consultados");
+		m.put("Delete All Queried Workspaces", "Excluir Todos os Workspaces Consultados");
 		m.put("Delete Build", "Excluir Build");
 		m.put("Delete Comment", "Excluir Comentário");
 		m.put("Delete Pull Request", "Excluir Solicitação de Pull");
@@ -959,30 +1140,37 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Delete Selected Projects", "Excluir projetos selecionados");
 		m.put("Delete Selected Pull Requests", "Excluir solicitações de pull selecionadas");
 		m.put("Delete Selected Users", "Excluir usuários selecionados");
+		m.put("Delete Selected Workspaces", "Excluir Workspaces Selecionados");
 		m.put("Delete Source Branch", "Excluir branch de origem");
 		m.put("Delete Source Branch After Merge", "Excluir branch de origem após a mesclagem");
+		m.put("Delete Workspace If Succeeded", "Excluir Workspace se Concluído com Sucesso");
 		m.put("Delete chat", "Excluir chat");
 		m.put("Delete dashboard", "Excluir painel");
 		m.put("Delete from branch {0}", "Excluir da branch {0}");
+		m.put("Delete page", "Excluir página");
 		m.put("Delete this", "Excluir isto");
 		m.put("Delete this GPG key", "Excluir esta chave GPG");
 		m.put("Delete this access token", "Excluir este token de acesso");
-		m.put("Delete this branch", "Excluir esta branch");
 		m.put("Delete this executor", "Excluir este executor");
 		m.put("Delete this field", "Excluir este campo");
 		m.put("Delete this import", "Excluir esta importação");
 		m.put("Delete this iteration", "Excluir esta iteração");
 		m.put("Delete this key", "Excluir esta chave");
 		m.put("Delete this link", "Excluir este link");
+		m.put("Delete this provisioner", "Excluir este provisionador");
 		m.put("Delete this rule", "Excluir esta regra");
 		m.put("Delete this secret", "Excluir este segredo");
+		m.put("Delete this spec", "Excluir esta especificação");
 		m.put("Delete this state", "Excluir este estado");
 		m.put("Delete this tag", "Excluir esta tag");
 		m.put("Delete this value", "Excluir este valor");
+		m.put("Delete this wiki page?", "Excluir esta página wiki?");
+		m.put("Delete this workspace", "Excluir este workspace");
+		m.put("Delete this workspace data", "Excluir estes dados de workspace");
+		m.put("Deleted by us, modified by them", "Excluído por nós, modificado por eles");
 		m.put("Deleted source branch", "Branch de origem excluída");
 		m.put("Deletion not allowed due to branch protection rule", "Exclusão não permitida devido à regra de proteção de branch");
 		m.put("Deletion not allowed due to tag protection rule", "Exclusão não permitida devido à regra de proteção de tag");
-		m.put("Deletions", "Exclusões");
 		m.put("Denied", "Negado");
 		m.put("Dependencies & Services", "Dependências e Serviços");
 		m.put("Dependency Management", "Gerenciamento de Dependências");
@@ -1007,9 +1195,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Disable All Queried Users", "Desativar Todos os Usuários Consultados");
 		m.put("Disable Auto Update Check", "Desativar Verificação de Atualização Automática");
 		m.put("Disable Dashboard", "Desativar Painel");
+		m.put("Disable Internal Login", "Desativar Login Interno");
 		m.put("Disable Selected Users", "Desativar Usuários Selecionados");
 		m.put("Disabled", "Desativado");
-		m.put("Disabled users and service accounts are excluded from user-month calculation", "Usuários desativados e contas de serviço são excluídos do cálculo de usuário-mês");
+		m.put("Disabled users, service accounts, and AI users are excluded from user-month calculation", 
+			"Usuários desativados, contas de serviço e usuários de IA são excluídos do cálculo de usuários por mês");
 		m.put("Disabling account will reset password, clear access tokens, and remove all references from other entities except for past activities. Do you really want to continue?", 
 			"Desativar a conta irá redefinir a senha, limpar tokens de acesso e remover todas as referências de outras entidades, exceto atividades passadas. Você realmente deseja continuar?");
 		m.put("Disabling accounts will reset password, clear access tokens, and remove all references from other entities except for past activities. Type <code>yes</code> to confirm", 
@@ -1017,8 +1207,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Disallowed File Types", "Tipos de Arquivo Não Permitidos");
 		m.put("Disallowed file type(s): {0}", "Tipo(s) de arquivo não permitido(s): {0}");
 		m.put("Discard", "Descartar");
+		m.put("Discard All", "Descartar Tudo");
 		m.put("Discard All Queried Pull Requests", "Descartar Todas as Solicitações de Pull Consultadas");
+		m.put("Discard Changes", "Descartar Alterações");
 		m.put("Discard Selected Pull Requests", "Descartar Solicitações de Pull Selecionadas");
+		m.put("Discard unsaved change and revert to original content", "Descartar alteração não guardada e reverter para o conteúdo original");
 		m.put("Discarded", "Descartado");
 		m.put("Discarded pull request \"{0}\" ({1})", "Solicitação de pull descartada \"{0}\" ({1})");
 		m.put("Discord", "Discord");
@@ -1032,13 +1225,16 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Do not ignore whitespace", "Não ignorar espaços em branco");
 		m.put("Do not retrieve", "Não recuperar");
 		m.put("Do not retrieve groups", "Não recuperar grupos");
+		m.put("Do you really want to abort the merge?", "Você realmente quer abortar a mesclagem?");
 		m.put("Do you really want to cancel invitation to \"{0}\"?", "Você realmente deseja cancelar o convite para \"{0}\"?");
 		m.put("Do you really want to cancel this build?", "Você realmente deseja cancelar esta build?");
 		m.put("Do you really want to change target branch to {0}?", "Você realmente deseja alterar a branch de destino para {0}?");
+		m.put("Do you really want to close this terminal?", "Você realmente deseja fechar este terminal?");
 		m.put("Do you really want to delete \"{0}\"?", "Você realmente deseja excluir \"{0}\"?");
 		m.put("Do you really want to delete SSO provider \"{0}\"?", "Você realmente deseja excluir o provedor SSO \"{0}\"?");
 		m.put("Do you really want to delete board \"{0}\"?", "Você realmente deseja excluir o quadro \"{0}\"?");
 		m.put("Do you really want to delete build #{0}?", "Você realmente deseja excluir a build #{0}?");
+		m.put("Do you really want to delete cache \"{0}\"?", "Você realmente deseja excluir o cache \"{0}\"?");
 		m.put("Do you really want to delete group \"{0}\"?", "Você realmente deseja excluir o grupo \"{0}\"?");
 		m.put("Do you really want to delete iteration \"{0}\"?", "Você realmente deseja excluir a iteração \"{0}\"?");
 		m.put("Do you really want to delete job secret \"{0}\"?", "Você realmente deseja excluir o segredo do job \"{0}\"?");
@@ -1064,24 +1260,33 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Do you really want to delete this package?", "Você realmente deseja excluir este pacote?");
 		m.put("Do you really want to delete this privilege?", "Você realmente deseja excluir este privilégio?");
 		m.put("Do you really want to delete this protection?", "Você realmente deseja excluir esta proteção?");
+		m.put("Do you really want to delete this provisioner?", "Você realmente quer excluir este provisionador?");
 		m.put("Do you really want to delete this pull request?", "Você realmente deseja excluir este pull request?");
 		m.put("Do you really want to delete this reply?", "Você realmente deseja excluir esta resposta?");
 		m.put("Do you really want to delete this script?", "Você realmente deseja excluir este script?");
 		m.put("Do you really want to delete this state?", "Você realmente deseja excluir este estado?");
 		m.put("Do you really want to delete this template?", "Você realmente deseja excluir este modelo?");
 		m.put("Do you really want to delete this transition?", "Você realmente deseja excluir esta transição?");
+		m.put("Do you really want to delete this web hook?", "Você realmente quer excluir este web hook?");
+		m.put("Do you really want to delete this workspace data?", "Você realmente quer excluir estes dados de workspace?");
+		m.put("Do you really want to delete this workspace spec?", "Você realmente quer excluir esta especificação de workspace?");
+		m.put("Do you really want to delete this workspace?", "Você realmente quer excluir este workspace?");
 		m.put("Do you really want to delete timesheet \"{0}\"?", "Você realmente deseja excluir a folha de horas \"{0}\"?");
 		m.put("Do you really want to delete unused tokens?", "Você realmente deseja excluir tokens não utilizados?");
+		m.put("Do you really want to discard all unstaged changes? This cannot be undone.", "Você realmente quer descartar todas as alterações não preparadas? Isso não pode ser desfeito.");
 		m.put("Do you really want to discard batched suggestions?", "Você realmente deseja descartar sugestões agrupadas?");
+		m.put("Do you really want to discard changes to this file? This cannot be undone.", "Você realmente quer descartar as alterações neste arquivo? Isso não pode ser desfeito.");
 		m.put("Do you really want to enable this account?", "Você realmente deseja ativar esta conta?");
+		m.put("Do you really want to move this issue to project \"{0}\"", "Você realmente deseja mover este problema para o projeto \"{0}\"");
 		m.put("Do you really want to rebuild?", "Você realmente deseja reconstruir?");
+		m.put("Do you really want to remove agent \"{0}\"?", "Você realmente deseja remover o agente \"{0}\"?");
 		m.put("Do you really want to remove assignee \"{0}\"?", "Você realmente deseja remover o responsável \"{0}\"?");
 		m.put("Do you really want to remove password of this user?", "Você realmente deseja remover a senha deste usuário?");
 		m.put("Do you really want to remove the issue from iteration \"{0}\"?", "Você realmente deseja remover o problema da iteração \"{0}\"?");
 		m.put("Do you really want to remove this account?", "Você realmente deseja remover esta conta?");
-		m.put("Do you really want to remove this agent?", "Você realmente deseja remover este agente?");
 		m.put("Do you really want to remove this link?", "Você realmente deseja remover este link?");
 		m.put("Do you really want to restart this agent?", "Você realmente deseja reiniciar este agente?");
+		m.put("Do you really want to revert to default prompt?", "Você realmente deseja reverter para o prompt padrão?");
 		m.put("Do you really want to unauthorize user \"{0}\"?", "Você realmente deseja desautorizar o usuário \"{0}\"?");
 		m.put("Do you really want to use default template?", "Você realmente deseja usar o modelo padrão?");
 		m.put("Docker", "Docker");
@@ -1092,6 +1297,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Dockerfile", "Dockerfile");
 		m.put("Documentation", "Documentação");
 		m.put("Don't have an account yet?", "Ainda não tem uma conta?");
+		m.put("Down", "Para baixo");
 		m.put("Download", "Baixar");
 		m.put("Download <a wicket:id=\"agentZip\" class=\"link-primary\">agent.zip</a> or <a wicket:id=\"agentTgz\" class=\"link-primary\">agent.tar.gz</a>. A new agent token will be included in the package", 
 			"Baixe <a wicket:id=\"agentZip\" class=\"link-primary\">agent.zip</a> ou <a wicket:id=\"agentTgz\" class=\"link-primary\">agent.tar.gz</a>. Um novo token de agente será incluído no pacote");
@@ -1100,6 +1306,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Download log", "Baixar log");
 		m.put("Download patch", "Baixar patch");
 		m.put("Download tag archive", "Baixar arquivo de tag");
+		m.put("Drop files here or click to upload", "Solte os arquivos aqui ou clique para fazer upload");
 		m.put("Dry Run", "Execução Simulada");
 		m.put("Due Date", "Data de Vencimento");
 		m.put("Due Date Issue Field", "Campo de Problema com Data de Vencimento");
@@ -1110,6 +1317,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Durations", "Durações");
 		m.put("ESLint Report", "Relatório ESLint");
 		m.put("Edit", "Editar");
+		m.put("Edit <code>$HOME/.cargo/config.toml</code> to add a registry like below", "Edite <code>$HOME/.cargo/config.toml</code> para adicionar um registro como abaixo");
 		m.put("Edit <code>$HOME/.gem/credentials</code> to add a source", "Edite <code>$HOME/.gem/credentials</code> para adicionar uma fonte");
 		m.put("Edit <code>$HOME/.pypirc</code> to add a package repository like below", "Edite <code>$HOME/.pypirc</code> para adicionar um repositório de pacotes como abaixo");
 		m.put("Edit Avatar", "Editar Avatar");
@@ -1118,6 +1326,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Edit Iteration", "Editar Iteração");
 		m.put("Edit Job Secret", "Editar Segredo do Trabalho");
 		m.put("Edit My Avatar", "Editar Meu Avatar");
+		m.put("Edit Provisioner", "Editar Provisionador");
 		m.put("Edit Rule", "Editar Regra");
 		m.put("Edit Timesheet", "Editar Folha de Horas");
 		m.put("Edit dashboard", "Editar painel");
@@ -1125,24 +1334,29 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Edit job", "Editar trabalho");
 		m.put("Edit on branch {0}", "Editar na branch {0}");
 		m.put("Edit on source branch", "Editar na branch de origem");
+		m.put("Edit page", "Editar página");
 		m.put("Edit plain", "Editar simples");
 		m.put("Edit saved queries", "Editar consultas salvas");
 		m.put("Edit this access token", "Editar este token de acesso");
 		m.put("Edit this executor", "Editar este executor");
 		m.put("Edit this iteration", "Editar esta iteração");
+		m.put("Edit this provisioner", "Editar este provisionador");
 		m.put("Edit this rule", "Editar esta regra");
 		m.put("Edit this secret", "Editar este segredo");
+		m.put("Edit this spec", "Editar esta especificação");
 		m.put("Edit this state", "Editar este estado");
 		m.put("Edit title", "Editar título");
-		m.put("Edit with AI", "Editar com IA");
 		m.put("Edit {0}", "Editar {0}");
 		m.put("Editable Issue Fields", "Campos Editáveis de Problema");
 		m.put("Editable Issue Links", "Links Editáveis de Problema");
 		m.put("Edited by {0} {1}", "Editado por {0} {1}");
 		m.put("Editor", "Editor");
+		m.put("Either specify value or secret value of the environment variable", "Especifique o valor ou o valor secreto da variável de ambiente");
 		m.put("Either target branch or source branch has new commits just now, please re-check.", "Ou a branch de destino ou a branch de origem tem novos commits agora, por favor, verifique novamente.");
+		m.put("Elapsed time: {0}", "Tempo decorrido: {0}");
 		m.put("Email", "Email");
 		m.put("Email Address", "Endereço de Email");
+		m.put("Email Address Privacy", "Privacidade do Endereço de Email");
 		m.put("Email Address Verification", "Verificação de Endereço de Email");
 		m.put("Email Addresses", "Endereços de Email");
 		m.put("Email Templates", "Modelos de Email");
@@ -1157,6 +1371,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Email address already used by another user", "Endereço de email já usado por outro usuário");
 		m.put("Email address already used: ", "Endereço de email já utilizado:");
 		m.put("Email address to verify", "Endereço de email para verificar");
+		m.put("Email address with noreply domain is not allowed", "Endereço de email com domínio noreply não é permitido");
+		m.put("Email addresses privacy updated", "Privacidade dos endereços de email atualizada");
 		m.put("Email addresses with <span class=\"badge badge-warning badge-sm\">ineffective</span> mark are those not belong to or not verified by key owner", 
 			"Endereços de email com <span class=\"badge badge-warning badge-sm\">ineficaz</span> são aqueles que não pertencem ou não foram verificados pelo proprietário da chave");
 		m.put("Email templates", "Modelos de email");
@@ -1172,6 +1388,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Enable All Queried Users", "Habilitar Todos os Usuários Consultados");
 		m.put("Enable Anonymous Access", "Habilitar Acesso Anônimo");
 		m.put("Enable Auto Backup", "Habilitar Backup Automático");
+		m.put("Enable Builder Cache Prune", "Habilitar Limpeza de Cache do Builder");
+		m.put("Enable Buildx Image Build", "Habilitar Construção de Imagem com Buildx");
+		m.put("Enable Buildx Image Tools", "Habilitar Ferramentas de Imagem Buildx");
 		m.put("Enable CI/CD by <a wicket:id=\"addFile\" class=\"link-primary\"></a>", "Habilitar CI/CD por <a wicket:id=\"addFile\" class=\"link-primary\"></a>");
 		m.put("Enable Html Report Publish", "Habilitar Publicação de Relatório Html");
 		m.put("Enable Selected Users", "Habilitar Usuários Selecionados");
@@ -1180,19 +1399,26 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Enable if visibility of this field depends on other fields", "Habilitar se a visibilidade deste campo depende de outros campos");
 		m.put("Enable if visibility of this param depends on other params", "Habilitar se a visibilidade deste parâmetro depende de outros parâmetros");
 		m.put("Enable this if the access token has same permissions as the owner", "Habilitar isto se o token de acesso tiver as mesmas permissões que o proprietário");
+		m.put("Enable this if the spec can be used by AI user to create workspaces to run assigned tasks", 
+			"Habilite isso se a especificação puder ser usada pelo usuário de IA para criar workspaces para executar tarefas atribuídas");
 		m.put("Enable this option to merge the pull request automatically when ready (all reviewers approved, all required jobs passed etc.)", 
 			"Habilitar esta opção para mesclar automaticamente o pull request quando estiver pronto (todos os revisores aprovados, todos os trabalhos necessários concluídos, etc.)");
-		m.put("Enable this to allow to run html report publish step. To avoid XSS attack, make sure this executor can only be used by trusted jobs", 
-			"Habilite isso para permitir a execução da etapa de publicação de relatório html. Para evitar ataques XSS, certifique-se de que este executor só possa ser usado por trabalhos confiáveis");
-		m.put("Enable this to allow to run site publish step. OneDev will serve project site files as is. To avoid XSS attack, make sure this executor can only be used by trusted jobs", 
-			"Habilitar isto para permitir a execução da etapa de publicação de site. O OneDev servirá os arquivos do site do projeto como estão. Para evitar ataques XSS, certifique-se de que este executor só possa ser usado por trabalhos confiáveis");
-		m.put("Enable this to place intermediate files required by job execution on dynamically allocated persistent volume instead of emptyDir", 
-			"Habilitar isto para colocar arquivos intermediários necessários para a execução do trabalho em volume persistente alocado dinamicamente em vez de emptyDir");
+		m.put("Enable this to allow to run html report publish step. To avoid XSS attack,\nmake sure executor with this option enabled can only be used by trusted jobs", 
+			"Habilite isso para permitir a execução da etapa de publicação de relatório HTML. Para evitar ataques XSS,\ncertifique-se de que o executor com esta opção habilitada só possa ser usado por jobs confiáveis");
+		m.put("Enable this to allow to run prune builder cache step. To avoid shared builder cache being\ncleared by malicious jobs, make sure executor with this option enabled can only be used\nby trusted jobs", 
+			"Habilite isso para permitir a execução da etapa de limpeza de cache do builder. Para evitar que o cache compartilhado do builder seja\nlimpo por jobs maliciosos, certifique-se de que o executor com esta opção habilitada só possa ser usado\npor jobs confiáveis");
+		m.put("Enable this to allow to run site publish step. OneDev will serve project\nsite files as is. To avoid XSS attack, make sure executor with this\noption enabled can only be used by trusted jobs", 
+			"Habilite isso para permitir a execução da etapa de publicação do site. O OneDev irá servir os arquivos do site do projeto\ncomo estão. Para evitar ataques XSS, certifique-se de que o executor com esta\nopção habilitada só possa ser usado por jobs confiáveis");
+		m.put("Enable this to allow to run the buildx image tools step.\nTo avoid malicious jobs reading or writing arbitrary host files by running this step,\nmake sure executor with this option enabled can only be used by trusted jobs", 
+			"Habilite isso para permitir a execução da etapa de ferramentas de imagem buildx.\nPara evitar que jobs maliciosos leiam ou escrevam arquivos arbitrários do host ao executar esta etapa,\ncertifique-se de que o executor com esta opção habilitada só possa ser usado por jobs confiáveis");
+		m.put("Enable this to allow to run the image build step using buildx.\nThe image build step using kaniko can still be used even this option is disabled.\nTo avoid malicious jobs reading arbitrary host files by running this step,\nmake sure executor with this option enabled can only be used by trusted jobs", 
+			"Habilite isso para permitir a execução da etapa de construção de imagem usando buildx.\nA etapa de construção de imagem usando kaniko ainda pode ser usada mesmo que esta opção esteja desabilitada.\nPara evitar que jobs maliciosos leiam arquivos arbitrários do host ao executar esta etapa,\ncertifique-se de que o executor com esta opção habilitada só possa ser usado por jobs confiáveis");
 		m.put("Enable this to process issue or pull request comments posted via email", "Habilitar isto para processar comentários de problemas ou pull requests postados via e-mail");
 		m.put("Enable this to process issue or pull request comments posted via email. <b class='text-danger'>NOTE:</b> <a href='https://docs.microsoft.com/en-us/exchange/recipients-in-exchange-online/plus-addressing-in-exchange-online' target='_blank'>Sub addressing</a> needs to be enabled for system email address above, as OneDev uses it to track issue and pull request contexts", 
 			"Habilitar isto para processar comentários de problemas ou pull requests postados via e-mail. <b class='text-danger'>NOTA:</b> <a href='https://docs.microsoft.com/en-us/exchange/recipients-in-exchange-online/plus-addressing-in-exchange-online' target='_blank'>Subendereçamento</a> precisa ser habilitado para o endereço de e-mail do sistema acima, pois o OneDev o utiliza para rastrear contextos de problemas e pull requests");
 		m.put("Enable this to process issue or pull request comments posted via email. <b class='text-danger'>NOTE:</b> <a href='https://en.wikipedia.org/wiki/Email_address#Subaddressing' target='_blank'>Sub addressing</a> needs to be enabled for system email address above, as OneDev uses it to track issue and pull request contexts", 
 			"Habilitar isto para processar comentários de problemas ou pull requests postados via e-mail. <b class='text-danger'>NOTA:</b> <a href='https://en.wikipedia.org/wiki/Email_address#Subaddressing' target='_blank'>Subendereçamento</a> precisa ser habilitado para o endereço de e-mail do sistema acima, pois o OneDev o utiliza para rastrear contextos de problemas e pull requests");
+		m.put("Enable this to retrieve Git LFS files", "Habilite isso para recuperar arquivos Git LFS");
 		m.put("Enable to allow to upload build cache generated during CI/CD job. Uploaded cache can be used by subsequent builds of the project as long as cache key matches", 
 			"Habilitar para permitir o upload de cache de build gerado durante o trabalho de CI/CD. O cache enviado pode ser usado por builds subsequentes do projeto, desde que a chave do cache corresponda");
 		m.put("End Point", "Ponto de Extremidade");
@@ -1202,27 +1428,28 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Enter New Password", "Digite a Nova Senha");
 		m.put("Enter description here", "Insira a descrição aqui");
 		m.put("Enter your details to create your account", "Insira seus dados para criar sua conta");
-		m.put("Enter your details to login to your account", "Insira seus dados para fazer login na sua conta");
 		m.put("Enter your user name or email to reset password", "Digite seu nome de usuário ou email para redefinir a senha");
 		m.put("Entitle to All Users and Projects", "Conceder a Todos os Usuários e Projetos");
 		m.put("Entitled Groups", "Grupos Autorizados");
 		m.put("Entitled Projects", "Projetos Autorizados");
 		m.put("Entitled Users", "Usuários Autorizados");
-		m.put("Entitled projects and all the sub-projects will be able to access this AI service", 
-			"Projetos autorizados e todos os subprojetos poderão acessar este serviço de IA");
-		m.put("Entitled projects can add the AI user as a pull request reviewer. In this scenario, the AI user executes tasks using its own permissions.", 
-			"Projetos autorizados podem adicionar o usuário de IA como revisor de pull request. Neste cenário, o usuário de IA executa tarefas usando suas próprias permissões.");
-		m.put("Entitled users can interact with the AI user through the chat interface to perform tasks such as understanding codebase, authoring CI/CD spec, or investigating CI/CD job failures. In this mode, the AI user operates with same permissions as the user interacting with it, ignoring permissions assigned to the AI user itself.", 
-			"Usuários autorizados podem interagir com o usuário de IA através da interface de chat para realizar tarefas como entender a base de código, criar especificações de CI/CD ou investigar falhas em jobs de CI/CD. Neste modo, o usuário de IA opera com as mesmas permissões do usuário que está interagindo com ele, ignorando as permissões atribuídas ao próprio usuário de IA.");
-		m.put("Entitled users can mention the AI user in issue or pull request comments to request assistance. In this case, the AI user executes tasks using its own permissions.", 
-			"Usuários autorizados podem mencionar o usuário de IA em comentários de issues ou pull requests para solicitar assistência. Neste caso, o usuário de IA executa tarefas usando suas próprias permissões.");
-		m.put("Entitled users will be able to access this AI service", "Usuários autorizados poderão acessar este serviço de IA");
+		m.put("Entitled projects and all their sub-projects will be able to assign the AI user to work on issues or pull requests", 
+			"Projetos autorizados e todos os seus subprojetos poderão atribuir o usuário de IA para trabalhar em issues ou pull requests");
+		m.put("Entitled projects can assign the AI user to work on issues and pull requests. In this mode, the AI user executes tasks using its own permissions.", 
+			"Projetos autorizados podem atribuir o usuário de IA para trabalhar em issues e pull requests. Nesse modo, o usuário de IA executa tarefas usando suas próprias permissões.");
+		m.put("Entitled users can interact with the AI user through the chat interface to perform tasks such as understanding codebase, summarizing issue/PR comments, or authoring CI/CD spec. In this mode, the AI user operates with same permissions as the user interacting with it, ignoring permissions assigned to the AI user itself.", 
+			"Usuários autorizados podem interagir com o usuário de IA através da interface de chat para realizar tarefas como entender a base de código, resumir comentários de issues/PRs ou criar especificações de CI/CD. Nesse modo, o usuário de IA opera com as mesmas permissões do usuário que está interagindo com ele, ignorando as permissões atribuídas ao próprio usuário de IA.");
+		m.put("Entitled users can mention the AI user in issue or pull request comments to ask questions or give instructions. In this mode, the AI user executes tasks using its own permissions.", 
+			"Usuários autorizados podem mencionar o usuário de IA em comentários de issues ou pull requests para fazer perguntas ou dar instruções. Nesse modo, o usuário de IA executa tarefas usando suas próprias permissões.");
+		m.put("Entitled users will be able to chat with the AI user and mention it in issues or pull requests to ask questions or give instructions.", 
+			"Usuários autorizados poderão conversar com o usuário de IA e mencioná-lo em issues ou pull requests para fazer perguntas ou dar instruções.");
 		m.put("Entitlement", "Autorização");
 		m.put("Entitlement Edit Bean", "Editar Bean de Autorização");
 		m.put("Entries", "Entradas");
 		m.put("Entry", "Entrada");
 		m.put("Enumeration", "Enumeração");
 		m.put("Env Var", "Var de Ambiente");
+		m.put("Environment Variable", "Variável de Ambiente");
 		m.put("Environment Variables", "Variáveis de Ambiente");
 		m.put("Environment variable <code>serverUrl</code> in above command is taken from OneDev server url specified in <i>Administration / System Setting</i>. Change it if necessary", 
 			"A variável de ambiente <code>serverUrl</code> no comando acima é retirada da URL do servidor OneDev especificada em <i>Administração / Configuração do Sistema</i>. Altere se necessário");
@@ -1251,6 +1478,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Estimated Time Edit Bean", "Editar Bean de Tempo Estimado");
 		m.put("Estimated Time Issue Field", "Campo de Problema de Tempo Estimado");
 		m.put("Estimated Time:", "Tempo Estimado:");
+		m.put("Estimated build progress", "Progresso estimado da build");
+		m.put("Estimated progress", "Progresso estimado");
+		m.put("Estimated progress based on the running time of the last successful build in the same stream", 
+			"Progresso estimado com base no tempo de execução da última build bem-sucedida no mesmo fluxo");
+		m.put("Estimated remaining time: {0}", "Tempo estimado restante: {0}");
 		m.put("Estimated time", "Tempo estimado");
 		m.put("Estimated/Spent time. Click for details", "Tempo estimado/gasto. Clique para detalhes");
 		m.put("Evaluate script to get choices", "Avaliar script para obter escolhas");
@@ -1260,8 +1492,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Event Types", "Tipos de Evento");
 		m.put("Events", "Eventos");
 		m.put("Ever Used Since", "Já Usado Desde");
-		m.put("Everything inside this project and all child projects will be deleted and can not be recovered, please type project path <code>{0}</code> below to confirm deletion.", 
+		m.put("Everything inside this project and all child projects will be deleted and cannot be recovered, please type project path <code>{0}</code> below to confirm deletion.", 
 			"Tudo dentro deste projeto e todos os projetos filhos serão excluídos e não poderão ser recuperados, por favor digite o caminho do projeto <code>{0}</code> abaixo para confirmar a exclusão.");
+		m.put("Exact", "Exato");
 		m.put("Example", "Exemplo");
 		m.put("Example Plugin Setting", "Configuração de Plugin de Exemplo");
 		m.put("Example Property", "Propriedade de Exemplo");
@@ -1269,11 +1502,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Exclude States", "Excluir Estados");
 		m.put("Excluded", "Excluído");
 		m.put("Excluded Fields", "Campos Excluídos");
-		m.put("Executable", "Executável");
+		m.put("Excluded Files for Review", "Arquivos Excluídos para Revisão");
+		m.put("Excludes", "Exclui");
 		m.put("Execute Commands", "Executar Comandos");
 		m.put("Execute Commands via SSH", "Executar Comandos via SSH");
-		m.put("Exit Impersonation", "Sair da Impersonação");
-		m.put("Exited impersonation", "Impersonação encerrada");
+		m.put("Execution paused", "Execução pausada");
+		m.put("Exit Run As", "Sair de Executar Como");
+		m.put("Exited run as", "Saída do modo executar como");
 		m.put("Expand all", "Expandir tudo");
 		m.put("Expects one or more <tt>&lt;number&gt;(h|m)</tt>. For instance <tt>1h 1m</tt> represents 1 hour and 1 minute", 
 			"Espera-se um ou mais <tt>&lt;número&gt;(h|m)</tt>. Por exemplo, <tt>1h 1m</tt> representa 1 hora e 1 minuto");
@@ -1283,12 +1518,14 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Expire Date", "Data de Expiração");
 		m.put("Expired", "Expirado");
 		m.put("Explain selected text with AI", "Explique o texto selecionado com IA");
+		m.put("Explanation", "Explicação");
 		m.put("Explicit SSL (StartTLS)", "SSL Explícito (StartTLS)");
 		m.put("Export", "Exportar");
 		m.put("Export All Queried Issues To...", "Exportar Todas as Questões Consultadas Para...");
 		m.put("Export CSV", "Exportar CSV");
 		m.put("Export XLSX", "Exportar XLSX");
 		m.put("Export as OCI layout", "Exportar como layout OCI");
+		m.put("Exposed Ports", "Portas Expostas");
 		m.put("Extend Trial Subscription", "Estender Assinatura de Avaliação");
 		m.put("External Authentication", "Autenticação Externa");
 		m.put("External Issue Transformers", "Transformadores de Problemas Externos");
@@ -1297,6 +1534,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("External System", "Sistema Externo");
 		m.put("External authenticator settings saved", "Configurações do autenticador externo salvas");
 		m.put("External participants do not have accounts and involve in the issue via email", "Participantes externos não têm contas e se envolvem no problema via e-mail");
+		m.put("Extra Options", "Opções Extras");
 		m.put("Extract the package into a folder. <b class=\"text-danger\">Warning:</b> On Mac OS X, do not extract to Mac managed folders such as Downloads, Desktop, Documents; otherwise you may encounter permission issues starting agent", 
 			"Extraia o pacote em uma pasta. <b class=\"text-danger\">Aviso:</b> No Mac OS X, não extraia para pastas gerenciadas pelo Mac, como Downloads, Desktop, Documentos; caso contrário, você pode encontrar problemas de permissão ao iniciar o agente");
 		m.put("FAILED", "FALHOU");
@@ -1328,12 +1566,14 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("File Protections", "Proteções de Arquivo");
 		m.put("File and Symbol Search", "Busca de Arquivo e Símbolo");
 		m.put("File changes", "alterações no arquivo");
+		m.put("File is binary", "Arquivo é binário");
+		m.put("File is too large to be displayed", "Arquivo é muito grande para ser exibido");
 		m.put("File is too large to edit here", "Arquivo muito grande para editar aqui");
-		m.put("File missing or obsolete", "Arquivo ausente ou obsoleto");
 		m.put("File name", "nome do arquivo");
 		m.put("File name patterns such as *.java, *.c", "Padrões de nome de arquivo como *.java, *.c");
+		m.put("File not found", "Arquivo não encontrado");
 		m.put("Files", "Arquivos");
-		m.put("Files to Be Analyzed", "Arquivos a Serem Analisados");
+		m.put("Files to Be Indexed", "Arquivos a Serem Indexados");
 		m.put("Filter", "Filtro");
 		m.put("Filter Issues", "Filtrar Problemas");
 		m.put("Filter actions", "Filtrar ações");
@@ -1355,6 +1595,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Filter users", "Filtrar usuários");
 		m.put("Filter...", "Filtrar...");
 		m.put("Filters", "Filtros");
+		m.put("Finalization", "Finalização");
 		m.put("Find branch", "Encontrar branch");
 		m.put("Find or create branch", "Encontrar ou criar branch");
 		m.put("Find or create tag", "Encontrar ou criar tag");
@@ -1362,11 +1603,16 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Fingerprint", "Impressão Digital");
 		m.put("Finish", "Finalizar");
 		m.put("First applicable executor", "Primeiro executor aplicável");
+		m.put("Five years", "Cinco anos");
 		m.put("Fix", "Corrigir");
+		m.put("Fix Detection", "Detecção de Correção");
+		m.put("Fix Pattern", "Padrão de Correção");
+		m.put("Fix Suggestion", "Sugestão de Correção");
 		m.put("Fix Type", "Tipo de Correção");
 		m.put("Fix Undefined Field Values", "Corrigir Valores de Campos Indefinidos");
 		m.put("Fix Undefined Fields", "Corrigir Campos Indefinidos");
 		m.put("Fix Undefined States", "Corrigir Estados Indefinidos");
+		m.put("Fix failed builds", "Corrigir builds falhos");
 		m.put("Fixed Issues", "Problemas Corrigidos");
 		m.put("Fixed issues since...", "Problemas corrigidos desde...");
 		m.put("Fixing Builds", "Corrigindo Builds");
@@ -1378,10 +1624,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Follow below steps to install agent on remote machine (supports Linux/Windows/Mac OS X/FreeBSD):", 
 			"Siga os passos abaixo para instalar o agente na máquina remota (suporta Linux/Windows/Mac OS X/FreeBSD):");
 		m.put("For CI/CD job, add this gem to Gemfile like below", "Para trabalho CI/CD, adicione esta gem ao Gemfile como abaixo");
+		m.put("For CI/CD job, add this package to Cargo.toml and run below to install the package via command step", 
+			"Para o trabalho de CI/CD, adicione este pacote ao Cargo.toml e execute o comando abaixo para instalar o pacote via etapa de comando");
 		m.put("For CI/CD job, add this package to requirements.txt and run below to install the package via command step", 
 			"Para trabalho CI/CD, adicione este pacote ao requirements.txt e execute o comando abaixo para instalar o pacote via etapa de comando");
+		m.put("For CI/CD job, it is more convenient to use a custom gradle.properties, for instance via below code in a command step:", 
+			"Para um trabalho de CI/CD, é mais conveniente usar um gradle.properties personalizado, por exemplo, através do código abaixo em um passo de comando:");
 		m.put("For CI/CD job, it is more convenient to use a custom settings.xml, for instance via below code in a command step:", 
 			"Para trabalho de CI/CD, é mais conveniente usar um settings.xml personalizado, por exemplo, através do código abaixo em um passo de comando:");
+		m.put("For CI/CD job, run below to add package registry via command step", "Para o trabalho de CI/CD, execute o comando abaixo para adicionar o registro de pacotes via etapa de comando");
 		m.put("For CI/CD job, run below to add package repository via command step", "Para trabalho CI/CD, execute o comando abaixo para adicionar o repositório de pacotes via etapa de comando");
 		m.put("For CI/CD job, run below to add package source via command step", "Para trabalho CI/CD, execute o comando abaixo para adicionar a fonte do pacote via etapa de comando");
 		m.put("For CI/CD job, run below to add source via command step", "Para trabalho CI/CD, execute o comando abaixo para adicionar a fonte via etapa de comando");
@@ -1397,8 +1648,6 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Para commit de build não alcançável a partir do branch padrão, um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo de trabalho</a> deve ser especificado como token de acesso com permissão para criar tag");
 		m.put("For build commit not reachable from default branch, a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> should be specified as access token with manage issue permission", 
 			"Para commit de build não alcançável a partir do branch padrão, um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo de trabalho</a> deve ser especificado como token de acesso com permissão para gerenciar problema");
-		m.put("For docker aware executors, this path is inside container, and accepts both absolute path and relative path (relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>). For shell related executors which runs on host machine directly, only relative path is accepted", 
-			"Para executores conscientes de docker, este caminho está dentro do contêiner e aceita tanto caminho absoluto quanto relativo (relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>). Para executores relacionados a shell que executam diretamente na máquina host, apenas caminho relativo é aceito");
 		m.put("For each build, OneDev calculates a list of fixed issues since previous build automatically. This setting provides a default query to further filter/order this list. For a given job, the first matching entry will be used.", 
 			"Para cada build, o OneDev calcula automaticamente uma lista de problemas corrigidos desde o build anterior. Esta configuração fornece uma consulta padrão para filtrar/ordenar ainda mais esta lista. Para um trabalho específico, a primeira entrada correspondente será usada.");
 		m.put("For each selected branch/tag, a separate build will be generated with branch/tag set to corresponding value", 
@@ -1436,12 +1685,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("General Settings", "Configurações Gerais");
 		m.put("General settings updated", "Configurações gerais atualizadas");
 		m.put("Generate", "Gerar");
-		m.put("Generate File Checksum", "Gerar Checksum do Arquivo");
 		m.put("Generate New", "Gerar Novo");
+		m.put("Generate title and description based on branch name and commit messages.\nIt is highly recommended to configure AI model in <i>Administration / AI Settings</i>\nto generate good title and description", 
+			"Gerar título e descrição com base no nome do branch e nas mensagens de commit.\nÉ altamente recomendado configurar o modelo de IA em <i>Administração / Configurações de IA</i>\npara gerar um bom título e descrição");
 		m.put("Generic LDAP", "LDAP Genérico");
 		m.put("Get", "Obter");
 		m.put("Get Groups Using Attribute", "Obter Grupos Usando Atributo");
-		m.put("Git", "Git");
 		m.put("Git Command Line", "Linha de Comando do Git");
 		m.put("Git Credential", "Credencial do Git");
 		m.put("Git LFS Storage", "Armazenamento Git LFS");
@@ -1449,8 +1698,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Git Location", "Localização do Git");
 		m.put("Git Pack Config", "Configuração de Pacote do Git");
 		m.put("Git Path", "Caminho do Git");
-		m.put("Git email address will be used as git author/committer for commits created on web UI", 
-			"O endereço de e-mail do Git será usado como autor/committer para commits criados na interface web");
+		m.put("Git command failed with exit code", "Comando Git falhou com código de saída");
 		m.put("Git pack config updated", "Configuração de pacote do Git atualizada");
 		m.put("GitHub", "GitHub");
 		m.put("GitHub API URL", "URL da API do GitHub");
@@ -1481,11 +1729,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Global Issue Setting", "Configuração Global de Problemas");
 		m.put("Global Pack Setting", "Configuração Global de Pacotes");
 		m.put("Global Views", "Visualizações Globais");
+		m.put("Global Workspace Setting", "Configuração Global de Workspace");
 		m.put("Gmail", "Gmail");
 		m.put("Go Back", "Voltar");
 		m.put("Google Test Report", "Relatório de Teste do Google");
 		m.put("Gpg", "Gpg");
 		m.put("Gpg Key", "Chave Gpg");
+		m.put("Gradle", "Gradle");
 		m.put("Great, your mail service configuration is working", "Ótimo, a configuração do serviço de e-mail está funcionando");
 		m.put("Groovy Script", "Script Groovy");
 		m.put("Groovy Scripts", "Scripts Groovy");
@@ -1532,6 +1782,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("HTTP(S) Clone URL", "URL de Clone HTTP(S)");
 		m.put("Has Owner Permissions", "Tem Permissões de Proprietário");
 		m.put("Has Running Builds", "Tem Builds em Execução");
+		m.put("Header Name", "Nome do Cabeçalho");
+		m.put("Header Value", "Valor do Cabeçalho");
 		m.put("Heap Memory Usage", "Uso de Memória Heap");
 		m.put("Helm(s)", "Helm(s)");
 		m.put("Help", "Ajuda");
@@ -1545,6 +1797,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("History", "Histórico");
 		m.put("History of comparing revisions is unrelated", "O histórico de comparação de revisões é não relacionado");
 		m.put("History of target branch and source branch is unrelated", "O histórico do branch de destino e do branch de origem é não relacionado");
+		m.put("Home page not found", "Página inicial não encontrada");
 		m.put("Host name or ip address of remote machine to run commands via SSH", "Nome do host ou endereço IP da máquina remota para executar comandos via SSH");
 		m.put("Hours Per Day", "Horas Por Dia");
 		m.put("How to Publish", "Como Publicar");
@@ -1556,13 +1809,20 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("IMAP Password", "Senha IMAP");
 		m.put("IMAP User", "Usuário IMAP");
 		m.put("IMPORTANT:", "IMPORTANTE:");
+		m.put("INACTIVE", "INATIVO");
 		m.put("IP Address", "Endereço IP");
 		m.put("Id", "ID");
 		m.put("Identify Field", "Campo de Identificação");
+		m.put("If enabled, a login session is required to automatically trigger code indexing when browsing repository files or viewing diffs.\nThis is useful for public projects to prevent anonymous AI crawlers from triggering indexing of every historical commit and generating a huge index cache.", 
+			"Se ativado, uma sessão de login é necessária para acionar automaticamente a indexação de código ao navegar pelos arquivos do repositório ou visualizar diferenças.\nIsso é útil para projetos públicos para evitar que rastreadores de IA anônimos acionem a indexação de cada commit histórico e gerem um enorme cache de índice.");
 		m.put("If enabled, scheduled backup will run on lead server which is <span wicket:id=\"leadServer\"></span> currently", 
 			"Se habilitado, o backup agendado será executado no servidor principal que é <span wicket:id=\"leadServer\"></span> atualmente");
 		m.put("If enabled, source branch will be deleted automatically after merge the pull request if user has permission to do that", 
 			"Se habilitado, a branch de origem será excluída automaticamente após a mesclagem do pull request, se o usuário tiver permissão para isso");
+		m.put("If enabled, the original JSON report (.osv-scanner-vulners.json) generated by Osv scanner will be published as artifact", 
+			"Se habilitado, o relatório JSON original (.osv-scanner-vulners.json) gerado pelo scanner Osv será publicado como artefato");
+		m.put("If enabled, the original JSON report in .trivy-outputs generated by Trivy will be published as artifact", 
+			"Se habilitado, o relatório JSON original em .trivy-outputs gerado pelo Trivy será publicado como artefato");
 		m.put("If specified, OneDev will only display iterations with this prefix", "Se especificado, o OneDev exibirá apenas iterações com este prefixo");
 		m.put("If specified, all public and internal projects imported from GitLab will use these as default roles. Private projects are not affected", 
 			"Se especificado, todos os projetos públicos e internos importados do GitLab usarão estas como funções padrão. Projetos privados não são afetados");
@@ -1596,7 +1856,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Image URL should be specified", "URL da Imagem deve ser especificado");
 		m.put("Imap Ssl Setting", "Configuração de SSL do IMAP");
 		m.put("Imap With Ssl", "IMAP com SSL");
-		m.put("Impersonate", "Personificar");
 		m.put("Implicit SSL", "SSL Implícito");
 		m.put("Import", "Importar");
 		m.put("Import All Projects", "Importar Todos os Projetos");
@@ -1626,8 +1885,8 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Caso o certificado do host SMTP seja autoassinado ou sua raiz CA não seja aceita, você pode instruir o OneDev a ignorar a verificação do certificado. <b class='text-danger'>AVISO: </b> Em uma rede não confiável, isso pode levar a um ataque man-in-the-middle, e você deve <a href='https://docs.onedev.io/administration-guide/trust-self-signed-certificates#trust-self-signed-certificates-on-server' target='_blank'>importar o certificado para o OneDev</a> em vez disso");
 		m.put("In case anonymous access is disabled or anonymous user does not have enough permission for a resource operation, you will need to authenticate by providing user name and password (or access token) via http basic auth header", 
 			"No caso de acesso anônimo estar desativado ou o usuário anônimo não ter permissão suficiente para uma operação de recurso, você precisará autenticar fornecendo nome de usuário e senha (ou token de acesso) via cabeçalho de autenticação básica http");
-		m.put("In case cache is not hit via above key, OneDev will loop through load keys defined here in order until a matching cache is found in project hierarchy. A cache is considered matching if its key is prefixed with the load key. If multiple caches matches, the most recent cache will be returned", 
-			"Caso o cache não seja encontrado via a chave acima, o OneDev percorrerá as chaves de carregamento definidas aqui em ordem até encontrar um cache correspondente na hierarquia do projeto. Um cache é considerado correspondente se sua chave for prefixada com a chave de carregamento. Se vários caches corresponderem, o cache mais recente será retornado");
+		m.put("In case cache needs to be uploaded, this property specifies target project for the upload.\nLeave empty for current project", 
+			"No caso de o cache precisar ser carregado, esta propriedade especifica o projeto de destino para o upload.\nDeixe vazio para o projeto atual");
 		m.put("In case cache needs to be uploaded, this property specifies target project for the upload. Leave empty for current project", 
 			"Caso o cache precise ser carregado, esta propriedade especifica o projeto de destino para o upload. Deixe vazio para o projeto atual");
 		m.put("In case the pull request status is out of sync with underlying repository, you may synchronize them manually here", 
@@ -1640,17 +1899,22 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Caso você esteja usando um rastreador de problemas externo, você pode definir transformadores para transformar referências de problemas externos em links de problemas externos em vários lugares, como mensagens de commit e descrições de pull request");
 		m.put("In rare cases, your issues might be out of sync with workflow settings (undefined state/field etc.). Run integrity check below to find problems and get them fixed.", 
 			"Em casos raros, seus problemas podem estar fora de sincronização com as configurações de fluxo de trabalho (estado/campo indefinido etc.). Execute a verificação de integridade abaixo para encontrar problemas e corrigi-los.");
+		m.put("Inactive", "Inativo");
 		m.put("Inbox Poll Setting", "Configuração de Poll da Caixa de Entrada");
 		m.put("Include Child Projects", "Incluir Projetos Filhos");
 		m.put("Include Disabled", "Incluir Desativados");
+		m.put("Include Downstream When Rebuild", "Incluir Downstream ao Reconstruir");
 		m.put("Include Forks", "Incluir Forks");
+		m.put("Include Upstream When Rebuild", "Incluir Upstream ao Reconstruir");
 		m.put("Include When Issue is Opened", "Incluir Quando o Problema for Aberto");
 		m.put("Incompatibilities", "Incompatibilidades");
 		m.put("Inconsistent issuer in provider metadata and ID token", "Emissor inconsistente nos metadados do provedor e no token de ID");
+		m.put("Increment", "Incrementar");
 		m.put("Indicator", "Indicador");
 		m.put("Inferring the most likely...", "Inferindo o mais provável...");
 		m.put("Inherit from parent", "Herdar do pai");
 		m.put("Inherited", "Herdado");
+		m.put("Initialization", "Inicialização");
 		m.put("Input Spec", "Especificação de Entrada");
 		m.put("Input URL", "URL de Entrada");
 		m.put("Input allowed CORS origin, hit ENTER to add", "Insira a origem CORS permitida, pressione ENTER para adicionar");
@@ -1673,12 +1937,14 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Invalid GPG signature", "Assinatura GPG inválida");
 		m.put("Invalid PCRE syntax", "Sintaxe PCRE inválida");
 		m.put("Invalid access token: {0}", "Token de acesso inválido: {0}");
+		m.put("Invalid build number: {0}", "Número de build inválido: {0}");
 		m.put("Invalid credentials", "Credenciais inválidas");
 		m.put("Invalid date range, expecting \"yyyy-MM-dd to yyyy-MM-dd\"", "Intervalo de datas inválido, esperado \"yyyy-MM-dd a yyyy-MM-dd\"");
 		m.put("Invalid email address: {0}", "Endereço de email inválido: {0}");
 		m.put("Invalid invitation code", "Código de convite inválido");
 		m.put("Invalid issue date of ID token", "Data de emissão do token de ID inválida");
 		m.put("Invalid issue number: {0}", "Número de emissão inválido: {0}");
+		m.put("Invalid pack ID: {0}", "ID de pacote inválido: {0}");
 		m.put("Invalid pull request number: {0}", "Número de pull request inválido: {0}");
 		m.put("Invalid request path", "Caminho de solicitação inválido");
 		m.put("Invalid selection, click for details", "Seleção inválida, clique para detalhes");
@@ -1688,7 +1954,6 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Estado inválido. Por favor, certifique-se de que está visitando o OneDev usando a URL do servidor especificada na configuração do sistema");
 		m.put("Invalid subscription key", "Chave de assinatura inválida");
 		m.put("Invalid working period", "Período de trabalho inválido");
-		m.put("Investigate build failure with AI", "Investigar falha de build com IA");
 		m.put("Invitation sent to \"{0}\"", "Convite enviado para \"{0}\"");
 		m.put("Invitation to \"{0}\" deleted", "Convite para \"{0}\" excluído");
 		m.put("Invitations", "Convites");
@@ -1699,6 +1964,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Issue", "Problema");
 		m.put("Issue Board", "Quadro de Problemas");
 		m.put("Issue Boards", "Quadros de Problemas");
+		m.put("Issue Branch Prefix", "Prefixo da Branch de Problema");
 		m.put("Issue Close States", "Estados de Fechamento de Problemas");
 		m.put("Issue Creation Setting", "Configuração de Criação de Problemas");
 		m.put("Issue Creation Settings", "Configurações de Criação de Problemas");
@@ -1741,6 +2007,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Issue Status Mappings", "Mapeamentos de Status de Problema");
 		m.put("Issue Stopwatch Overdue", "Cronômetro de Problema Atrasado");
 		m.put("Issue Stopwatch Overdue Notification Template", "Modelo de Notificação de Cronômetro de Problema Atrasado");
+		m.put("Issue Summary Prompt", "Prompt de Resumo de Problema");
 		m.put("Issue Tag Mapping", "Mapeamento de Tag de Problema");
 		m.put("Issue Tag Mappings", "Mapeamentos de Tag de Problema");
 		m.put("Issue Template", "Modelo de Problema");
@@ -1750,11 +2017,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Issue Votes", "Votos de Problema");
 		m.put("Issue administrative permission inside a project, including batch operations over multiple issues", 
 			"Permissão administrativa de problema dentro de um projeto, incluindo operações em lote sobre múltiplos problemas");
+		m.put("Issue branch prefix updated", "Prefixo da branch de problema atualizado");
 		m.put("Issue count", "Contagem de Problemas");
 		m.put("Issue in state", "Problema em estado");
 		m.put("Issue list", "Lista de Problemas");
 		m.put("Issue management not enabled in this project", "Gerenciamento de problemas não habilitado neste projeto");
 		m.put("Issue management permission required to move issues", "Permissão de gerenciamento de problemas necessária para mover problemas");
+		m.put("Issue moved", "Problema movido");
 		m.put("Issue not exist or access denied", "Problema não existe ou acesso negado");
 		m.put("Issue number", "Número do Problema");
 		m.put("Issue query watch only affects new issues. To manage watch status of existing issues in batch, filter issues by watch status in issues page, and then take appropriate action", 
@@ -1799,10 +2068,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("JaCoCo Coverage Report", "Relatório de Cobertura JaCoCo");
 		m.put("Jest Coverage Report", "Relatório de Cobertura Jest");
 		m.put("Jest Test Report", "Relatório de Teste Jest");
+		m.put("Jev", "Jev");
+		m.put("Jev Decide Value", "Jev Decide Value");
+		m.put("Jev Setting", "Configuração do Jev");
+		m.put("Jev settings have been saved", "As configurações do Jev foram salvas");
 		m.put("Job", "Job");
 		m.put("Job \"{0}\" associated with the build not found.", "Job \"{0}\" associado à build não encontrado.");
 		m.put("Job Authorization", "Autorização de Job");
-		m.put("Job Cache Management", "Gerenciamento de Cache de Job");
 		m.put("Job Dependencies", "Dependências de Job");
 		m.put("Job Dependency", "Dependência de Job");
 		m.put("Job Executor", "Executor de Job");
@@ -1813,7 +2085,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Job Param", "Parâmetro de Trabalho");
 		m.put("Job Parameters", "Parâmetros de Trabalho");
 		m.put("Job Privilege", "Privilégio de Job");
-		m.put("Job Privileges", "Privilégios de Job");
 		m.put("Job Properties", "Propriedades de Job");
 		m.put("Job Properties Bean", "Bean de Propriedades de Job");
 		m.put("Job Property", "Propriedade de Job");
@@ -1824,10 +2095,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Job Trigger Bean", "Bean de Trigger de Job");
 		m.put("Job administrative permission, including deleting builds of the job. It implies all other job permissions", 
 			"Permissão administrativa de Job, incluindo exclusão de builds do Job. Implica todas as outras permissões de Job");
-		m.put("Job cache \"{0}\" deleted", "Cache de Job \"{0}\" excluído");
 		m.put("Job dependencies determines the order and concurrency when run different jobs. You may also specify artifacts to retrieve from upstream jobs", 
 			"Dependências de Job determinam a ordem e concorrência ao executar diferentes Jobs. Você também pode especificar artefatos para recuperar de Jobs upstream");
-		m.put("Job executor tested successfully", "Executor de Job testado com sucesso");
 		m.put("Job executors", "Executores de Job");
 		m.put("Job name", "Nome do Job");
 		m.put("Job properties saved", "Propriedades de Job salvas");
@@ -1846,7 +2115,7 @@ public class Translation_pt extends TranslationResourceBundle {
 			"O Job será executado no commit de merge do branch alvo e do branch de origem.<br><b class='text-info'>NOTA:</b> A menos que exigido pela regra de proteção de branch, este trigger ignorará commits com mensagens contendo <code>[skip ci]</code>, <code>[ci skip]</code>, <code>[no ci]</code>, <code>[skip job]</code>, <code>[job skip]</code>, ou <code>[no job]</code>");
 		m.put("Job will run when code is committed. <b class='text-info'>NOTE:</b> This trigger will ignore commits with message containing <code>[skip ci]</code>, <code>[ci skip]</code>, <code>[no ci]</code>, <code>[skip job]</code>, <code>[job skip]</code>, or <code>[no job]</code>", 
 			"O Job será executado quando o código for commitado. <b class='text-info'>NOTA:</b> Este trigger ignorará commits com mensagens contendo <code>[skip ci]</code>, <code>[ci skip]</code>, <code>[no ci]</code>, <code>[skip job]</code>, <code>[job skip]</code>, ou <code>[no job]</code>");
-		m.put("Job workspace", "Workspace de Job");
+		m.put("Job workdir", "Workspace de Job");
 		m.put("Jobs", "Jobs");
 		m.put("Jobs marked with <span class=\"text-danger\">*</span> are required to be successful", 
 			"Jobs marcados com <span class=\"text-danger\">*</span> são obrigados a serem bem-sucedidos");
@@ -1854,6 +2123,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Jobs required to be successful: ", "Jobs obrigados a serem bem-sucedidos:");
 		m.put("Jobs with same sequential group and executor will be executed sequentially. For instance you may specify this property as <tt>@project_path@:prod</tt> for jobs executing by same executor and deploying to prod environment of current project to avoid conflicting deployments", 
 			"Jobs com o mesmo grupo sequencial e executor serão executados sequencialmente. Por exemplo, você pode especificar esta propriedade como <tt>@project_path@:prod</tt> para Jobs executados pelo mesmo executor e implantando no ambiente de produção do projeto atual para evitar implantações conflitantes");
+		m.put("Keep my email addresses private", "Manter meus endereços de email privados");
 		m.put("Key", "Chave");
 		m.put("Key Fingerprint", "Impressão Digital da Chave");
 		m.put("Key ID", "ID da Chave");
@@ -1862,6 +2132,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Kubectl Config File", "Arquivo de Configuração do Kubectl");
 		m.put("Kubernetes", "Kubernetes");
 		m.put("Kubernetes Executor", "Executor Kubernetes");
+		m.put("Kubernetes Provisioner", "Provisionador Kubernetes");
 		m.put("LDAP URL", "URL LDAP");
 		m.put("Label", "Etiqueta");
 		m.put("Label Management", "Gerenciamento de Etiquetas");
@@ -1879,6 +2150,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Last Modified", "Última Modificação");
 		m.put("Last Published", "Última Publicação");
 		m.put("Last Update", "Última Atualização");
+		m.put("Last Updated", "Última Atualização");
 		m.put("Last commit", "Último commit");
 		m.put("Last commit hash", "Hash do último commit");
 		m.put("Last commit index version", "Versão do índice do último commit");
@@ -1893,11 +2165,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("License Setting", "Configuração de Licença");
 		m.put("Licensed To", "Licenciado Para");
 		m.put("Licensed To:", "Licenciado Para:");
+		m.put("Light", "Claro");
 		m.put("Line", "Linha");
-		m.put("Line changes", "Alterações de linha");
 		m.put("Line: ", "Linha:");
 		m.put("Lines", "Linhas");
-		m.put("Link", "Link");
+		m.put("Link / upload", "Linkar / fazer upload");
 		m.put("Link Existing User", "Vincular Usuário Existente");
 		m.put("Link Spec", "Especificação de Link");
 		m.put("Link Spec Opposite", "Especificação de Link Oposta");
@@ -1918,7 +2190,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Literal", "Literal");
 		m.put("Literal default value", "Valor padrão literal");
 		m.put("Literal value", "Valor literal");
-		m.put("Load Keys", "Carregar Chaves");
 		m.put("Loading emojis...", "Carregando emojis...");
 		m.put("Loading...", "Carregando...");
 		m.put("Log", "Log");
@@ -1956,8 +2227,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Mail Service Test", "Teste do Serviço de Email");
 		m.put("Mail service not configured", "Serviço de email não configurado");
 		m.put("Mail service settings saved", "Configurações do serviço de email salvas");
-		m.put("Make sure <a href=\"https://openjdk.java.net\" target=\"_blank\">Java 11 or higher</a> is installed", 
-			"Certifique-se de que <a href=\"https://openjdk.java.net\" target=\"_blank\">Java 11 ou superior</a> está instalado");
+		m.put("Main Repository", "Repositório Principal");
+		m.put("Make sure <a href=\"https://openjdk.java.net\" target=\"_blank\">Java 17 or higher</a> is installed", 
+			"Certifique-se de que <a href=\"https://openjdk.java.net\" target=\"_blank\">Java 17 ou superior</a> está instalado");
 		m.put("Make sure current user has permission to run docker containers", "Certifique-se de que o usuário atual tem permissão para executar contêineres docker");
 		m.put("Make sure docker engine is installed and docker command line is available in system path", 
 			"Certifique-se de que o motor docker está instalado e a linha de comando docker está disponível no caminho do sistema");
@@ -1990,22 +2262,29 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Manifest unknown", "Manifesto desconhecido");
 		m.put("Many commands print outputs with ANSI colors in TTY mode to help identifying problems easily. However some commands running in this mode may wait for user input to cause build hanging. This can normally be fixed by adding extra options to the command", 
 			"Muitos comandos imprimem saídas com cores ANSI no modo TTY para ajudar a identificar problemas facilmente. No entanto, alguns comandos executados neste modo podem aguardar entrada do usuário, causando travamento na construção. Isso normalmente pode ser corrigido adicionando opções extras ao comando");
+		m.put("Mark Resolved", "Marcar Resolvido");
 		m.put("Mark a property archived if it is no longer used by current build spec, but still need to exist to reproduce old builds. Archived properties will not be shown by default", 
 			"Marque uma propriedade como arquivada se ela não for mais usada pela especificação de build atual, mas ainda precisar existir para reproduzir builds antigos. Propriedades arquivadas não serão exibidas por padrão");
 		m.put("Mark a secret archived if it is no longer used by current build spec, but still need to exist to reproduce old builds. Archived secrets will not be shown by default", 
 			"Marque um segredo como arquivado se ele não for mais usado pela especificação de build atual, mas ainda precisar existir para reproduzir builds antigos. Segredos arquivados não serão exibidos por padrão");
+		m.put("Mark as resolved to confirm the deletion, or restore the file in terminal.", "Marcar como resolvido para confirmar a exclusão ou restaurar o arquivo no terminal.");
 		m.put("Markdown", "Markdown");
 		m.put("Markdown Report", "Relatório Markdown");
 		m.put("Markdown from file", "Markdown de arquivo");
+		m.put("Maven", "Maven");
 		m.put("Maven(s)", "Maven(s)");
+		m.put("Max", "Máximo");
+		m.put("Max Attempts", "Tentativas Máximas");
 		m.put("Max Code Search Entries", "Máximo de Entradas de Pesquisa de Código");
 		m.put("Max Commit Message Line Length", "Comprimento Máximo da Linha da Mensagem de Commit");
 		m.put("Max Git LFS File Size (MB)", "Tamanho Máximo de Arquivo Git LFS (MB)");
-		m.put("Max Retries", "Máximo de Tentativas");
+		m.put("Max Loop Count", "Contagem Máxima de Loops");
 		m.put("Max Upload File Size (MB)", "Tamanho Máximo de Arquivo para Upload (MB)");
 		m.put("Max Value", "Valor Máximo");
+		m.put("Maximum number of attempts including the initial run before giving up", "Número máximo de tentativas, incluindo a execução inicial, antes de desistir");
 		m.put("Maximum number of entries to return when search code in repository", "Número máximo de entradas a retornar ao pesquisar código no repositório");
-		m.put("Maximum of retries before giving up", "Máximo de tentativas antes de desistir");
+		m.put("Maximum number of times this AI user can be awakened in a single task. When the limit is reached, the AI user will not run and a system comment will be posted instead", 
+			"Número máximo de vezes que este usuário de IA pode ser ativado em uma única tarefa. Quando o limite for atingido, o usuário de IA não será executado e um comentário do sistema será postado em vez disso");
 		m.put("May not be empty", "Não pode estar vazio");
 		m.put("Medium", "Médio");
 		m.put("Medium Severity", "Severidade Média");
@@ -2013,17 +2292,19 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Memory", "Memória");
 		m.put("Memory Limit", "Limite de Memória");
 		m.put("Memory Request", "Requisição de Memória");
+		m.put("Memory request for the workspace container.", "Solicitação de memória para o contêiner do workspace.");
 		m.put("Mention Someone", "Mencionar Alguém");
 		m.put("Mention someone", "Mencionar alguém");
 		m.put("Merge", "Mesclar");
 		m.put("Merge Strategy", "Estratégia de Mesclagem");
 		m.put("Merge Target Branch into Source Branch", "Mesclar o Branch de Destino no Branch de Origem");
+		m.put("Merge aborted", "Mesclagem abortada");
 		m.put("Merge branch \"{0}\" into branch \"{1}\"", "Mesclar o branch \"{0}\" no branch \"{1}\"");
 		m.put("Merge branch \"{0}\" of project \"{1}\" into branch \"{2}\"", "Mesclar o branch \"{0}\" do projeto \"{1}\" no branch \"{2}\"");
+		m.put("Merge if acceptable", "Fazer merge se aceitável");
 		m.put("Merge preview not calculated yet", "Pré-visualização de mesclagem ainda não calculada");
 		m.put("Merged", "Mesclado");
 		m.put("Merged pull request \"{0}\" ({1})", "Pull request mesclado \"{0}\" ({1})");
-		m.put("Merges pull request", "Mescla pull request");
 		m.put("Message is too long. Max {0} characters", "A mensagem é muito longa. Máximo de {0} caracteres");
 		m.put("Meta", "Meta");
 		m.put("Meta Info", "Informações Meta");
@@ -2034,6 +2315,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Missing Commit", "Commit Ausente");
 		m.put("Missing Commits", "Commits Ausentes");
 		m.put("Model", "Modelo");
+		m.put("Modified by us, deleted by them", "Modificado por nós, excluído por eles");
 		m.put("Month", "Mês");
 		m.put("Months", "Meses");
 		m.put("Months to Display", "Meses para Exibir");
@@ -2048,6 +2330,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Most probably there are import errors in the <a wicket:id=\"buildSpec\">build spec</a>", 
 			"Provavelmente há erros de importação na <a wicket:id=\"buildSpec\">especificação de build</a>");
 		m.put("Mount Docker Sock", "Montar Docker Sock");
+		m.put("Move", "Mover");
 		m.put("Move All Queried Issues To...", "Mover Todas as Issues Consultadas Para...");
 		m.put("Move All Queried Projects To...", "Mover Todos os Projetos Consultados Para...");
 		m.put("Move Selected Issues To...", "Mover Issues Selecionadas Para...");
@@ -2063,6 +2346,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("My Profile", "Meu Perfil");
 		m.put("My SSH Keys", "Minhas Chaves SSH");
 		m.put("My SSO Accounts", "Minhas Contas SSO");
+		m.put("My Workspace Data", "Dados do Meu Espaço de Trabalho");
 		m.put("Mypy Report", "Relatório Mypy");
 		m.put("N/A", "N/A");
 		m.put("NPM(s)", "NPM(s)");
@@ -2101,10 +2385,14 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Named Pull Request Queries Bean", "Bean de Consultas de Pull Request Nomeado");
 		m.put("Named Pull Request Query", "Consulta de Pull Request Nomeado");
 		m.put("Named Query", "Consulta Nomeada");
+		m.put("Named Workspace Queries Bean", "Bean de Consultas Nomeadas do Espaço de Trabalho");
+		m.put("Named Workspace Query", "Consulta Nomeada do Espaço de Trabalho");
+		m.put("Namespace", "Namespace");
 		m.put("Natural language query via AI", "Consulta em linguagem natural via IA");
 		m.put("Network Options", "Opções de Rede");
 		m.put("Never", "Nunca");
 		m.put("Never expire", "Nunca expirar");
+		m.put("New", "Novo");
 		m.put("New Board", "Novo Quadro");
 		m.put("New Invitation Bean", "Bean de Convite Novo");
 		m.put("New Issue", "Nova Issue");
@@ -2119,7 +2407,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("New version available. Red for security/critical update, yellow for bug fix, blue for feature update. Click to show changes. Disable in system setting", 
 			"Nova versão disponível. Vermelho para atualização de segurança/crítica, amarelo para correção de bugs, azul para atualização de recursos. Clique para mostrar alterações. Desative nas configurações do sistema");
 		m.put("Next", "Próximo");
+		m.put("Next Iteration ({0})", "Próxima Iteração ({0})");
 		m.put("Next commit", "Próximo commit");
+		m.put("Next year", "Próximo ano");
 		m.put("Next {0}", "Próximo {0}");
 		m.put("No", "Não");
 		m.put("No Activity Days", "Sem dias de atividade");
@@ -2148,18 +2438,20 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No builds to cancel", "Sem builds para cancelar");
 		m.put("No builds to delete", "Sem builds para excluir");
 		m.put("No builds to re-run", "Sem builds para reexecutar");
+		m.put("No changed files to commit", "Nenhum arquivo alterado para commit");
 		m.put("No comment", "Sem comentário");
 		m.put("No comments to delete", "Sem comentários para excluir");
 		m.put("No comments to set as read", "Sem comentários para marcar como lidos");
 		m.put("No comments to set resolved", "Sem comentários para marcar como resolvidos");
 		m.put("No comments to set unresolved", "Sem comentários para marcar como não resolvidos");
 		m.put("No commit in query context", "Sem commit no contexto de consulta");
+		m.put("No commit message checker", "Sem verificador de mensagem de commit");
 		m.put("No config file", "Sem arquivo de configuração");
 		m.put("No current build in query context", "Sem build atual no contexto de consulta");
 		m.put("No current commit in query context", "Sem commit atual no contexto de consulta");
 		m.put("No current pull request in query context", "Sem pull request atual no contexto de consulta");
 		m.put("No data", "Sem dados");
-		m.put("No default branch", "Sem branch padrão");
+		m.put("No default fork root", "Nenhuma raiz de fork padrão");
 		m.put("No default group", "Sem grupo padrão");
 		m.put("No default roles", "Sem funções padrão");
 		m.put("No default value", "Sem valor padrão");
@@ -2168,7 +2460,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No diffs to navigate", "Sem diferenças para navegar");
 		m.put("No directories to skip", "Sem diretórios para ignorar");
 		m.put("No disallowed file types", "Nenhum tipo de arquivo não permitido");
+		m.put("No excluded files", "Sem arquivos excluídos");
 		m.put("No executors defined. Jobs will use auto-discovered executors instead", "Nenhum executor definido. Os trabalhos usarão executores descobertos automaticamente");
+		m.put("No explanation", "Sem explicação");
+		m.put("No exposed ports", "Sem portas expostas");
 		m.put("No external password authenticator", "Nenhum autenticador de senha externa");
 		m.put("No external password authenticator to authenticate user \"{0}\"", "Nenhum autenticador de senha externa para autenticar o usuário \"{0}\"");
 		m.put("No fields to prompt", "Sem campos para solicitar");
@@ -2177,6 +2472,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No group by", "Sem agrupamento");
 		m.put("No groups claim returned", "Sem reivindicação de grupos retornada");
 		m.put("No groups to remove from", "Sem grupos para remover");
+		m.put("No headings", "Sem cabeçalhos");
 		m.put("No ignore file", "Sem arquivo de ignorar");
 		m.put("No image attachments", "Sem anexos de imagem");
 		m.put("No imports defined", "Sem importações definidas");
@@ -2193,10 +2489,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No jobs defined", "Sem trabalhos definidos");
 		m.put("No jobs found", "Nenhum job encontrado");
 		m.put("No limit", "Sem limite");
+		m.put("No log entries", "Sem entradas de log");
 		m.put("No mail service", "Sem serviço de e-mail");
 		m.put("No one", "Ninguém");
 		m.put("No packages to delete", "Sem pacotes para excluir");
 		m.put("No parent", "Sem pai");
+		m.put("No permission to access wiki project.", "Sem permissão para acessar o projeto wiki.");
+		m.put("No prefix", "Sem prefixo");
 		m.put("No previous successful build on <a href=\"https://docs.onedev.io/concepts#build-stream\" class=\"link-primary\" target=\"_blank\">same stream</a> to calculate fixed issues since", 
 			"Sem build anterior bem-sucedido no <a href=\"https://docs.onedev.io/concepts#build-stream\" class=\"link-primary\" target=\"_blank\">mesmo stream</a> para calcular problemas corrigidos desde então");
 		m.put("No projects found", "Sem projetos encontrados");
@@ -2204,6 +2503,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No projects to modify", "Sem projetos para modificar");
 		m.put("No projects to move", "Sem projetos para mover");
 		m.put("No properties defined", "Sem propriedades definidas");
+		m.put("No provisioners defined. Workspaces will use auto-discovered provisioners instead", 
+			"Nenhum provisionador definido. Espaços de trabalho usarão provisionadores auto-descobertos");
 		m.put("No proxy", "Sem proxy");
 		m.put("No pull request in query context", "Sem pull request no contexto de consulta");
 		m.put("No pull requests to delete", "Sem pull requests para excluir");
@@ -2215,12 +2516,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No response body", "Sem corpo de resposta");
 		m.put("No secret config", "Sem configuração secreta");
 		m.put("No services defined", "Sem serviços definidos");
+		m.put("No specs found", "Nenhuma especificação encontrada");
 		m.put("No start/due date", "Sem data de início/vencimento");
+		m.put("No step logs available", "Nenhum log de etapa disponível");
 		m.put("No step templates defined", "Sem modelos de etapa definidos");
 		m.put("No suggestions", "Sem sugestões");
 		m.put("No tags found", "Sem tags encontradas");
 		m.put("No timesheets defined", "Sem folhas de ponto definidas");
-		m.put("No user found with login name or email: ", "Nenhum usuário encontrado com nome de login ou email:");
 		m.put("No users to convert to service accounts", "Não há usuários para converter para contas de serviço");
 		m.put("No users to delete", "Sem usuários para excluir");
 		m.put("No users to disable", "Sem usuários para desativar");
@@ -2231,19 +2533,25 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("No valid signature for head commit of target branch", "Nenhuma assinatura válida para o commit principal da branch de destino");
 		m.put("No value", "Nenhum valor");
 		m.put("No verified primary email address", "Nenhum endereço de email primário verificado");
+		m.put("No workspaces", "Sem espaços de trabalho");
+		m.put("No workspaces to delete", "Sem espaços de trabalho para excluir");
 		m.put("Node Selector", "Seletor de Nó");
 		m.put("Node Selector Entry", "Entrada do Seletor de Nó");
 		m.put("None", "Nenhum");
+		m.put("Noreply Email Domain", "Domínio de Email Noreply");
 		m.put("Not Active Since", "Não ativo desde");
 		m.put("Not Used Since", "Não usado desde");
 		m.put("Not a verified email of signing GPG key", "Email não verificado da chave GPG de assinatura");
 		m.put("Not a verified email of signing ssh key owner", "Não é um email verificado do proprietário da chave ssh de assinatura");
 		m.put("Not allowed file type: {0}", "Tipo de arquivo não permitido: {0}");
+		m.put("Not allowed to modify this file", "Não é permitido modificar este arquivo");
 		m.put("Not assigned", "Não atribuído");
 		m.put("Not authorized to create project under \"{0}\"", "Não autorizado a criar projeto em \"{0}\"");
 		m.put("Not authorized to create root project", "Não autorizado a criar projeto raiz");
 		m.put("Not authorized to move project under this parent", "Não autorizado a mover o projeto para este pai");
 		m.put("Not authorized to set as root project", "Não autorizado a definir como projeto raiz");
+		m.put("Not available", "Não disponível");
+		m.put("Not configured", "Não configurado");
 		m.put("Not covered", "Não coberto");
 		m.put("Not covered by any test", "Não coberto por nenhum teste");
 		m.put("Not displaying any fields", "Não exibindo nenhum campo");
@@ -2275,7 +2583,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("OAuth2 Client information | CLIENT ID", "Informações do Cliente OAuth2 | CLIENT ID");
 		m.put("OAuth2 Client information | CLIENT SECRET", "Informações do Cliente OAuth2 | CLIENT SECRET");
 		m.put("OCI Layout Directory", "Diretório de Layout OCI");
+		m.put("OFF", "DESLIGADO");
 		m.put("OIDC error: Inconsistent sub in ID token and userinfo", "Erro OIDC: Sub inconsistente no token ID e userinfo");
+		m.put("ON", "LIGADO");
 		m.put("OOPS! There Is An Error", "OOPS! Há Um Erro");
 		m.put("OPEN", "ABERTO");
 		m.put("OS", "Sistema Operacional");
@@ -2285,22 +2595,23 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("OS/ARCH", "SO/ARQUITETURA");
 		m.put("Offline", "Offline");
 		m.put("Ok", "Ok");
+		m.put("Old", "Antigo");
 		m.put("Old Name", "Nome Antigo");
 		m.put("Old Password", "Senha Antiga");
+		m.put("On", "Ativado");
 		m.put("On Behalf Of", "Em Nome de");
 		m.put("On Branches", "Nas Branches");
+		m.put("One year", "Um ano");
 		m.put("OneDev Issue Field", "Campo de Problema do OneDev");
 		m.put("OneDev Issue Link", "Link de Problema do OneDev");
 		m.put("OneDev Issue State", "Estado de Problema do OneDev");
-		m.put("OneDev analyzes repository files for code search, line statistics, and code contribution statistics. This setting tells which files should be analyzed, and expects space-separated <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path patterns</a>. A pattern can be excluded by prefixing with '-', for instance <code>-**/vendors/**</code> will exclude all files with vendors in path. <b>NOTE: </b> Changing this setting only affects new commits. To apply the change to history commits, please stop the server and delete folder <code>index</code> and <code>info/commit</code> under <a href='https://docs.onedev.io/concepts#project-storage' target='_blank'>project's storage directory</a>. The repository will be re-analyzed when server is started", 
-			"O OneDev analisa arquivos do repositório para busca de código, estatísticas de linha e estatísticas de contribuição de código. Esta configuração indica quais arquivos devem ser analisados e espera <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>padrões de caminho</a> separados por espaço. Um padrão pode ser excluído prefixando com '-', por exemplo <code>-**/vendors/**</code> excluirá todos os arquivos com vendors no caminho. <b>NOTA: </b> Alterar esta configuração afeta apenas novos commits. Para aplicar a alteração a commits históricos, pare o servidor e exclua a pasta <code>index</code> e <code>info/commit</code> no <a href='https://docs.onedev.io/concepts#project-storage' target='_blank'>diretório de armazenamento do projeto</a>. O repositório será reanalisado quando o servidor for iniciado");
 		m.put("OneDev configures git hooks to communicate with itself via curl", "O OneDev configura hooks do git para se comunicar consigo mesmo via curl");
 		m.put("OneDev needs to search and determine user DN, as well as searching user group information if group retrieval is enabled. Tick this option and specify 'manager' DN and password if these operations needs to be authenticated", 
 			"O OneDev precisa buscar e determinar o DN do usuário, bem como buscar informações do grupo do usuário se a recuperação de grupo estiver habilitada. Marque esta opção e especifique o DN e senha do 'gerente' se essas operações precisarem ser autenticadas");
 		m.put("OneDev requires git command line to manage repositories. The minimum required version is 2.11.1. Also make sure that git-lfs is installed if you want to retrieve LFS files in build job", 
 			"O OneDev requer a linha de comando do git para gerenciar repositórios. A versão mínima necessária é 2.11.1. Certifique-se também de que o git-lfs esteja instalado se você quiser recuperar arquivos LFS no trabalho de build");
 		m.put("Online", "Online");
-		m.put("Only create merge commit if target branch can not be fast-forwarded to source branch", 
+		m.put("Only create merge commit if target branch cannot be fast-forwarded to source branch", 
 			"Somente criar commit de merge se a branch de destino não puder ser avançada rapidamente para a branch de origem");
 		m.put("Only projects manageable by access token owner can be authorized", "Somente projetos gerenciáveis pelo proprietário do token de acesso podem ser autorizados");
 		m.put("Only system level audit events are displayed here. To view audit events for a specific project, please visit the project audit log page", 
@@ -2308,6 +2619,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Only users able to authenticate via password can be linked", "Apenas usuários capazes de autenticar via senha podem ser vinculados");
 		m.put("Open", "Abrir");
 		m.put("Open new pull request", "Abrir nova pull request");
+		m.put("Open target wiki home page", "Abrir a página inicial do wiki de destino");
+		m.put("Open terminal", "Abrir terminal");
 		m.put("Open terminal of current running step", "Abrir terminal do passo em execução atual");
 		m.put("OpenID", "OpenID");
 		m.put("OpenID client identification will be assigned by your OpenID provider when registering this OneDev instance as client application", 
@@ -2324,8 +2637,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Operation Successful", "Operação Bem-Sucedida");
 		m.put("Operations", "Operações");
 		m.put("Optional", "Opcional");
-		m.put("Optionally Specify project to create issue in. Leave empty to create in current project", 
-			"Opcionalmente especifique o projeto para criar o problema. Deixe vazio para criar no projeto atual");
+		m.put("Optional instructions that define how the AI user should behave", "Instruções opcionais que definem como o usuário de IA deve se comportar");
 		m.put("Optionally add new users to specified default group", "Opcionalmente adicione novos usuários ao grupo padrão especificado");
 		m.put("Optionally add newly authenticated user to specified group if membership information is not available", 
 			"Opcionalmente adicione o usuário autenticado ao grupo especificado se as informações de associação não estiverem disponíveis");
@@ -2337,16 +2649,22 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Opcionalmente configure o proxy para acessar o repositório remoto. O proxy deve estar no formato &lt;proxy host&gt;:&lt;proxy port&gt;");
 		m.put("Optionally define a unique key for the project with two or more upper case letters. This key can be used to reference issues, builds, and pull requests with a stable and short form <code>&lt;project key&gt;-&lt;number&gt;</code> instead of <code>&lt;project path&gt;#&lt;number&gt;</code>", 
 			"Opcionalmente defina uma chave única para o projeto com duas ou mais letras maiúsculas. Esta chave pode ser usada para referenciar problemas, builds e pull requests com uma forma estável e curta <code>&lt;project key&gt;-&lt;number&gt;</code> em vez de <code>&lt;project path&gt;#&lt;number&gt;</code>");
+		m.put("Optionally define caches for the workspace. Cache populated by a workspace will be uploaded\nafter the workspace is deleted, and can be used by other workspaces created after it", 
+			"Opcionalmente defina caches para o espaço de trabalho. O cache populado por um espaço de trabalho será carregado\napós o espaço de trabalho ser excluído e pode ser usado por outros espaços de trabalho criados posteriormente");
+		m.put("Optionally define config files for the workspace", "Defina opcionalmente arquivos de configuração para o espaço de trabalho");
 		m.put("Optionally define parameter specifications of the job", "Opcionalmente defina especificações de parâmetros do trabalho");
 		m.put("Optionally define parameter specifications of the step template", "Opcionalmente defina especificações de parâmetros do modelo de etapa");
+		m.put("Optionally define user data for the workspace. User data populated by a workspace will be uploaded\nafter the workspace is deleted, and can be reused by other workspaces created by same user", 
+			"Opcionalmente defina dados do usuário para o espaço de trabalho. Os dados do usuário populados por um espaço de trabalho serão carregados\napós o espaço de trabalho ser excluído e podem ser reutilizados por outros espaços de trabalho criados pelo mesmo usuário");
 		m.put("Optionally describe the group", "Opcionalmente descreva o grupo");
+		m.put("Optionally describe this workspace spec", "Descreva opcionalmente esta especificação de workspace");
 		m.put("Optionally describes the custom field. Html tags are accepted", "Opcionalmente descreve o campo personalizado. Tags HTML são aceitas");
 		m.put("Optionally describes the param. Html tags are accepted.", "Opcionalmente descreve o parâmetro. Tags HTML são aceitas.");
 		m.put("Optionally filter builds", "Opcionalmente filtre builds");
 		m.put("Optionally filter issues", "Opcionalmente filtre problemas");
 		m.put("Optionally filter pull requests", "Opcionalmente filtre pull requests");
 		m.put("Optionally leave a note", "Opcionalmente deixe uma nota");
-		m.put("Optionally mount directories or files under job workspace into container", "Opcionalmente monte diretórios ou arquivos no espaço de trabalho do trabalho dentro do contêiner");
+		m.put("Optionally mount directories or files under job working directory into container", "Opcionalmente monte diretórios ou arquivos no espaço de trabalho do trabalho dentro do contêiner");
 		m.put("Optionally select fields to prompt when this button is pressed", "Opcionalmente selecione campos para solicitar quando este botão for pressionado");
 		m.put("Optionally select fields to remove when this transition happens", "Opcionalmente selecione campos para remover quando esta transição ocorrer");
 		m.put("Optionally specifies name of the attribute inside the user LDAP entry whose value will be taken as user email. This field is normally set to <i>mail</i> according to RFC 2798", 
@@ -2361,13 +2679,16 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Opcionalmente especifique <a href='https://github.com/google/go-containerregistry/blob/main/cmd/crane/doc/crane_pull.md' target='_blank'>opções adicionais</a> do crane");
 		m.put("Optionally specify <a href='https://github.com/google/go-containerregistry/blob/main/cmd/crane/doc/crane_push.md' target='_blank'>additional options</a> of crane", 
 			"Opcionalmente especifique <a href='https://github.com/google/go-containerregistry/blob/main/cmd/crane/doc/crane_push.md' target='_blank'>opções adicionais</a> do crane");
+		m.put("Optionally specify <a href='https://github.com/tmux/tmux' target='_blank'>tmux</a> executable,\nfor instance <i>/usr/local/bin/tmux</i>. Leave empty to use tmux executable in PATH", 
+			"Opcionalmente, especifique o executável <a href='https://github.com/tmux/tmux' target='_blank'>tmux</a>,\npor exemplo, <i>/usr/local/bin/tmux</i>. Deixe vazio para usar o executável tmux no PATH");
 		m.put("Optionally specify <span class='text-info'>comma separated</span> platforms to build, for instance <tt>linux/amd64,linux/arm64</tt>. Leave empty to build for platform of the node running the job", 
 			"Opcionalmente especifique <span class='text-info'>plataformas separadas por vírgula</span> para construir, por exemplo <tt>linux/amd64,linux/arm64</tt>. Deixe vazio para construir para a plataforma do nó que executa o trabalho");
 		m.put("Optionally specify <span class='text-info'>comma separated</span> platforms to scan, for instance <tt>linux/amd64,linux/arm64</tt>. Leave empty to scan all platforms in OCI layout", 
 			"Opcionalmente especifique <span class='text-info'>plataformas separadas por vírgula</span> para escanear, por exemplo <tt>linux/amd64,linux/arm64</tt>. Deixe vazio para escanear todas as plataformas no layout OCI");
 		m.put("Optionally specify API key for authentication", "Opcionalmente, especifique a chave de API para autenticação");
-		m.put("Optionally specify Dockerfile relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>. Leave empty to use file <tt>Dockerfile</tt> under build path specified above", 
-			"Opcionalmente especifique o Dockerfile relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>. Deixe vazio para usar o arquivo <tt>Dockerfile</tt> no caminho de construção especificado acima");
+		m.put("Optionally specify CPU limit for the workspace container.", "Opcionalmente, especifique o limite de CPU para o contêiner do workspace.");
+		m.put("Optionally specify Dockerfile relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>. Leave empty to use file <tt>Dockerfile</tt> under build path specified above", 
+			"Opcionalmente especifique o Dockerfile relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a>. Deixe vazio para usar o arquivo <tt>Dockerfile</tt> no caminho de construção especificado acima");
 		m.put("Optionally specify JavaScript config to be used by Renovate CLI", "Opcionalmente especifique a configuração JavaScript a ser usada pelo Renovate CLI");
 		m.put("Optionally specify SSH root URL, which will be used to construct project clone url via SSH protocol. Leave empty to derive from server url", 
 			"Opcionalmente especifique a URL raiz SSH, que será usada para construir a URL de clonagem do projeto via protocolo SSH. Deixe vazio para derivar da URL do servidor");
@@ -2381,14 +2702,20 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Optionally specify a base query to filter/order issues in backlog. Backlog issues are those not associating with current iteration", 
 			"Opcionalmente especifique uma consulta base para filtrar/ordenar problemas no backlog. Problemas no backlog são aqueles que não estão associados à iteração atual");
 		m.put("Optionally specify a base query to filter/order issues of the board", "Opcionalmente especifique uma consulta base para filtrar/ordenar problemas do quadro");
+		m.put("Optionally specify a commit message checker to validate commit messages. Only applicable for non-merge commits", 
+			"Opcionalmente, especifique um verificador de mensagem de commit para validar mensagens de commit. Aplicável apenas para commits que não sejam de mesclagem");
 		m.put("Optionally specify a cron expression to schedule database auto-backup. The cron expression format is <em>&lt;seconds&gt; &lt;minutes&gt; &lt;hours&gt; &lt;day-of-month&gt; &lt;month&gt; &lt;day-of-week&gt;</em>.For example, <em>0 0 1 * * ?</em> means 1:00am every day. For details of the format, refer to <a href='http://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/crontrigger.html#format' target='_blank'>Quartz tutorial</a>.The backup files will be placed into <em>db-backup</em> folder under OneDev installation directory. In case multiple servers connect to form a cluster, auto-backup takes place on the <a href='https://docs.onedev.io/concepts#lead-server' target='_blank'>lead server</a>. Leave this property empty if you do not want to enable database auto backup.", 
 			"Opcionalmente especifique uma expressão cron para agendar backup automático do banco de dados. O formato da expressão cron é <em>&lt;segundos&gt; &lt;minutos&gt; &lt;horas&gt; &lt;dia-do-mês&gt; &lt;mês&gt; &lt;dia-da-semana&gt;</em>. Por exemplo, <em>0 0 1 * * ?</em> significa 1:00 da manhã todos os dias. Para detalhes do formato, consulte o <a href='http://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/crontrigger.html#format' target='_blank'>tutorial do Quartz</a>. Os arquivos de backup serão colocados na pasta <em>db-backup</em> no diretório de instalação do OneDev. Caso vários servidores se conectem para formar um cluster, o backup automático ocorrerá no <a href='https://docs.onedev.io/concepts#lead-server' target='_blank'>servidor líder</a>. Deixe esta propriedade vazia se você não quiser habilitar o backup automático do banco de dados.");
 		m.put("Optionally specify a date field to hold due date information.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
 			"Opcionalmente especifique um campo de data para armazenar informações de data de vencimento.<br><b>NOTA: </b> Você pode personalizar os campos de problemas do OneDev caso não haja uma opção apropriada aqui");
-		m.put("Optionally specify a path relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to put retrieved artifacts. Leave empty to use job workspace itself", 
-			"Opcionalmente especifique um caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> para colocar artefatos recuperados. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify a path relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to put retrieved artifacts. Leave empty to use job working directory itself", 
+			"Opcionalmente especifique um caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> para colocar artefatos recuperados. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify a prefix to be prepended (as a path segment) when generate issue branch.\nFor instance with prefix <code>feature</code>, generated issue branch will be\n<code>feature/issue-100-some-title</code>", 
+			"Opcionalmente, especifique um prefixo a ser adicionado (como um segmento de caminho) ao gerar a branch de problema.\nPor exemplo, com o prefixo <code>feature</code>, a branch de problema gerada será\n<code>feature/issue-100-some-title</code>");
 		m.put("Optionally specify a storage class to allocate build volume dynamically. Leave empty to use default storage class. <b class='text-warning'>NOTE:</b> Reclaim policy of the storage class should be set to <code>Delete</code>, as the volume is only used to hold temporary build files", 
 			"Opcionalmente especifique uma classe de armazenamento para alocar dinamicamente o volume de construção. Deixe vazio para usar a classe de armazenamento padrão. <b class='text-warning'>NOTA:</b> A política de recuperação da classe de armazenamento deve ser configurada como <code>Delete</code>, pois o volume é usado apenas para armazenar arquivos temporários de construção");
+		m.put("Optionally specify a storage class to allocate the workspace PVC dynamically. Leave empty to use default storage class. <b class='text-warning'>NOTE:</b> Reclaim policy of the storage class should be set to <code>Delete</code>, as the volume will be deleted when the workspace is deleted", 
+			"Opcionalmente, especifique uma classe de armazenamento para alocar dinamicamente o PVC do workspace. Deixe vazio para usar a classe de armazenamento padrão. <b class='text-warning'>NOTA:</b> A política de recuperação da classe de armazenamento deve ser configurada como <code>Delete</code>, pois o volume será excluído quando o workspace for excluído");
 		m.put("Optionally specify a working period field to hold estimated time infomration.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
 			"Opcionalmente especifique um campo de período de trabalho para armazenar informações de tempo estimado.<br><b>NOTA: </b> Você pode personalizar os campos de problemas do OneDev caso não haja uma opção apropriada aqui");
 		m.put("Optionally specify a working period field to hold spent time infomration.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
@@ -2397,39 +2724,61 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Opcionalmente especifique um campo de período de trabalho para armazenar informações de estimativa de tempo.<br><b>NOTA: </b> Você pode personalizar os campos de problemas do OneDev caso não haja uma opção apropriada aqui");
 		m.put("Optionally specify a working period field to hold time spent infomration.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
 			"Opcionalmente especifique um campo de período de trabalho para armazenar informações de tempo gasto.<br><b>NOTA: </b> Você pode personalizar os campos de problemas do OneDev caso não haja uma opção apropriada aqui");
+		m.put("Optionally specify absolute path to the kubeconfig file used by kubectl to access the cluster. Leave empty to have kubectl determine cluster access automatically (works when OneDev itself runs in the cluster).", 
+			"Opcionalmente, especifique o caminho absoluto para o arquivo kubeconfig usado pelo kubectl para acessar o cluster. Deixe vazio para que o kubectl determine o acesso ao cluster automaticamente (funciona quando o próprio OneDev é executado no cluster).");
+		m.put("Optionally specify absolute path to the kubectl executable. Leave empty to use kubectl from the system PATH.", 
+			"Opcionalmente, especifique o caminho absoluto para o executável kubectl. Deixe vazio para usar o kubectl do PATH do sistema.");
+		m.put("Optionally specify additional HTTP headers to include in the webhook POST request, for example an Authorization header required by the receiving endpoint", 
+			"Especifique opcionalmente cabeçalhos HTTP adicionais para incluir na solicitação POST do webhook, por exemplo, um cabeçalho de Autorização exigido pelo endpoint receptor");
 		m.put("Optionally specify additional options for buildx build command", "Opcionalmente especifique opções adicionais para o comando de construção buildx");
 		m.put("Optionally specify allowed <a href='https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS' target='_blank'>CORS</a> origins. For a CORS simple or preflight request, if value of request header <code>Origin</code> is included here, the response header <code>Access-Control-Allow-Origin</code> will be set to the same value", 
 			"Opcionalmente especifique origens <a href='https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS' target='_blank'>CORS</a> permitidas. Para uma solicitação simples ou prévia de CORS, se o valor do cabeçalho de solicitação <code>Origin</code> estiver incluído aqui, o cabeçalho de resposta <code>Access-Control-Allow-Origin</code> será configurado com o mesmo valor");
 		m.put("Optionally specify allowed email domain for self sign-up users. Use '*' or '?' for pattern match", 
 			"Opcionalmente especifique o domínio de email permitido para usuários de autoinscrição. Use '*' ou '?' para correspondência de padrão");
+		m.put("Optionally specify an explanation for the regular expression. This will be displayed to the user if validation fails", 
+			"Opcionalmente, especifique uma explicação para a expressão regular. Isso será exibido ao usuário se a validação falhar");
+		m.put("Optionally specify applicable AI users to use this workspace spec for task automation. Leave empty to allow all AI users.\nWhen a AI user creates workspace to do its job, the first applicable spec will be used.", 
+			"Especifique opcionalmente usuários de IA aplicáveis para usar esta especificação de workspace para automação de tarefas. Deixe vazio para permitir todos os usuários de IA.\nQuando um usuário de IA cria um workspace para realizar seu trabalho, a primeira especificação aplicável será usada.");
 		m.put("Optionally specify applicable jobs of this executor", "Opcionalmente, especifique os trabalhos aplicáveis deste executor");
 		m.put("Optionally specify applicable users who pushed the change", "Opcionalmente especifique usuários aplicáveis que fizeram o push da alteração");
 		m.put("Optionally specify arguments to run above image", "Opcionalmente especifique argumentos para executar a imagem acima");
-		m.put("Optionally specify artifacts to retrieve from the dependency into <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. Only published artifacts (via artifact publish step) can be retrieved. Leave empty to not retrieve any artifacts", 
-			"Opcionalmente especifique artefatos para recuperar da dependência no <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>. Apenas artefatos publicados (via etapa de publicação de artefatos) podem ser recuperados. Deixe vazio para não recuperar nenhum artefato");
+		m.put("Optionally specify artifacts to retrieve from the dependency into <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. Only published artifacts (via artifact publish step) can be retrieved. Leave empty to not retrieve any artifacts", 
+			"Opcionalmente especifique artefatos para recuperar da dependência no <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>. Apenas artefatos publicados (via etapa de publicação de artefatos) podem ser recuperados. Deixe vazio para não recuperar nenhum artefato");
 		m.put("Optionally specify authorized roles to press this button. If not specified, all users are allowed", 
 			"Opcionalmente especifique funções autorizadas para pressionar este botão. Se não especificado, todos os usuários são permitidos");
 		m.put("Optionally specify base query of the list", "Opcionalmente especifique consulta base da lista");
-		m.put("Optionally specify branches/users/groups allowed to access this secret. If left empty, any job can access this secret, including those triggered via external pull requests", 
-			"Opcionalmente especifique branches/usuários/grupos permitidos para acessar este segredo. Se deixado vazio, qualquer trabalho pode acessar este segredo, incluindo aqueles acionados via pull requests externos");
-		m.put("Optionally specify build context path relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>. Leave empty to use job workspace itself. The file <code>Dockerfile</code> is expected to exist in build context directory, unless you specify a different location with option <code>--dockerfile</code>", 
-			"Opcionalmente especifique o caminho do contexto de construção relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>. Deixe vazio para usar o próprio espaço de trabalho do trabalho. O arquivo <code>Dockerfile</code> é esperado no diretório do contexto de construção, a menos que você especifique um local diferente com a opção <code>--dockerfile</code>");
-		m.put("Optionally specify build path relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>. Leave empty to use job workspace itself", 
-			"Opcionalmente especifique o caminho de construção relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify branches allowed to access this secret. If left empty, any job can access this secret, including those triggered via external pull requests", 
+			"Opcionalmente, especifique os branches permitidos para acessar este segredo. Se deixado vazio, qualquer job pode acessar este segredo, incluindo aqueles acionados via pull requests externos.");
+		m.put("Optionally specify build context path relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>. Leave empty to use job working directory itself. The file <code>Dockerfile</code> is expected to exist in build context directory, unless you specify a different location with option <code>--dockerfile</code>", 
+			"Opcionalmente especifique o caminho do contexto de construção relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a>. Deixe vazio para usar o próprio espaço de trabalho do trabalho. O arquivo <code>Dockerfile</code> é esperado no diretório do contexto de construção, a menos que você especifique um local diferente com a opção <code>--dockerfile</code>");
+		m.put("Optionally specify build path relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>. Leave empty to use job working directory itself", 
+			"Opcionalmente especifique o caminho de construção relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a>. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
 		m.put("Optionally specify cluster role the job pods service account binding to. This is necessary if you want to do things such as running other Kubernetes pods in job command", 
 			"Opcionalmente especifique a função de cluster à qual a conta de serviço dos pods de trabalho está vinculada. Isso é necessário se você quiser executar outras pods do Kubernetes no comando do trabalho");
+		m.put("Optionally specify comma separated <a href='https://spdx.org/licenses/'>SPDX license identifiers</a> to be ignored", 
+			"Opcionalmente, especifique identificadores de licença <a href='https://spdx.org/licenses/'>SPDX</a> separados por vírgula para serem ignorados");
+		m.put("Optionally specify commit types applicable for commit message footer check (hit ENTER to add value). Leave empty to all types", 
+			"Opcionalmente, especifique tipos de commit aplicáveis para verificação de rodapé de mensagem de commit (pressione ENTER para adicionar valor). Deixe vazio para todos os tipos");
 		m.put("Optionally specify container arguments separated by space. Single argument containing space should be quoted. <b class='text-warning'>Note: </b> do not confuse this with container options which should be specified in executor setting", 
 			"Opcionalmente especifique argumentos do contêiner separados por espaço. Argumento único contendo espaço deve ser citado. <b class='text-warning'>Nota: </b> não confunda isso com opções de contêiner que devem ser especificadas na configuração do executor");
+		m.put("Optionally specify container ports to expose. These ports will be mapped to random ports on host\nwhich will be displayed on the workspace page", 
+			"Opcionalmente especifique portas de contêiner para expor. Essas portas serão mapeadas para portas aleatórias no host\nque serão exibidas na página do espaço de trabalho");
 		m.put("Optionally specify cpu limit for each job/service using this executor. Check <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>Kubernetes resource management</a> for details", 
 			"Opcionalmente especifique o limite de CPU para cada trabalho/serviço usando este executor. Verifique <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>gerenciamento de recursos do Kubernetes</a> para detalhes");
+		m.put("Optionally specify cpu limit for workspace containers. This will be used as option <a href='https://docs.docker.com/config/containers/resource_constraints/#cpu' target='_blank'>--cpus</a> of the container", 
+			"Especifique opcionalmente limite de CPU para contêineres de espaço de trabalho. Isso será usado como opção <a href='https://docs.docker.com/config/containers/resource_constraints/#cpu' target='_blank'>--cpus</a> do contêiner");
 		m.put("Optionally specify cpu limit of each job/service using this executor. This will be used as option <a href='https://docs.docker.com/config/containers/resource_constraints/#cpu' target='_blank'>--cpus</a> of relevant containers", 
 			"Opcionalmente especifique o limite de CPU de cada trabalho/serviço usando este executor. Isso será usado como opção <a href='https://docs.docker.com/config/containers/resource_constraints/#cpu' target='_blank'>--cpus</a> dos contêineres relevantes");
 		m.put("Optionally specify criteria of issues which can be linked", "Opcionalmente especifique critérios de problemas que podem ser vinculados");
 		m.put("Optionally specify criteria of issues which can be linked on the other side", "Opcionalmente especifique critérios de problemas que podem ser vinculados do outro lado");
-		m.put("Optionally specify custom fields allowed to edit when open new issues", "Opcionalmente especifique campos personalizados permitidos para editar ao abrir novos problemas");
+		m.put("Optionally specify custom fields allowed to edit", "Opcionalmente, especifique campos personalizados permitidos para edição");
 		m.put("Optionally specify depth for a shallow clone in order to speed up source retrieval", 
 			"Opcionalmente especifique profundidade para um clone superficial a fim de acelerar a recuperação de código-fonte");
 		m.put("Optionally specify description of the issue", "Opcionalmente especifique a descrição do problema");
+		m.put("Optionally specify directories or files relative to cache path to exclude.\nUse '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>.\nMultiple excludes should be separated by space, and single exclude containing space should be quoted", 
+			"Especifique opcionalmente diretórios ou arquivos relativos ao caminho de cache para excluir.\nUse '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>.\nMúltiplas exclusões devem ser separadas por espaço, e uma única exclusão contendo espaço deve ser colocada entre aspas");
+		m.put("Optionally specify directories or files relative to data path to exclude.\nUse '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>.\nMultiple excludes should be separated by space, and single exclude containing space should be quoted", 
+			"Especifique opcionalmente diretórios ou arquivos relativos ao caminho de dados para excluir.\nUse '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>.\nMúltiplas exclusões devem ser separadas por espaço, e uma única exclusão contendo espaço deve ser colocada entre aspas");
 		m.put("Optionally specify directories or glob patterns inside scan path to skip. Multiple skips should be separated by space", 
 			"Opcionalmente especifique diretórios ou padrões glob dentro do caminho de escaneamento para ignorar. Múltiplos ignorados devem ser separados por espaço");
 		m.put("Optionally specify disallowed file types by extensions (hit ENTER to add value), for instance <code>exe</code>, <code>bin</code>. Leave empty to allow all file types", 
@@ -2440,8 +2789,10 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Opcionalmente especifique opções do docker para criar rede. Múltiplas opções devem ser separadas por espaço, e opção única contendo espaços deve ser citada");
 		m.put("Optionally specify docker options to run container. Multiple options should be separated by space, and single option containing spaces should be quoted", 
 			"Opcionalmente especifique opções do docker para executar contêiner. Múltiplas opções devem ser separadas por espaço, e opção única contendo espaços deve ser citada");
-		m.put("Optionally specify docker sock to use. Defaults to <i>/var/run/docker.sock</i> on Linux, and <i>//./pipe/docker_engine</i> on Windows", 
-			"Opcionalmente especifique o socket do docker a ser usado. Padrão é <i>/var/run/docker.sock</i> no Linux, e <i>//./pipe/docker_engine</i> no Windows");
+		m.put("Optionally specify docker options to run container. Multiple options should be separated by space, and single option containing spaces should be quoted. File paths must be relative to the job working directory, without '..' or symbolic links. Volume and device mount options are not allowed", 
+			"Opcionalmente, especifique opções do docker para executar o contêiner. Múltiplas opções devem ser separadas por espaço, e uma única opção contendo espaços deve ser colocada entre aspas. Os caminhos de arquivos devem ser relativos ao diretório de trabalho do job, sem '..' ou links simbólicos. Opções de montagem de volume e dispositivo não são permitidas");
+		m.put("Optionally specify docker sock to use. Defaults to <i>/var/run/docker.sock</i>", "Especifique opcionalmente o docker sock a ser usado. Padrão é <i>/var/run/docker.sock</i>");
+		m.put("Optionally specify environment variables", "Especifique opcionalmente variáveis de ambiente");
 		m.put("Optionally specify environment variables for the container", "Opcionalmente especifique variáveis de ambiente para o contêiner");
 		m.put("Optionally specify environment variables for this step", "Opcionalmente especifique variáveis de ambiente para esta etapa");
 		m.put("Optionally specify environment variables of the service", "Opcionalmente especifique variáveis de ambiente do serviço");
@@ -2450,19 +2801,36 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Opcionalmente, especifique o executor para este trabalho. Deixe vazio para usar o executor descoberto automaticamente");
 		m.put("Optionally specify executor for this job. Leave empty to use first applicable executor", 
 			"Opcionalmente, especifique o executor para este trabalho. Deixe vazio para usar o primeiro executor aplicável");
-		m.put("Optionally specify files relative to cache path to ignore when detect cache changes. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Multiple files should be separated by space, and single file containing space should be quoted", 
-			"Opcionalmente especifique arquivos relativos ao caminho de cache para ignorar ao detectar mudanças no cache. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Múltiplos arquivos devem ser separados por espaço, e arquivo único contendo espaço deve ser citado");
+		m.put("Optionally specify extra options for osv source scanner. Multiple options need to be separated with space", 
+			"Opcionalmente, especifique opções extras para o scanner de fonte osv. Múltiplas opções precisam ser separadas por espaço");
+		m.put("Optionally specify files or directories relative to cache path to exclude.\nUse '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>.\nMultiple excludes should be separated by space, and single exclude containing space should be quoted", 
+			"Especifique opcionalmente arquivos ou diretórios relativos ao caminho de cache para excluir.\nUse '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>.\nMúltiplas exclusões devem ser separadas por espaço, e uma única exclusão contendo espaço deve ser colocada entre aspas");
+		m.put("Optionally specify files to be excluded when reviewing code with AI user to save tokens", 
+			"Especifique opcionalmente arquivos a serem excluídos ao revisar código com usuário de IA para economizar tokens");
+		m.put("Optionally specify files to compute checksum from. This is useful when your project\nhas lock files (package-lock.json, pom.xml, etc.) that represent cache state. When\nchecksum changes, cache can still be loaded as a partial match, but\nwill be re-uploaded with the new checksum if upload strategy is set to <i>Upload If Not Exact Match</i>.\nUse '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>.\nMultiple files should be separated by space, and single file containing space should be quoted.\nNon-absolute file is relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>.<br>\n<b>NOTE: </b> An empty checksum is assumed if this property is empty.", 
+			"Opcionalmente especifique arquivos para calcular checksum. Isso é útil quando seu projeto\ntem arquivos de bloqueio (package-lock.json, pom.xml, etc.) que representam o estado do cache. Quando\no checksum muda, o cache ainda pode ser carregado como uma correspondência parcial, mas\nserá recarregado com o novo checksum se a estratégia de upload estiver definida como <i>Carregar Se Não Houver Correspondência Exata</i>.\nUse '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>.\nMúltiplos arquivos devem ser separados por espaço, e um único arquivo contendo espaço deve ser citado.\nArquivo não absoluto é relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>diretório de trabalho do trabalho</a>.<br>\n<b>NOTA: </b> Um checksum vazio é assumido se esta propriedade estiver vazia.");
 		m.put("Optionally specify group search base if you want to retrieve group membership information of the user. For example: <i>cn=Users, dc=example, dc=com</i>. To give appropriate permissions to a Active Directory group, a OneDev group with same name should be defined. Leave empty to manage group memberships at OneDev side", 
 			"Opcionalmente especifique base de pesquisa de grupo se você quiser recuperar informações de associação de grupo do usuário. Por exemplo: <i>cn=Users, dc=example, dc=com</i>. Para dar permissões apropriadas a um grupo do Active Directory, um grupo do OneDev com o mesmo nome deve ser definido. Deixe vazio para gerenciar associações de grupo no lado do OneDev");
 		m.put("Optionally specify issue links allowed to edit", "Opcionalmente especifique links de problemas permitidos para editar");
 		m.put("Optionally specify issues applicable for this template. Leave empty for all", "Opcionalmente especifique problemas aplicáveis para este modelo. Deixe vazio para todos");
+		m.put("Optionally specify issues applicable for this transition in same project as the branch. Leave empty for all issues", 
+			"Opcionalmente, especifique problemas aplicáveis para esta transição no mesmo projeto que o branch. Deixe vazio para todos os problemas");
+		m.put("Optionally specify issues applicable for this transition in same project as the build. Leave empty for all issues", 
+			"Opcionalmente, especifique problemas aplicáveis para esta transição no mesmo projeto que a build. Deixe vazio para todos os problemas");
+		m.put("Optionally specify issues applicable for this transition in same project as the pull request. Leave empty for all issues", 
+			"Opcionalmente, especifique problemas aplicáveis para esta transição no mesmo projeto que o pull request. Deixe vazio para todos os problemas");
 		m.put("Optionally specify issues applicable for this transition. Leave empty for all issues", 
 			"Opcionalmente especifique problemas aplicáveis para esta transição. Deixe vazio para todos os problemas");
 		m.put("Optionally specify issues applicable for this transition. Leave empty for all issues. ", 
 			"Opcionalmente especifique problemas aplicáveis para esta transição. Deixe vazio para todos os problemas.");
 		m.put("Optionally specify jobs allowed to use this script", "Opcionalmente especifique trabalhos permitidos para usar este script");
+		m.put("Optionally specify list of shortcuts at top of workspace. When workspace is created,\nthe first shortcut will be opened automatically", 
+			"Opcionalmente especifique uma lista de atalhos no topo do espaço de trabalho. Quando o espaço de trabalho é criado,\no primeiro atalho será aberto automaticamente");
 		m.put("Optionally specify memory limit for each job/service using this executor. Check <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>Kubernetes resource management</a> for details", 
 			"Opcionalmente especifique limite de memória para cada trabalho/serviço usando este executor. Verifique <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>gerenciamento de recursos do Kubernetes</a> para detalhes");
+		m.put("Optionally specify memory limit for the workspace container.", "Opcionalmente, especifique o limite de memória para o contêiner do workspace.");
+		m.put("Optionally specify memory limit for workspace containers. This will be used as option <a href='https://docs.docker.com/config/containers/resource_constraints/#memory' target='_blank'>--memory</a> of the container", 
+			"Especifique opcionalmente limite de memória para contêineres de espaço de trabalho. Isso será usado como opção <a href='https://docs.docker.com/config/containers/resource_constraints/#memory' target='_blank'>--memory</a> do contêiner");
 		m.put("Optionally specify memory limit of each job/service using this executor. This will be used as option <a href='https://docs.docker.com/config/containers/resource_constraints/#memory' target='_blank'>--memory</a> of relevant containers", 
 			"Opcionalmente especifique limite de memória de cada trabalho/serviço usando este executor. Isso será usado como opção <a href='https://docs.docker.com/config/containers/resource_constraints/#memory' target='_blank'>--memory</a> dos contêineres relevantes");
 		m.put("Optionally specify merge strategy of created pull request. Leave empty to use default strategy of each project", 
@@ -2471,20 +2839,22 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Optionally specify name of the attribute inside the user LDAP entry whose values will be taken as user SSH keys. SSH keys will be managed by LDAP only if this field is set", 
 			"Opcionalmente especifique o nome do atributo dentro da entrada LDAP do usuário cujos valores serão usados como chaves SSH do usuário. Chaves SSH serão gerenciadas pelo LDAP apenas se este campo for configurado");
 		m.put("Optionally specify node selector of the job pods", "Opcionalmente especifique o seletor de nó dos pods de trabalho");
-		m.put("Optionally specify options for docker builder prune command", "Opcionalmente especifique opções para o comando docker builder prune");
+		m.put("Optionally specify options for docker buildx prune command", "Opcionalmente, especifique opções para o comando docker buildx prune");
 		m.put("Optionally specify options for scp command. Multiple options need to be separated with space", 
 			"Opcionalmente especifique opções para o comando scp. Múltiplas opções precisam ser separadas por espaço");
 		m.put("Optionally specify options for ssh command. Multiple options need to be separated with space", 
 			"Opcionalmente especifique opções para o comando ssh. Múltiplas opções precisam ser separadas por espaço");
 		m.put("Optionally specify options passed to renovate cli. Multiple options should be separated by space, and single option containing spaces should be quoted", 
 			"Opcionalmente especifique opções passadas para o renovate cli. Múltiplas opções devem ser separadas por espaço, e opção única contendo espaços deve ser citada");
-		m.put("Optionally specify osv scanner <a href='https://google.github.io/osv-scanner/configuration/' target='_blank'>config file</a> under <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>. You may ignore particular vulnerabilities via this file", 
-			"Opcionalmente especifique o arquivo de configuração do scanner osv <a href='https://google.github.io/osv-scanner/configuration/' target='_blank'>config file</a> no <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>. Você pode ignorar vulnerabilidades específicas através deste arquivo");
+		m.put("Optionally specify osv scanner <a href='https://google.github.io/osv-scanner/configuration/' target='_blank'>config file</a> under <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>. You may ignore particular vulnerabilities via this file", 
+			"Opcionalmente especifique o arquivo de configuração do scanner osv <a href='https://google.github.io/osv-scanner/configuration/' target='_blank'>config file</a> no <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a>. Você pode ignorar vulnerabilidades específicas através deste arquivo");
 		m.put("Optionally specify path protection rules", "Opcionalmente especifique regras de proteção de caminho");
-		m.put("Optionally specify path relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to be used as trivy <a href='https://aquasecurity.github.io/trivy/v0.50/docs/configuration/filtering/#by-finding-ids' target='_blank'>ignore file</a>", 
-			"Opcionalmente especifique caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> para ser usado como arquivo de ignorar do trivy <a href='https://aquasecurity.github.io/trivy/v0.50/docs/configuration/filtering/#by-finding-ids' target='_blank'>ignore file</a>");
-		m.put("Optionally specify path relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to publish artifacts from. Leave empty to use job workspace itself", 
-			"Opcionalmente especifique caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> para publicar artefatos. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify path relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to be used as trivy <a href='https://aquasecurity.github.io/trivy/v0.50/docs/configuration/filtering/#by-finding-ids' target='_blank'>ignore file</a>", 
+			"Opcionalmente especifique caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> para ser usado como arquivo de ignorar do trivy <a href='https://aquasecurity.github.io/trivy/v0.50/docs/configuration/filtering/#by-finding-ids' target='_blank'>ignore file</a>");
+		m.put("Optionally specify path relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to be used as trivy <a href='https://trivy.dev/docs/latest/scanner/secret/#configuration' target='_blank'>secret config</a>", 
+			"Opcionalmente, especifique o caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> a ser usado como <a href='https://trivy.dev/docs/latest/scanner/secret/#configuration' target='_blank'>configuração de segredo</a> do trivy");
+		m.put("Optionally specify path relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to publish artifacts from. Leave empty to use job working directory itself", 
+			"Opcionalmente especifique caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> para publicar artefatos. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
 		m.put("Optionally specify platform to pull, for instance <tt>linux/amd64</tt>. Leave empty to pull all platforms in image", 
 			"Opcionalmente especifique plataforma para puxar, por exemplo <tt>linux/amd64</tt>. Deixe vazio para puxar todas as plataformas na imagem");
 		m.put("Optionally specify project to show builds of. Leave empty to show builds of all projects with permissions", 
@@ -2493,17 +2863,24 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Opcionalmente especifique projeto para mostrar problemas. Deixe vazio para mostrar problemas de todos os projetos acessíveis");
 		m.put("Optionally specify project to show packages of. Leave empty to show packages of all projects with permissions", 
 			"Opcionalmente especifique projeto para mostrar pacotes. Deixe vazio para mostrar pacotes de todos os projetos com permissões");
+		m.put("Optionally specify project to show pull requests of. Leave empty to show pull requests of all accessible projects", 
+			"Opcionalmente, especifique o projeto para mostrar as pull requests. Deixe vazio para mostrar as pull requests de todos os projetos acessíveis");
+		m.put("Optionally specify projects applicable for this provider. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Multiple projects should be separated by space", 
+			"Especifique opcionalmente projetos aplicáveis para este provedor. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Múltiplos projetos devem ser separados por espaço");
+		m.put("Optionally specify projects applicable for this provisioner. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Multiple projects should be separated by space", 
+			"Especifique opcionalmente projetos aplicáveis para este provisionador. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Múltiplos projetos devem ser separados por espaço");
 		m.put("Optionally specify ref of above job, for instance <i>refs/heads/main</i>. Use * for wildcard match", 
 			"Opcionalmente especifique referência do trabalho acima, por exemplo <i>refs/heads/main</i>. Use * para correspondência de curinga");
 		m.put("Optionally specify registry logins to override those defined in job executor. For built-in registry, use <code>@server_url@</code> for registry url, <code>@job_token@</code> for user name, and access token secret for password secret", 
 			"Opcionalmente especifique logins de registro para substituir aqueles definidos no executor do trabalho. Para registro interno, use <code>@server_url@</code> para URL do registro, <code>@job_token@</code> para nome de usuário, e segredo de token de acesso para senha secreta");
-		m.put("Optionally specify relative directory to put uploaded files", "Opcionalmente especifique diretório relativo para colocar arquivos enviados");
-		m.put("Optionally specify relative path under <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to clone code into. Leave empty to use job workspace itself", 
-			"Opcionalmente especifique caminho relativo sob <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> para clonar código. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
-		m.put("Optionally specify relative path under <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to scan. Leave empty to use job workspace itself", 
-			"Opcionalmente especifique caminho relativo sob <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> para escanear. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
-		m.put("Optionally specify relative paths under <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to scan dependency vulnerabilities. Multiple paths can be specified and should be separated with space. Leave empty to use job workspace itself", 
-			"Opcionalmente especifique caminhos relativos sob <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> para escanear vulnerabilidades de dependência. Múltiplos caminhos podem ser especificados e devem ser separados por espaço. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify registry logins to override those defined in workspace provisioner.\nFor built-in registry, use <code>@server_url@</code> for registry url,\n<code>@workspace_token@</code> for user name, and access token for password\n", 
+			"Opcionalmente especifique logins de registro para substituir aqueles definidos no provisionador de espaço de trabalho.\nPara registro interno, use <code>@server_url@</code> para a URL do registro,\n<code>@workspace_token@</code> para o nome de usuário e token de acesso para a senha\n");
+		m.put("Optionally specify relative path under <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to clone code into. Leave empty to use job working directory itself", 
+			"Opcionalmente especifique caminho relativo sob <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> para clonar código. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify relative path under <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to scan. Leave empty to use job working directory itself", 
+			"Opcionalmente especifique caminho relativo sob <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> para escanear. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
+		m.put("Optionally specify relative paths under <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to scan dependency vulnerabilities. Multiple paths can be specified and should be separated with space. Leave empty to use job working directory itself", 
+			"Opcionalmente especifique caminhos relativos sob <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> para escanear vulnerabilidades de dependência. Múltiplos caminhos podem ser especificados e devem ser separados por espaço. Deixe vazio para usar o próprio espaço de trabalho do trabalho");
 		m.put("Optionally specify required reviewers for changes of specified branch", "Opcionalmente especifique revisores necessários para mudanças no branch especificado");
 		m.put("Optionally specify revision to create branch from. Leave empty to create from build commit", 
 			"Opcionalmente especifique revisão para criar branch. Deixe vazio para criar a partir do commit de construção");
@@ -2547,8 +2924,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Optionally specify the minimum value allowed.", "Opcionalmente especifique o valor mínimo permitido.");
 		m.put("Optionally specify the project to publish site files to. Leave empty to publish to current project", 
 			"Opcionalmente especifique o projeto para publicar arquivos do site. Deixe vazio para publicar no projeto atual");
-		m.put("Optionally specify uid:gid to run container as. <b class='text-warning'>Note:</b> This setting should be left empty if container runtime is rootless or using user namespace remapping", 
-			"Opcionalmente especifique uid:gid para executar o contêiner. <b class='text-warning'>Nota:</b> Esta configuração deve ser deixada vazia se o runtime do contêiner for rootless ou estiver usando remapeamento de namespace de usuário");
 		m.put("Optionally specify user name to access remote repository", "Opcionalmente especifique o nome de usuário para acessar o repositório remoto");
 		m.put("Optionally specify valid scopes of conventional commits (hit ENTER to add value). Leave empty to allow arbitrary scope", 
 			"Opcionalmente especifique escopos válidos de commits convencionais (pressione ENTER para adicionar valor). Deixe vazio para permitir escopo arbitrário");
@@ -2567,6 +2942,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Optionally specify working directory of the container. Leave empty to use default working directory of the container", 
 			"Opcionalmente especifique o diretório de trabalho do contêiner. Deixe vazio para usar o diretório de trabalho padrão do contêiner");
 		m.put("Options", "Opções");
+		m.put("Or below to build.gradle.kts (Kotlin)", "Ou o seguinte ao build.gradle.kts (Kotlin)");
 		m.put("Or manually enter the secret key below in your authenticator app", "Ou insira manualmente a chave secreta abaixo no seu aplicativo autenticador");
 		m.put("Order By", "Ordenar Por");
 		m.put("Order More User Months", "Ordenar Mais Meses de Usuário");
@@ -2576,6 +2952,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Ordinary", "Ordinário");
 		m.put("Ordinary: Normal account<br>Service: Service account does not have password and email addresses, and will not generate notifications for its activities<br>AI: AI account to answer questions about the code base, edit CI/CD spec, investigate job failure, or review pull request", 
 			"Ordinário: Conta normal<br>Serviço: Conta de serviço não possui senha e endereços de e-mail, e não gerará notificações para suas atividades<br>IA: Conta de IA para responder perguntas sobre a base de código, editar especificações de CI/CD, investigar falhas de trabalho ou revisar pull requests");
+		m.put("Osv Source Scanner", "Scanner de Fonte Osv");
 		m.put("Other", "Outro");
 		m.put("Outline", "Esboço");
 		m.put("Outline Search", "Busca de Esboço");
@@ -2589,6 +2966,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("PEM private key begins with '-----BEGIN RSA PRIVATE KEY-----'", "Chave privada PEM começa com '-----BEGIN RSA PRIVATE KEY-----'");
 		m.put("PENDING", "PENDENTE");
 		m.put("PMD Report", "Relatório PMD");
+		m.put("POSIX Compatible Shell", "Shell Compatível com POSIX");
 		m.put("Pack", "Pacote");
 		m.put("Pack Notification", "Notificação de Pacote");
 		m.put("Pack Size Limit", "Limite de Tamanho do Pacote");
@@ -2603,7 +2981,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Package {0} deleted", "Pacote {0} excluído");
 		m.put("Packages", "Pacotes");
 		m.put("Page Not Found", "Página Não Encontrada");
+		m.put("Page history", "Histórico da página");
 		m.put("Page is in error, reload to recover", "A página está com erro, recarregue para recuperar");
+		m.put("Page name", "Nome da página");
+		m.put("Pages", "Páginas");
 		m.put("Param Instance", "Instância de Parâmetro");
 		m.put("Param Instances", "Instâncias de Parâmetro");
 		m.put("Param Map", "Mapa de Parâmetro");
@@ -2612,6 +2993,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Param Spec", "Especificação de Parâmetro");
 		m.put("Param Spec Bean", "Bean de Especificação de Parâmetro");
 		m.put("Parameter", "Parâmetro");
+		m.put("Parameter Definition", "Definição de Parâmetro");
+		m.put("Parameter Spec", "Especificação de Parâmetro");
 		m.put("Parameter Specs", "Especificações de Parâmetro");
 		m.put("Params", "Parâmetros");
 		m.put("Params & Triggers", "Parâmetros & Gatilhos");
@@ -2648,6 +3031,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Password reset url is invalid or obsolete", "A URL de redefinição de senha é inválida ou obsoleta");
 		m.put("PasswordMinimum Length", "Comprimento Mínimo da Senha");
 		m.put("Paste subscription key here", "Cole a chave de assinatura aqui");
+		m.put("Path", "Caminho");
 		m.put("Path containing spaces or starting with dash needs to be quoted", "Caminho contendo espaços ou começando com traço precisa ser citado");
 		m.put("Path placeholder", "Placeholder de Caminho");
 		m.put("Path to kubectl", "Caminho para kubectl");
@@ -2661,10 +3045,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Paused selected agents", "Agentes selecionados foram pausados");
 		m.put("Pem Private Key", "Chave Privada Pem");
 		m.put("Pending", "Pendente");
+		m.put("Pending review", "Aguardando revisão");
 		m.put("Performance", "Desempenho");
 		m.put("Performance Setting", "Configuração de Desempenho");
 		m.put("Performance Settings", "Configurações de Desempenho");
 		m.put("Performance settings have been saved", "As configurações de desempenho foram salvas");
+		m.put("Performing fuzzy query. Enclose search text with '~' to add more conditions, for instance: ~branch name~ and \"Status\" is \"STARTED\"", 
+			"Realizando consulta difusa. Envolva o texto de busca com '~' para adicionar mais condições, por exemplo: ~nome do branch~ e \"Status\" é \"INICIADO\"");
 		m.put("Performing fuzzy query. Enclosing search text with '~' to add more conditions, for instance: ~text to search~ and \"State\" is \"Open\"", 
 			"Realizando consulta aproximada. Envolvendo o texto de busca com '~' para adicionar mais condições, por exemplo: ~texto para buscar~ e \"Estado\" é \"Aberto\"");
 		m.put("Performing fuzzy query. Enclosing search text with '~' to add more conditions, for instance: ~text to search~ and \"Type\" is \"NPM\"", 
@@ -2679,10 +3066,11 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Realizando consulta aproximada. Envolvendo o texto de busca com '~' para adicionar mais condições, por exemplo: ~texto para buscar~ e não resolvido");
 		m.put("Performing fuzzy query. Enclosing search text with '~' to add more conditions, for instance: ~text to search~ author(robin)", 
 			"Realizando consulta aproximada. Envolvendo o texto de busca com '~' para adicionar mais condições, por exemplo: ~texto para buscar~ autor(robin)");
-		m.put("Permanent link", "Link permanente");
 		m.put("Permanent link of this selection", "Link permanente desta seleção");
 		m.put("Permission denied", "Permissão negada");
 		m.put("Permission will be checked upon actual operation", "A permissão será verificada na operação real");
+		m.put("Personal workspace data will be saved here after a workspace is deleted. It will be shared to all workspaces created subsequently with same user key and path", 
+			"Os dados do espaço de trabalho pessoal serão salvos aqui após a exclusão de um espaço de trabalho. Eles serão compartilhados com todos os espaços de trabalho criados posteriormente com a mesma chave de usuário e caminho.");
 		m.put("Physical memory in mega bytes", "Memória física em megabytes");
 		m.put("Pick Existing", "Selecionar Existente");
 		m.put("Pin this issue", "Fixar este problema");
@@ -2691,21 +3079,25 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Plain text expected", "Texto simples esperado");
 		m.put("Platform", "Plataforma");
 		m.put("Platforms", "Plataformas");
-		m.put("Please <a wicket:id=\"download\" class=\"font-weight-bolder\">download</a> recovery codes below and keep them secret. These codes can be used to provide one-time access to your account in case you can not access the authentication application. They will <b>NOT</b> be displayed again", 
+		m.put("Playwright Test Report", "Relatório de Teste Playwright");
+		m.put("Please <a wicket:id=\"download\" class=\"font-weight-bolder\">download</a> recovery codes below and keep them secret. These codes can be used to provide one-time access to your account in case you cannot access the authentication application. They will <b>NOT</b> be displayed again", 
 			"Por favor, <a wicket:id=\"download\" class=\"font-weight-bolder\">baixe</a> os códigos de recuperação abaixo e mantenha-os em segredo. Esses códigos podem ser usados para fornecer acesso único à sua conta caso você não consiga acessar o aplicativo de autenticação. Eles <b>NÃO</b> serão exibidos novamente");
 		m.put("Please Confirm", "Por favor, confirme");
 		m.put("Please Note", "Por favor, observe");
-		m.put("Please check your email for password reset instructions", "Por favor, verifique seu email para instruções de redefinição de senha");
 		m.put("Please choose revision to create branch from", "Por favor, escolha a revisão para criar o branch");
 		m.put("Please configure <a wicket:id=\"mailSetting\">mail setting</a> first", "Por favor, configure <a wicket:id=\"mailSetting\">a configuração de e-mail</a> primeiro");
 		m.put("Please confirm", "Por favor, confirme");
 		m.put("Please confirm the password.", "Por favor, confirme a senha.");
+		m.put("Please enter a commit message", "Por favor, insira uma mensagem de commit");
+		m.put("Please follow <a wicket:id=\"resolveInstructions\" class=\"link-primary\" href=\"#\">this instruction</a> to resolve the conflicts", 
+			"Por favor, siga <a wicket:id=\"resolveInstructions\" class=\"link-primary\" href=\"#\">esta instrução</a> para resolver os conflitos");
 		m.put("Please follow <a wicket:id=\"resolveInstructions\" class=\"link-primary\" href=\"javascript:void(0);\">this instruction</a> to resolve the conflicts", 
 			"Por favor, siga <a wicket:id=\"resolveInstructions\" class=\"link-primary\" href=\"javascript:void(0);\">esta instrução</a> para resolver os conflitos");
 		m.put("Please input one of your recovery codes saved when enable two-factor authentication", 
 			"Por favor, insira um dos seus códigos de recuperação salvos ao habilitar a autenticação de dois fatores");
 		m.put("Please login to perform this operation", "Por favor, faça login para realizar esta operação");
 		m.put("Please login to perform this query", "Por favor, faça login para realizar esta consulta");
+		m.put("Please reprovision the workspace to show changes", "Reprovisione o workspace para mostrar as alterações");
 		m.put("Please resolve undefined field values below", "Por favor, resolva os valores de campos indefinidos abaixo");
 		m.put("Please resolve undefined fields below", "Por favor, resolva os campos indefinidos abaixo");
 		m.put("Please resolve undefined states below. Note that if you select to delete an undefined state, all issues with that state will be deleted", 
@@ -2743,6 +3135,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Please select users to disable", "Por favor, selecione os usuários para desativar");
 		m.put("Please select users to enable", "Por favor, selecione os usuários para ativar");
 		m.put("Please select users to remove from group", "Por favor, selecione os usuários para remover do grupo");
+		m.put("Please select workspaces to delete", "Por favor, selecione espaços de trabalho para excluir");
 		m.put("Please specify file name above before editing content", "Por favor, especifique o nome do arquivo acima antes de editar o conteúdo");
 		m.put("Please switch to packages page of a particular project for the instructions", "Por favor, mude para a página de pacotes de um projeto específico para as instruções");
 		m.put("Please wait...", "Por favor, aguarde...");
@@ -2751,13 +3144,16 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Poll Interval", "Intervalo de Polling");
 		m.put("Populate Tag Mappings", "Preencher Mapeamentos de Tags");
 		m.put("Port", "Porta");
+		m.put("Port Accessors", "Acessores de Porta");
 		m.put("Possible definitions", "Definições possíveis");
 		m.put("Post", "Postar");
 		m.put("Post Build Action", "Ação Pós-Build");
 		m.put("Post Build Action Bean", "Bean de Ação Pós-Build");
 		m.put("Post Build Actions", "Ações Pós-Build");
+		m.put("Post URL", "URL de Postagem");
 		m.put("Post Url", "URL de Postagem");
 		m.put("PowerShell", "PowerShell");
+		m.put("PowerShell Executable", "Executável PowerShell");
 		m.put("Prefix Pattern", "Padrão de Prefixo");
 		m.put("Prefix the title with <code>WIP</code> or <code>[WIP]</code> to mark the pull request as work in progress", 
 			"Prefixe o título com <code>WIP</code> ou <code>[WIP]</code> para marcar o pull request como trabalho em andamento");
@@ -2775,27 +3171,28 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Previous", "Anterior");
 		m.put("Previous Value", "Valor Anterior");
 		m.put("Previous commit", "Commit Anterior");
+		m.put("Previous year", "Ano anterior");
 		m.put("Previous {0}", "Anterior {0}");
 		m.put("Primary", "Primário");
 		m.put("Primary <a wicket:id=\"noPrimaryAddressLink\">email address</a> not specified", "Endereço de <a wicket:id=\"noPrimaryAddressLink\">e-mail primário</a> não especificado");
 		m.put("Primary Email", "E-mail Primário");
-		m.put("Primary email address not specified", "Endereço de email principal não especificado");
+		m.put("Primary Email Address", "Endereço de Email Principal");
+		m.put("Primary email address added", "Endereço de email principal adicionado");
+		m.put("Primary email address changed", "Endereço de email principal alterado");
 		m.put("Primary email address of your account is not specified yet", "O endereço de e-mail principal da sua conta ainda não foi especificado");
-		m.put("Primary email address will be used to receive notifications, show gravatar (if enabled) etc.", 
-			"O endereço de e-mail principal será usado para receber notificações, exibir gravatar (se habilitado), etc.");
 		m.put("Primary or alias email address of above account to be used as sender address of various email notifications. User can also reply to this address to post issue or pull request comments via email if <code>Check Incoming Email</code> option is enabled below", 
 			"Endereço de e-mail principal ou alias da conta acima a ser usado como endereço remetente de várias notificações por e-mail. O usuário também pode responder a este endereço para postar comentários de problemas ou solicitações de pull por e-mail se a opção <code>Check Incoming Email</code> estiver habilitada abaixo");
 		m.put("Principal name of the account to login into office 365 mail server to send/receive emails. Make sure this account <b>owns</b> the registered application indicated by application id above", 
 			"Nome principal da conta para fazer login no servidor de e-mail do Office 365 para enviar/receber e-mails. Certifique-se de que esta conta <b>possui</b> o aplicativo registrado indicado pelo ID do aplicativo acima");
 		m.put("Private Key Secret", "Chave Privada Secreta");
 		m.put("Private key regenerated and SSH server restarted", "Chave privada regenerada e servidor SSH reiniciado");
-		m.put("Privilege", "Privilégio");
-		m.put("Privilege Settings", "Configurações de Privilégio");
+		m.put("Proactive", "Proativo");
 		m.put("Product Version", "Versão do Produto");
 		m.put("Profile", "Perfil");
 		m.put("Programming language", "Linguagem de Programação");
 		m.put("Project", "Projeto");
 		m.put("Project \"{0}\" deleted", "Projeto \"{0}\" excluído");
+		m.put("Project Ai Setting", "Configuração de IA do Projeto");
 		m.put("Project Authorization Bean", "Bean de Autorização de Projeto");
 		m.put("Project Authorizations Bean", "Beans de Autorizações de Projeto");
 		m.put("Project Build Setting", "Configuração de Build do Projeto");
@@ -2810,6 +3207,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Project Path", "Caminho do Projeto");
 		m.put("Project Pull Request Setting", "Configuração de Solicitação de Pull do Projeto");
 		m.put("Project Replicas", "Réplicas do Projeto");
+		m.put("Project Workspace Setting", "Configuração do Espaço de Trabalho do Projeto");
 		m.put("Project authorizations updated", "Autorizações de projeto atualizadas");
 		m.put("Project does not have any code yet", "O projeto ainda não possui nenhum código");
 		m.put("Project forked", "Projeto bifurcado");
@@ -2823,6 +3221,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Project or revision not specified yet", "Projeto ou revisão ainda não especificado");
 		m.put("Project overview", "Visão Geral do Projeto");
 		m.put("Project path", "Caminho do Projeto");
+		m.put("Project path can be omitted if reference from current project", "O caminho do projeto pode ser omitido se referenciado a partir do projeto atual");
 		m.put("Projects", "Projetos");
 		m.put("Projects Bean", "Bean de Projetos");
 		m.put("Projects deleted", "Projetos excluídos");
@@ -2832,17 +3231,26 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Os projetos precisam ser redistribuídos quando membros do cluster são adicionados/removidos. O OneDev não faz isso automaticamente, pois é intensivo em recursos, e você pode querer fazer isso apenas após o cluster estar finalizado e estável.");
 		m.put("Promotions", "Promoções");
 		m.put("Prompt Fields", "Campos de Prompt");
+		m.put("Prompt to use when creating an issue for a failed build. Display language will be appended automatically", 
+			"Prompt para usar ao criar um problema para uma build com falha. O idioma de exibição será adicionado automaticamente");
+		m.put("Prompt to use when explaining highlighted code. Display language will be appended automatically", 
+			"Prompt para usar ao explicar o código destacado. O idioma de exibição será adicionado automaticamente");
+		m.put("Prompt to use when summarizing issue comments. Display language will be appended automatically", 
+			"Prompt para usar ao resumir comentários de problemas. O idioma de exibição será adicionado automaticamente");
+		m.put("Prompt to use when summarizing pull request comments. Display language will be appended automatically", 
+			"Prompt para usar ao resumir comentários de pull request. O idioma de exibição será adicionado automaticamente");
 		m.put("Properties", "Propriedades");
 		m.put("Provide server id (guild id) to restrict access only to server members", "Forneça o ID do servidor (ID do guild) para restringir o acesso apenas aos membros do servidor");
+		m.put("Provisioner", "Provisionador");
 		m.put("Proxy", "Proxy");
 		m.put("Prune Builder Cache", "Limpar Cache do Builder");
-		m.put("Prune image cache of docker buildx builder. This step calls docker builder prune command to remove cache of buildx builder specified in server docker executor or remote docker executor", 
-			"Limpar cache de imagem do builder do docker buildx. Esta etapa chama o comando docker builder prune para remover o cache do builder buildx especificado no executor docker do servidor ou executor docker remoto");
-		m.put("Public", "Público");
+		m.put("Prune image cache of docker buildx builder. This step calls docker buildx prune command to remove cache of buildx builder specified in server docker executor or remote docker executor", 
+			"Limpar o cache de imagem do builder docker buildx. Esta etapa chama o comando docker buildx prune para remover o cache do builder buildx especificado no executor docker do servidor ou executor docker remoto");
 		m.put("Public Key", "Chave Pública");
 		m.put("Public Roles", "Funções Públicas");
 		m.put("Publish", "Publicar");
 		m.put("Publish Coverage Report Step", "Etapa de Publicação de Relatório de Cobertura");
+		m.put("Publish JSON Report As Artifact", "Publicar Relatório JSON Como Artefato");
 		m.put("Publish Problem Report Step", "Etapa de Publicação de Relatório de Problemas");
 		m.put("Publish Report Step", "Etapa de Publicação de Relatório");
 		m.put("Publish Unit Test Report Step", "Etapa de Publicação de Relatório de Teste Unitário");
@@ -2853,9 +3261,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Published By Project", "Publicado Pelo Projeto");
 		m.put("Published By User", "Publicado Pelo Usuário");
 		m.put("Published File", "Arquivo Publicado");
+		m.put("Published site", "Site publicado");
+		m.put("Pull", "Puxar");
 		m.put("Pull Command", "Comando de Pull");
 		m.put("Pull Image", "Imagem de Pull");
 		m.put("Pull Request", "Solicitação de Pull");
+		m.put("Pull Request Assignee Responsibilities", "Responsabilidades do responsável pelo Pull Request");
 		m.put("Pull Request Branches", "Ramos de Solicitação de Pull");
 		m.put("Pull Request Description", "Descrição da Solicitação de Pull");
 		m.put("Pull Request Filter", "Filtro de Solicitação de Pull");
@@ -2867,37 +3278,37 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Pull Request Notification Unsubscribed Template", "Template de Notificação de Solicitação de Pull Cancelada");
 		m.put("Pull Request Settings", "Configurações de Solicitação de Pull");
 		m.put("Pull Request Statistics", "Estatísticas de Solicitação de Pull");
+		m.put("Pull Request Summary Prompt", "Prompt de Resumo de Pull Request");
 		m.put("Pull Request Title", "Título da Solicitação de Pull");
+		m.put("Pull Request Title And Description Provider", "Provedor de Título e Descrição do Pull Request");
 		m.put("Pull Requests", "Solicitações de Pull");
 		m.put("Pull docker image as OCI layout via crane. This step needs to be executed by server docker executor, remote docker executor, or Kubernetes executor", 
 			"Fazer pull da imagem docker como layout OCI via crane. Esta etapa precisa ser executada pelo executor docker do servidor, executor docker remoto ou executor Kubernetes");
 		m.put("Pull from Remote", "Pull do Remoto");
 		m.put("Pull request", "Solicitação de Pull");
-		m.put("Pull request #{0} already closed", "Solicitação de Pull #{0} já fechada");
 		m.put("Pull request administrative permission inside a project, including batch operations over multiple pull requests", 
 			"Permissão administrativa de solicitação de pull dentro de um projeto, incluindo operações em lote sobre múltiplas solicitações de pull");
 		m.put("Pull request already closed", "Solicitação de Pull já fechada");
 		m.put("Pull request already opened", "Solicitação de Pull já aberta");
 		m.put("Pull request and code review", "Solicitação de Pull e revisão de código");
-		m.put("Pull request can not be merged now as <a class=\"more-info d-inline link-primary\">some required builds</a> are not finished yet", 
-			"A solicitação de pull não pode ser mesclada agora, pois <a class=\"more-info d-inline link-primary\">algumas builds necessárias</a> ainda não foram concluídas");
-		m.put("Pull request can not be merged now as <a class=\"more-info d-inline link-primary\">some required builds</a> are not successful", 
-			"A solicitação de pull não pode ser mesclada agora, pois <a class=\"more-info d-inline link-primary\">algumas builds necessárias</a> não foram bem-sucedidas");
-		m.put("Pull request can not be merged now as it is <a class=\"more-info d-inline link-primary\">pending review</a>", 
-			"A solicitação de pull não pode ser mesclada agora, pois está <a class=\"more-info d-inline link-primary\">pendente de revisão</a>");
-		m.put("Pull request can not be merged now as it was <a class=\"more-info d-inline link-primary\">requested for changes</a>", 
-			"A solicitação de pull não pode ser mesclada agora, pois foi <a class=\"more-info d-inline link-primary\">solicitada para alterações</a>");
-		m.put("Pull request can not be merged now as valid signature is required for head commit", 
-			"A solicitação de pull não pode ser mesclada agora, pois é necessária uma assinatura válida para o commit principal");
 		m.put("Pull request can only be merged after getting approvals from all reviewers", "A solicitação de pull só pode ser mesclada após obter aprovações de todos os revisores");
 		m.put("Pull request can only be merged by users with code write permission", "A solicitação de pull só pode ser mesclada por usuários com permissão de escrita de código");
+		m.put("Pull request cannot be merged now as <a class=\"more-info d-inline link-primary\">some required builds</a> are not finished yet", 
+			"A solicitação de pull não pode ser mesclada agora, pois <a class=\"more-info d-inline link-primary\">algumas builds necessárias</a> ainda não foram concluídas");
+		m.put("Pull request cannot be merged now as <a class=\"more-info d-inline link-primary\">some required builds</a> are not successful", 
+			"A solicitação de pull não pode ser mesclada agora, pois <a class=\"more-info d-inline link-primary\">algumas builds necessárias</a> não foram bem-sucedidas");
+		m.put("Pull request cannot be merged now as it is <a class=\"more-info d-inline link-primary\">pending review</a>", 
+			"A solicitação de pull não pode ser mesclada agora, pois está <a class=\"more-info d-inline link-primary\">pendente de revisão</a>");
+		m.put("Pull request cannot be merged now as it was <a class=\"more-info d-inline link-primary\">requested for changes</a>", 
+			"A solicitação de pull não pode ser mesclada agora, pois foi <a class=\"more-info d-inline link-primary\">solicitada para alterações</a>");
+		m.put("Pull request cannot be merged now as valid signature is required for head commit", "A solicitação de pull não pode ser mesclada agora, pois é necessária uma assinatura válida para o commit principal");
 		m.put("Pull request discard", "Descartar solicitação de pull");
 		m.put("Pull request duration statistics", "Estatísticas de duração de pull request");
 		m.put("Pull request frequency statistics", "Estatísticas de frequência de pull request");
 		m.put("Pull request is discarded", "Pull request descartado");
 		m.put("Pull request is in error: {0}", "Pull request está com erro: {0}");
 		m.put("Pull request is merged", "Pull request foi mesclado");
-		m.put("Pull request is opened", "Pull request foi aberto");
+		m.put("Pull request is opened or updated", "O pull request foi aberto ou atualizado");
 		m.put("Pull request is still a work in progress", "O pull request ainda está em andamento");
 		m.put("Pull request is work in progress", "O pull request está em andamento");
 		m.put("Pull request list", "Lista de pull requests");
@@ -2917,10 +3328,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Pull request will be merged automatically with a preset <a wicket:id=\"commitMessage\">commit message</a> when ready. This option will be disabled upon adding new commits, changing merge strategy, or switching target branch", 
 			"Pull request será mesclado automaticamente com uma <a wicket:id=\"commitMessage\">mensagem de commit</a> predefinida quando estiver pronto. Esta opção será desativada ao adicionar novos commits, alterar a estratégia de mesclagem ou mudar o branch de destino");
 		m.put("Pull request {0} deleted", "Solicitação de pull {0} excluída");
+		m.put("Pull successful", "Puxar com sucesso");
+		m.put("Push", "Empurrar");
 		m.put("Push Image", "Enviar imagem");
 		m.put("Push chart to the repository", "Enviar gráfico para o repositório");
 		m.put("Push docker image from OCI layout via crane. This step needs to be executed by server docker executor, remote docker executor, or Kubernetes executor", 
 			"Enviar imagem docker do layout OCI via crane. Esta etapa precisa ser executada pelo executor docker do servidor, executor docker remoto ou executor Kubernetes");
+		m.put("Push successful", "Empurrar com sucesso");
 		m.put("Push to Remote", "Enviar para remoto");
 		m.put("Push to container registry", "Enviar para registro de contêiner");
 		m.put("PyPI(s)", "PyPI(s)");
@@ -2939,6 +3353,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Query/order packages", "Consultar/ordenar pacotes");
 		m.put("Query/order projects", "Consultar/ordenar projetos");
 		m.put("Query/order pull requests", "Consultar/ordenar pull requests");
+		m.put("Query/order workspaces", "Consultar/ordenar espaços de trabalho");
 		m.put("Queueing Takes", "Tempo de fila");
 		m.put("Quick Search", "Busca rápida");
 		m.put("Quote", "Citação");
@@ -2974,6 +3389,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Reference Build", "Build de referência");
 		m.put("Reference Issue", "Issue de referência");
 		m.put("Reference Pull Request", "Pull request de referência");
+		m.put("Reference Workspace", "Espaço de Trabalho de Referência");
 		m.put("Reference this {0} in markdown or commit message via below string.", "Referencie este {0} em markdown ou mensagem de commit via string abaixo.");
 		m.put("Refresh", "Atualizar");
 		m.put("Refresh Token", "Token de atualização");
@@ -2985,13 +3401,16 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Registry Logins", "Logins no registro");
 		m.put("Registry Url", "URL do registro");
 		m.put("Regular Expression", "Expressão regular");
+		m.put("Relative", "Relativo");
 		m.put("Remaining User Months", "Meses de usuário restantes");
 		m.put("Remaining User Months:", "Meses de usuário restantes:");
 		m.put("Remaining time", "Tempo restante");
 		m.put("Remember Me", "Lembrar-me");
 		m.put("Remote Docker Executor", "Executor Docker remoto");
+		m.put("Remote Docker Provisioner", "Provisionador Docker Remoto");
 		m.put("Remote Machine", "Máquina remota");
 		m.put("Remote Shell Executor", "Executor de shell remoto");
+		m.put("Remote Shell Provisioner", "Provisionador de Shell Remoto");
 		m.put("Remote URL", "URL remoto");
 		m.put("Remote Url", "URL remoto");
 		m.put("Remove", "Remover");
@@ -3001,17 +3420,18 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Remove From Current Iteration", "Remover da iteração atual");
 		m.put("Remove Selected Agents", "Remover agentes selecionados");
 		m.put("Remove Selected Users from Group", "Remover usuários selecionados do grupo");
+		m.put("Remove all queried agents. Type <code>remove ALL agents</code> below to confirm", "Remova todos os agentes consultados. Digite <code>remove ALL agents</code> abaixo para confirmar");
 		m.put("Remove from All Queried Groups", "Remover de todos os grupos consultados");
 		m.put("Remove from Selected Groups", "Remover dos grupos selecionados");
 		m.put("Remove from batch", "Remover do lote");
 		m.put("Remove issue from this iteration", "Remover issue desta iteração");
+		m.put("Remove selected agents. Type <code>yes</code> below to confirm", "Remova os agentes selecionados. Digite <code>yes</code> abaixo para confirmar");
 		m.put("Remove this assignee", "Remover este responsável");
 		m.put("Remove this external participant from issue", "Remover este participante externo da issue");
 		m.put("Remove this file", "Remover este arquivo");
 		m.put("Remove this image", "Remover esta imagem");
 		m.put("Remove this reviewer", "Remover este revisor");
-		m.put("Removed all queried agents. Type <code>yes</code> below to confirm", "Todos os agentes consultados foram removidos. Digite <code>yes</code> abaixo para confirmar");
-		m.put("Removed selected agents. Type <code>yes</code> below to confirm", "Agentes selecionados foram removidos. Digite <code>yes</code> abaixo para confirmar");
+		m.put("Rename", "Renomear");
 		m.put("Rename {0}", "Renomear {0}");
 		m.put("Renew Subscription", "Renovar Assinatura");
 		m.put("Renovate CLI Options", "Opções do CLI Renovate");
@@ -3021,34 +3441,37 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Reopened pull request \"{0}\" ({1})", "Solicitação de pull reaberta \"{0}\" ({1})");
 		m.put("Replace With", "Substituir por");
 		m.put("Replica Count", "Contagem de réplicas");
-		m.put("Replicas", "Réplicas");
 		m.put("Replied to comment on file \"{0}\" in project \"{1}\"", "Respondeu ao comentário no arquivo \"{0}\" no projeto \"{1}\"");
 		m.put("Reply", "Responder");
 		m.put("Report Name", "Nome do relatório");
 		m.put("Report format changed. You may re-run this build to generate the report in new format", 
 			"Formato do relatório alterado. Você pode executar novamente esta build para gerar o relatório no novo formato");
+		m.put("Repository Root", "Raiz do Repositório");
 		m.put("Repository Sync", "Sincronização do repositório");
+		m.put("Reprovision workspace", "Reprovisionar espaço de trabalho");
 		m.put("Request Body", "Corpo da Solicitação");
 		m.put("Request For Changes", "Solicitação de alterações");
 		m.put("Request Scopes", "Escopos de solicitação");
 		m.put("Request Trial Subscription", "Solicitar assinatura de teste");
-		m.put("Request review", "Solicitar revisão");
+		m.put("Request review again", "Solicitar revisão novamente");
 		m.put("Request to sync", "Solicitar sincronização");
 		m.put("Requested For changes", "Alterações solicitadas");
 		m.put("Requested changes to pull request \"{0}\" ({1})", "Alterações solicitadas na solicitação de pull \"{0}\" ({1})");
 		m.put("Requested for changes", "Alterações solicitadas");
 		m.put("Requested to sync estimated/spent time", "Solicitado para sincronizar tempo estimado/gasto");
 		m.put("Require Autentication", "Exigir autenticação");
+		m.put("Require Login for Automatic Indexing", "Exigir Login para Indexação Automática");
 		m.put("Require Strict Pull Request Builds", "Exigir builds rigorosos de solicitação de pull");
 		m.put("Require Successful", "Exigir sucesso");
 		m.put("Required", "Obrigatório");
 		m.put("Required Builds", "Builds necessários");
 		m.put("Required Reviewers", "Revisores necessários");
 		m.put("Required Services", "Serviços necessários");
-		m.put("Resend Verification Email", "Reenviar e-mail de verificação");
 		m.put("Resend invitation", "Reenviar convite");
+		m.put("Resend verification email", "Reenviar email de verificação");
 		m.put("Reset", "Redefinir");
 		m.put("Resolution", "Resolução");
+		m.put("Resolve merge conflicts", "Resolver conflitos de merge");
 		m.put("Resolved", "Resolvido");
 		m.put("Resolved comment on file \"{0}\" in project \"{1}\"", "Comentário resolvido no arquivo \"{0}\" no projeto \"{1}\"");
 		m.put("Resource", "Recurso");
@@ -3056,6 +3479,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Resources", "Recursos");
 		m.put("Response", "Resposta");
 		m.put("Response Body", "Corpo da Resposta");
+		m.put("Responsibilities of the AI user when assigned to a pull request", "Responsabilidades do usuário de IA ao ser designado para um pull request");
 		m.put("Restart", "Reiniciar");
 		m.put("Restart All Queried Agents", "Reiniciar todos os agentes consultados");
 		m.put("Restart Selected Agents", "Reiniciar agentes selecionados");
@@ -3077,6 +3501,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Retry Condition", "Condição de repetição");
 		m.put("Retry Delay", "Atraso de repetição");
 		m.put("Revert", "Reverter");
+		m.put("Revert to Default", "Reverter para o Padrão");
 		m.put("Reverted successfully", "Revertido com sucesso");
 		m.put("Review required for deletion. Submit pull request instead", "Revisão necessária para exclusão. Envie uma solicitação de pull em vez disso");
 		m.put("Review required for this change. Please submit pull request instead", "Revisão necessária para esta alteração. Por favor, envie um pull request em vez disso.");
@@ -3084,8 +3509,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Reviewers", "Revisores");
 		m.put("Revision", "Revisão");
 		m.put("Revision indexing in progress...", "Indexação de revisão em andamento...");
-		m.put("Revision indexing in progress... (symbol navigation in revisions will be accurate after indexed)", 
-			"Indexação de revisão em andamento... (a navegação por símbolos nas revisões será precisa após a indexação)");
+		m.put("Revision indexing in progress... (symbol navigation and context in revisions will be available after indexed)", 
+			"Indexação de revisões em andamento... (a navegação por símbolos e o contexto nas revisões estarão disponíveis após a indexação)");
 		m.put("Right", "Direita");
 		m.put("Role", "Função");
 		m.put("Role \"{0}\" deleted", "Função \"{0}\" excluída");
@@ -3117,8 +3542,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Run job", "Executar trabalho");
 		m.put("Run job in another project", "Executar trabalho em outro projeto");
 		m.put("Run on Bare Metal/Virtual Machine", "Executar em Bare Metal/Máquina Virtual");
-		m.put("Run specified docker container. <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>Job workspace</a> is mounted into the container and its path is placed in environment variable <code>ONEDEV_WORKSPACE</code>. <b class='text-warning'>Note: </b> this step can only be executed by server docker executor or remote docker executor", 
-			"Execute o contêiner Docker especificado. <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>O espaço de trabalho do trabalho</a> é montado no contêiner e seu caminho é colocado na variável de ambiente <code>ONEDEV_WORKSPACE</code>. <b class='text-warning'>Nota: </b> esta etapa só pode ser executada pelo executor docker do servidor ou executor docker remoto");
+		m.put("Run osv scanner to scan project source for vulnerabilities in <a href='https://google.github.io/osv-scanner/supported-languages-and-lockfiles/' target='_blank'>various lock files</a>. It can only be executed by docker aware executor.", 
+			"Execute o scanner osv para escanear a fonte do projeto em busca de vulnerabilidades em <a href='https://google.github.io/osv-scanner/supported-languages-and-lockfiles/' target='_blank'>vários arquivos de bloqueio</a>. Só pode ser executado por executor compatível com docker.");
+		m.put("Run specified docker container. <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>Job workdir</a> is mounted into the container and its path is placed in environment variable <code>ONEDEV_WORKDIR</code>. <b class='text-warning'>Note: </b> this step can only be executed by server docker executor or remote docker executor", 
+			"Execute o contêiner Docker especificado. <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>O espaço de trabalho do trabalho</a> é montado no contêiner e seu caminho é colocado na variável de ambiente <code>ONEDEV_WORKDIR</code>. <b class='text-warning'>Nota: </b> esta etapa só pode ser executada pelo executor docker do servidor ou executor docker remoto");
 		m.put("Run specified step template", "Executar modelo de etapa especificado");
 		m.put("Run this job", "Executar este trabalho");
 		m.put("Run trivy container image scanner to find issues in specified image. For vulnerabilities, it checks various <a href='https://aquasecurity.github.io/trivy/v0.50/docs/coverage/language/#supported-languages' target='_blank'>distribution files</a>. It can only be executed by docker aware executor.", 
@@ -3130,7 +3557,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Run via Docker Container", "Executar via contêiner Docker");
 		m.put("Running", "Executando");
 		m.put("Running Takes", "Executando leva");
-		m.put("SLOC on {0}", "SLOC em {0}");
 		m.put("SMTP Host", "Host SMTP");
 		m.put("SMTP Password", "Senha SMTP");
 		m.put("SMTP User", "Usuário SMTP");
@@ -3150,14 +3576,17 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("SSO provider \"{0}\" deleted", "Provedor SSO \"{0}\" excluído");
 		m.put("SSO provider created", "Provedor SSO criado");
 		m.put("SSO provider updated", "Provedor SSO atualizado");
+		m.put("STAGED", "ESTAGIADO");
 		m.put("SUCCESSFUL", "SUCESSO");
 		m.put("Save", "Salvar");
+		m.put("Save Prompt", "Salvar Prompt");
 		m.put("Save Query", "Salvar consulta");
 		m.put("Save Query Bean", "Salvar consulta Bean");
 		m.put("Save Settings", "Salvar configurações");
 		m.put("Save Settings & Redistribute Projects", "Salvar configurações e redistribuir projetos");
 		m.put("Save Template", "Salvar modelo");
 		m.put("Save as Mine", "Salvar como meu");
+		m.put("Save page", "Salvar página");
 		m.put("Saved Queries", "Consultas salvas");
 		m.put("Scan Path", "Caminho de varredura");
 		m.put("Scan Paths", "Caminhos de varredura");
@@ -3175,9 +3604,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Search is too general", "A pesquisa é muito geral");
 		m.put("Search job", "Pesquisar trabalho");
 		m.put("Search project", "Pesquisar projeto");
+		m.put("Search spec", "Especificação de busca");
 		m.put("Secret", "Segredo");
 		m.put("Secret Config File", "Arquivo de configuração de segredo");
 		m.put("Secret Setting", "Configuração de segredo");
+		m.put("Secret Value", "Valor Secreto");
 		m.put("Security", "Segurança");
 		m.put("Security & Compliance", "Segurança & Conformidade");
 		m.put("Security Setting", "Configuração de segurança");
@@ -3190,6 +3621,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Select Existing", "Selecionar existente");
 		m.put("Select Job", "Selecionar Job");
 		m.put("Select Project", "Selecionar projeto");
+		m.put("Select Spec", "Selecionar Especificação");
+		m.put("Select a file to view changes", "Selecione um arquivo para visualizar alterações");
 		m.put("Select below...", "Selecionar abaixo...");
 		m.put("Select iteration to schedule issues into", "Selecionar iteração para agendar problemas");
 		m.put("Select organization to import from. Leave empty to import from repositories under current account", 
@@ -3213,11 +3646,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Sequential Group", "Grupo sequencial");
 		m.put("Server", "Servidor");
 		m.put("Server Docker Executor", "Executor Docker do servidor");
+		m.put("Server Docker Provisioner", "Provisionador Docker do Servidor");
 		m.put("Server Id", "ID do servidor");
 		m.put("Server Information", "Informações do servidor");
 		m.put("Server Log", "Log do servidor");
 		m.put("Server Setup", "Configuração do servidor");
 		m.put("Server Shell Executor", "Executor Shell do servidor");
+		m.put("Server Shell Provisioner", "Provisionador de Shell do Servidor");
 		m.put("Server URL", "URL do servidor");
 		m.put("Server fingerprint", "Impressão digital do servidor");
 		m.put("Server host", "Host do servidor");
@@ -3238,6 +3673,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Service desk setting", "Configuração do service desk");
 		m.put("Service desk settings have been saved", "As configurações do service desk foram salvas");
 		m.put("Service or AI account not allowed to login", "Conta de serviço ou de IA não permitida para login");
+		m.put("Service or AI user can not specify email addresses. However the auto-generated address", 
+			"Usuário de serviço ou IA não pode especificar endereços de email. No entanto, o endereço gerado automaticamente");
 		m.put("Services", "Serviços");
 		m.put("Session Timeout", "Tempo de Sessão Expirado");
 		m.put("Set", "Definir");
@@ -3247,7 +3684,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Set All Queried Comments as Unresolved", "Definir Todos Comentários Consultados como Não Resolvidos");
 		m.put("Set All Queried Issues as Read", "Definir Todas Questões Consultadas como Lidas");
 		m.put("Set All Queried Pull Requests as Read", "Definir Todas Solicitações de Pull Consultadas como Lidas");
-		m.put("Set As Primary", "Definir Como Primário");
 		m.put("Set Build Description", "Definir Descrição da Build");
 		m.put("Set Build Version", "Definir Versão da Build");
 		m.put("Set Resolved", "Definir Resolvido");
@@ -3259,8 +3695,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Set Up Renovate Cache", "Configurar Cache do Renovate");
 		m.put("Set Up Trivy Cache", "Configurar Cache do Trivy");
 		m.put("Set Up Your Account", "Configure Sua Conta");
-		m.put("Set as Private", "Definir como Privado");
-		m.put("Set as Public", "Definir como Público");
 		m.put("Set description", "Definir descrição");
 		m.put("Set reviewed", "Definir como Revisado");
 		m.put("Set unreviewed", "Definir como Não Revisado");
@@ -3282,10 +3716,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Settings saved", "Configurações salvas");
 		m.put("Settings saved and project redistribution scheduled", "Configurações salvas e redistribuição de projeto agendada");
 		m.put("Settings updated", "Configurações atualizadas");
+		m.put("Setup Commands", "Comandos de Configuração");
 		m.put("Share dashboard", "Compartilhar painel");
 		m.put("Share with Groups", "Compartilhar com Grupos");
 		m.put("Share with Users", "Compartilhar com Usuários");
 		m.put("Shell", "Shell");
+		m.put("Shell Executable", "Executável Shell");
+		m.put("Shortcut Config", "Configuração de Atalho");
+		m.put("Shortcuts", "Atalhos");
+		m.put("Show / Create", "Mostrar / Criar");
 		m.put("Show Archived", "Mostrar Arquivados");
 		m.put("Show Branch/Tag", "Mostrar Ramificação/Tag");
 		m.put("Show Build Status", "Mostrar Status da Build");
@@ -3297,28 +3736,33 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Show Description", "Mostrar Descrição");
 		m.put("Show Duration", "Mostrar Duração");
 		m.put("Show Emojis", "Mostrar Emojis");
-		m.put("Show Error Detail", "Mostrar Detalhe do Erro");
 		m.put("Show Issue Status", "Mostrar Status da Questão");
+		m.put("Show Language Stats", "Mostrar Estatísticas de Linguagem");
+		m.put("Show Next Iteration", "Mostrar Próxima Iteração");
 		m.put("Show Package Stats", "Mostrar Estatísticas de Pacotes");
 		m.put("Show Pull Request Stats", "Mostrar Estatísticas de Solicitações de Pull");
 		m.put("Show Saved Queries", "Mostrar Consultas Salvas");
 		m.put("Show States By", "Mostrar Estados Por");
 		m.put("Show Works Of", "Mostrar Trabalhos De");
+		m.put("Show Workspace Stats", "Mostrar Estatísticas do Workspace");
 		m.put("Show changes", "Mostrar alterações");
 		m.put("Show commented code snippet", "Mostrar trecho de código comentado");
 		m.put("Show commit of this parent", "Mostrar commit deste pai");
 		m.put("Show emojis", "Mostrar emojis");
 		m.put("Show in build list", "Mostrar na lista de builds");
+		m.put("Show in workspace list", "Mostrar na lista de espaços de trabalho");
 		m.put("Show issues in list", "Mostrar questões na lista");
 		m.put("Show issues not scheduled into current iteration", "Mostrar questões não agendadas na iteração atual");
 		m.put("Show matching agents", "Mostrar agentes correspondentes");
 		m.put("Show more", "Mostrar mais");
-		m.put("Show more lines", "Mostrar mais linhas");
+		m.put("Show more lines above", "Mostrar mais linhas acima");
+		m.put("Show more lines below", "Mostrar mais linhas abaixo");
 		m.put("Show next match", "Mostrar próxima correspondência");
 		m.put("Show previous match", "Mostrar correspondência anterior");
 		m.put("Show test cases of this test suite", "Mostrar casos de teste desta suíte de testes");
 		m.put("Show total estimated/spent time", "Mostrar tempo total estimado/gasto");
 		m.put("Showing first {0} files as there are too many", "Mostrando os primeiros {0} arquivos, pois há muitos");
+		m.put("Showing the latest {0} entries. Download the log for all entries.", "Mostrando as últimas {0} entradas. Baixe o log para todas as entradas.");
 		m.put("Sign In", "Entrar");
 		m.put("Sign In To", "Entrar em");
 		m.put("Sign Out", "Sair");
@@ -3344,13 +3788,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Single sign on via discord.com", "Login único via discord.com");
 		m.put("Single sign on via twitch.tv", "Login único via twitch.tv");
 		m.put("Site", "Site");
+		m.put("Six months", "Seis meses");
 		m.put("Size", "Tamanho");
 		m.put("Size invalid", "Tamanho inválido");
+		m.put("Skipped", "Pulado");
 		m.put("Slack Notifications", "Notificações do Slack");
 		m.put("Smtp Ssl Setting", "Configuração de Smtp Ssl");
 		m.put("Smtp With Ssl", "Smtp com Ssl");
 		m.put("Some builds are {0}", "Alguns builds estão {0}");
-		m.put("Some jobs are hidden due to permission policy", "Alguns trabalhos estão ocultos devido à política de permissão");
+		m.put("Some local changes would be overwritten by merge", "Algumas alterações locais seriam sobrescritas pela mesclagem");
 		m.put("Some one changed the content you are editing. Reload the page and try again.", "Alguém alterou o conteúdo que você está editando. Recarregue a página e tente novamente.");
 		m.put("Some other pull requests are opening to this branch", "Outras solicitações de pull estão abertas para este branch");
 		m.put("Some projects might be hidden due to permission policy", "Alguns projetos podem estar ocultos devido à política de permissão");
@@ -3362,8 +3808,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Someone made below change since you started editing", "Alguém fez a alteração abaixo desde que você começou a editar");
 		m.put("Sort", "Ordenar");
 		m.put("Source", "Fonte");
+		m.put("Source Branch", "Branch de Origem");
 		m.put("Source Docker Image", "Imagem Docker de Origem");
-		m.put("Source Lines", "Linhas de Origem");
 		m.put("Source Path", "Caminho de Origem");
 		m.put("Source branch already exists", "O branch de origem já existe");
 		m.put("Source branch already merged into target branch", "O branch de origem já foi mesclado no branch de destino");
@@ -3373,6 +3819,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Source branch no longer exists", "O branch de origem não existe mais");
 		m.put("Source branch updated successfully", "Branch de origem atualizado com sucesso");
 		m.put("Source project no longer exists", "O projeto de origem não existe mais");
+		m.put("Spec", "Especificação");
+		m.put("Spec name", "Nome da Especificação");
+		m.put("Spec not found in workspace project hierarchy", "Especificação não encontrada na hierarquia de projeto do espaço de trabalho");
+		m.put("Specified Path", "Caminho Especificado");
 		m.put("Specified Value", "Valor Especificado");
 		m.put("Specified choices", "Escolhas Especificadas");
 		m.put("Specified default value", "Valor padrão especificado");
@@ -3388,50 +3838,52 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Specifies password of above manager DN", "Especifica a senha do DN do gerente acima");
 		m.put("Specifies the attribute containing group name inside the found group LDAP entry. Value of this attribute will be mapped to a OneDev group. This attribute is normally set to <i>cn</i>", 
 			"Especifica o atributo que contém o nome do grupo dentro da entrada LDAP do grupo encontrado. O valor deste atributo será mapeado para um grupo do OneDev. Este atributo normalmente é definido como <i>cn</i>");
-		m.put("Specifies who can access this AI service", "Especifica quem pode acessar este serviço de IA");
 		m.put("Specifies who can access this AI service. AI service can be accessed in below approaches:", 
 			"Especifica quem pode acessar este serviço de IA. O serviço de IA pode ser acessado nas abordagens abaixo:");
-		m.put("Specify .net TRX test result file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance <tt>TestResults/*.trx</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de resultado de teste .net TRX relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo <tt>TestResults/*.trx</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify .net TRX test result file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance <tt>TestResults/*.trx</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de resultado de teste .net TRX relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo <tt>TestResults/*.trx</tt>. Use * ou ? para correspondência de padrão");
 		m.put("Specify <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> whose value is access token with code write permission over above projects. Commits, issues, and pull requests will also be created under name of the access token owner", 
 			"Especifique o <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo do job</a> cujo valor é um token de acesso com permissão de escrita de código sobre os projetos acima. Commits, issues e pull requests também serão criados sob o nome do proprietário do token de acesso");
-		m.put("Specify <a href='https://github.com/rust-lang/rust-clippy'>rust clippy</a> json output file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated with clippy json output option, for instance <code>cargo clippy --message-format json>check-result.json</code>. Use * or ? for pattern match", 
-			"Especifique o arquivo de saída json do <a href='https://github.com/rust-lang/rust-clippy'>rust clippy</a> relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>. Este arquivo pode ser gerado com a opção de saída json do clippy, por exemplo <code>cargo clippy --message-format json>check-result.json</code>. Use * ou ? para correspondência de padrão");
+		m.put("Specify <a href='https://github.com/rust-lang/rust-clippy'>rust clippy</a> json output file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated with clippy json output option, for instance <code>cargo clippy --message-format json>check-result.json</code>. Use * or ? for pattern match", 
+			"Especifique o arquivo de saída json do <a href='https://github.com/rust-lang/rust-clippy'>rust clippy</a> relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>. Este arquivo pode ser gerado com a opção de saída json do clippy, por exemplo <code>cargo clippy --message-format json>check-result.json</code>. Use * ou ? para correspondência de padrão");
 		m.put("Specify Build Options", "Especifique Opções de Build");
-		m.put("Specify CPD result xml file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/cpd.xml</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo xml de resultado CPD relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/cpd.xml</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify Buildx builder used to build docker image. OneDev will create the builder automatically if it does not exist. Check <a href='https://docs.onedev.io/tutorials/cicd/insecure-docker-registry' target='_blank'>this tutorial</a> on how to customize the builder for instance to allow publishing to insecure registries", 
+			"Especifique o builder Buildx usado para construir a imagem docker. O OneDev criará o builder automaticamente se ele não existir. Consulte <a href='https://docs.onedev.io/tutorials/cicd/insecure-docker-registry' target='_blank'>este tutorial</a> para saber como personalizar o builder, por exemplo, para permitir a publicação em registries inseguros");
+		m.put("Specify CPD result xml file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/cpd.xml</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo xml de resultado CPD relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/cpd.xml</tt>. Use * ou ? para correspondência de padrão");
 		m.put("Specify Commit Message", "Especifique a Mensagem de Commit");
-		m.put("Specify ESLint report file in checkstyle format under <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated with ESLint option <tt>'-f checkstyle'</tt> and <tt>'-o'</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de relatório ESLint no formato checkstyle no <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>. Este arquivo pode ser gerado com a opção ESLint <tt>'-f checkstyle'</tt> e <tt>'-o'</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify ESLint report file in checkstyle format under <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated with ESLint option <tt>'-f checkstyle'</tt> and <tt>'-o'</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de relatório ESLint no formato checkstyle no <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>. Este arquivo pode ser gerado com a opção ESLint <tt>'-f checkstyle'</tt> e <tt>'-o'</tt>. Use * ou ? para correspondência de padrão");
 		m.put("Specify GitHub API url, for instance <tt>https://api.github.com</tt>", "Especifique a URL da API do GitHub, por exemplo <tt>https://api.github.com</tt>");
 		m.put("Specify GitLab API url, for instance <tt>https://gitlab.example.com/api/v4</tt>", "Especifique a URL da API do GitLab, por exemplo <tt>https://gitlab.example.com/api/v4</tt>");
 		m.put("Specify Gitea API url, for instance <tt>https://gitea.example.com/api/v1</tt>", "Especifique a URL da API do Gitea, por exemplo <tt>https://gitea.example.com/api/v1</tt>");
-		m.put("Specify GoogleTest XML result file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This report can be generated with environment variable <tt>GTEST_OUTPUT</tt> when running tests, For instance, <code>export GTEST_OUTPUT=&quot;xml:gtest-result.xml&quot;</code>. Use * or ? for pattern match", 
-			"Especifique o arquivo XML de resultado do GoogleTest relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>. Este relatório pode ser gerado com a variável de ambiente <tt>GTEST_OUTPUT</tt> ao executar testes, por exemplo, <code>export GTEST_OUTPUT=&quot;xml:gtest-result.xml&quot;</code>. Use * ou ? para correspondência de padrão");
+		m.put("Specify GoogleTest XML result file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This report can be generated with environment variable <tt>GTEST_OUTPUT</tt> when running tests, For instance, <code>export GTEST_OUTPUT=&quot;xml:gtest-result.xml&quot;</code>. Use * or ? for pattern match", 
+			"Especifique o arquivo XML de resultado do GoogleTest relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>. Este relatório pode ser gerado com a variável de ambiente <tt>GTEST_OUTPUT</tt> ao executar testes, por exemplo, <code>export GTEST_OUTPUT=&quot;xml:gtest-result.xml&quot;</code>. Use * ou ? para correspondência de padrão");
 		m.put("Specify IMAP user name.<br><b class='text-danger'>NOTE: </b> This account should be able to receive emails sent to system email address specified above", 
 			"Especifique o nome de usuário IMAP.<br><b class='text-danger'>NOTA: </b> Esta conta deve ser capaz de receber emails enviados para o endereço de email do sistema especificado acima");
-		m.put("Specify JUnit test result file in XML format relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance <tt>target/surefire-reports/TEST-*.xml</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de resultado de teste JUnit no formato XML relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo <tt>target/surefire-reports/TEST-*.xml</tt>. Use * ou ? para correspondência de padrão");
-		m.put("Specify JaCoCo coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/site/jacoco/jacoco.xml</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de relatório de cobertura xml do JaCoCo relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/site/jacoco/jacoco.xml</tt>. Use * ou ? para correspondência de padrão");
-		m.put("Specify Jest coverage report file in clover format relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance <tt>coverage/clover.xml</tt>. This file can be generated with Jest option <tt>'--coverage'</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de relatório de cobertura do Jest no formato clover relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo <tt>coverage/clover.xml</tt>. Este arquivo pode ser gerado com a opção Jest <tt>'--coverage'</tt>. Use * ou ? para correspondência de padrão");
-		m.put("Specify Jest test result file in json format relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated via Jest option <tt>'--json'</tt> and <tt>'--outputFile'</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de resultado de teste do Jest no formato json relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>. Este arquivo pode ser gerado via opção Jest <tt>'--json'</tt> e <tt>'--outputFile'</tt>. Use * ou ? para correspondência de padrão");
-		m.put("Specify OCI layout directory of the image to scan. This directory can be generated via build image step or pull image step. It should be relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>", 
-			"Especifique o diretório de layout OCI da imagem para escanear. Este diretório pode ser gerado via etapa de build de imagem ou etapa de pull de imagem. Deve ser relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>workspace do job</a>");
-		m.put("Specify OCI layout directory relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a> to push from", 
-			"Especifique o diretório de layout OCI relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>workspace do job</a> para fazer o push");
+		m.put("Specify JUnit test result file in XML format relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance <tt>target/surefire-reports/TEST-*.xml</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de resultado de teste JUnit no formato XML relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo <tt>target/surefire-reports/TEST-*.xml</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify JaCoCo coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/site/jacoco/jacoco.xml</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de relatório de cobertura xml do JaCoCo relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/site/jacoco/jacoco.xml</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify Jest coverage report file in clover format relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance <tt>coverage/clover.xml</tt>. This file can be generated with Jest option <tt>'--coverage'</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de relatório de cobertura do Jest no formato clover relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo <tt>coverage/clover.xml</tt>. Este arquivo pode ser gerado com a opção Jest <tt>'--coverage'</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify Jest test result file in json format relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated via Jest option <tt>'--json'</tt> and <tt>'--outputFile'</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de resultado de teste do Jest no formato json relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>. Este arquivo pode ser gerado via opção Jest <tt>'--json'</tt> e <tt>'--outputFile'</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify OCI layout directory of the image to scan. This directory can be generated via build image step or pull image step. It should be relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>", 
+			"Especifique o diretório de layout OCI da imagem para escanear. Este diretório pode ser gerado via etapa de build de imagem ou etapa de pull de imagem. Deve ser relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>workspace do job</a>");
+		m.put("Specify OCI layout directory relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a> to push from", 
+			"Especifique o diretório de layout OCI relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>workspace do job</a> para fazer o push");
 		m.put("Specify OpenID scopes to request", "Especifique os escopos OpenID a serem solicitados");
-		m.put("Specify PMD result xml file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/pmd.xml</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo xml de resultado PMD relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/pmd.xml</tt>. Use * ou ? para correspondência de padrão");
-		m.put("Specify PowerShell commands to execute under the <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>.<br><b class='text-warning'>NOTE: </b> OneDev checks exit code of the script to determine if step is successful. Since PowerShell always exit with 0 even if there are script errors, you should handle errors in the script and exit with non-zero code, or add line <code>$ErrorActionPreference = &quot;Stop&quot;</code> at start of your script<br>", 
-			"Especifique os comandos PowerShell para executar no <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>workspace do job</a>.<br><b class='text-warning'>NOTA: </b> O OneDev verifica o código de saída do script para determinar se a etapa foi bem-sucedida. Como o PowerShell sempre sai com 0 mesmo que haja erros no script, você deve lidar com erros no script e sair com um código diferente de zero, ou adicionar a linha <code>$ErrorActionPreference = &quot;Stop&quot;</code> no início do seu script<br>");
-		m.put("Specify Roslynator diagnostics output file in XML format relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated with <i>-o</i> option. Use * or ? for pattern match", 
-			"Especifique o arquivo de saída de diagnósticos Roslynator no formato XML relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>. Este arquivo pode ser gerado com a opção <i>-o</i>. Use * ou ? para correspondência de padrão");
+		m.put("Specify PMD result xml file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/pmd.xml</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo xml de resultado PMD relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/pmd.xml</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify POSIX shell executable to be used", "Especifique o executável do shell POSIX a ser usado");
+		m.put("Specify PowerShell commands to execute under the <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>.<br><b class='text-warning'>NOTE: </b> OneDev checks exit code of the script to determine if step is successful. Since PowerShell always exit with 0 even if there are script errors, you should handle errors in the script and exit with non-zero code, or add line <code>$ErrorActionPreference = &quot;Stop&quot;</code> at start of your script<br>", 
+			"Especifique os comandos PowerShell para executar no <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>workspace do job</a>.<br><b class='text-warning'>NOTA: </b> O OneDev verifica o código de saída do script para determinar se a etapa foi bem-sucedida. Como o PowerShell sempre sai com 0 mesmo que haja erros no script, você deve lidar com erros no script e sair com um código diferente de zero, ou adicionar a linha <code>$ErrorActionPreference = &quot;Stop&quot;</code> no início do seu script<br>");
+		m.put("Specify Roslynator diagnostics output file in XML format relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated with <i>-o</i> option. Use * or ? for pattern match", 
+			"Especifique o arquivo de saída de diagnósticos Roslynator no formato XML relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>. Este arquivo pode ser gerado com a opção <i>-o</i>. Use * ou ? para correspondência de padrão");
 		m.put("Specify Shell/Batch Commands to Run", "Especifique Comandos Shell/Batch para Executar");
-		m.put("Specify SpotBugs result xml file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/spotbugsXml.xml</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo xml de resultado SpotBugs relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/spotbugsXml.xml</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify SpotBugs result xml file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/spotbugsXml.xml</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo xml de resultado SpotBugs relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/spotbugsXml.xml</tt>. Use * ou ? para correspondência de padrão");
 		m.put("Specify System Settings", "Especifique Configurações do Sistema");
 		m.put("Specify URL of remote git repository. Only http/https protocol is supported", "Especifique a URL do repositório git remoto. Apenas o protocolo http/https é suportado");
 		m.put("Specify YouTrack login name. This account should have permission to:<ul><li>Read full information and issues of the projects you want to import<li>Read issue tags<li>Read user basic information</ul>", 
@@ -3443,6 +3895,8 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique uma <a href='http://docs.oracle.com/javase/6/docs/api/java/util/regex/Pattern.html'>expressão regular</a> após o número da issue");
 		m.put("Specify a <a href='http://docs.oracle.com/javase/6/docs/api/java/util/regex/Pattern.html'>regular expression</a> before issue number", 
 			"Especifique uma <a href='http://docs.oracle.com/javase/6/docs/api/java/util/regex/Pattern.html'>expressão regular</a> antes do número da issue");
+		m.put("Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a>\nwhose value is an access token with upload cache permission for above project.\nNote that this property is not required if upload cache to current or child\nproject and build commit is reachable from default branch", 
+			"Especifique um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo de trabalho</a>\ncujo valor é um token de acesso com permissão para carregar cache para o projeto acima.\nNote que esta propriedade não é necessária se o cache for carregado para o projeto atual ou filho\ne o commit de build for alcançável a partir do branch padrão");
 		m.put("Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> to be used as SSH private key", 
 			"Especifique um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo do job</a> para ser usado como chave privada SSH");
 		m.put("Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> to be used as access token", 
@@ -3459,24 +3913,26 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo do job</a> para ser usado como chave privada do usuário acima para autenticação SSH. <b class='text-info'>NOTA:</b> Chave privada com frase secreta não é suportada");
 		m.put("Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> whose value is an access token with management permission for above project. Note that access token is not required if sync to current or child project and build commit is reachable from default branch", 
 			"Especifique um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo do job</a> cujo valor é um token de acesso com permissão de gerenciamento para o projeto acima. Note que o token de acesso não é necessário se a sincronização for para o projeto atual ou filho e o commit de build for alcançável a partir do branch padrão");
-		m.put("Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> whose value is an access token with upload cache permission for above project. Note that this property is not required if upload cache to current or child project and build commit is reachable from default branch", 
-			"Especifique um <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>segredo do job</a> cujo valor é um token de acesso com permissão de upload de cache para o projeto acima. Note que esta propriedade não é necessária se o upload de cache for para o projeto atual ou filho e o commit de build for alcançável a partir do branch padrão");
+		m.put("Specify a <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>Java regular expression</a> pattern to validate the entire commit message. Use <code>(?s)</code> flag at the beginning for multi-line matching", 
+			"Especifique um padrão de <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>expressão regular Java</a> para validar toda a mensagem de commit. Use o sinalizador <code>(?s)</code> no início para correspondência de múltiplas linhas");
 		m.put("Specify a <a target='_blank' href='http://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/crontrigger.html#format'>cron schedule</a> to fire the job automatically. <b class='text-info'>Note:</b> To save resource, seconds in cron expression will be ignored, and the minimum schedule interval is one minute", 
 			"Especifique um <a target='_blank' href='http://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/crontrigger.html#format'>cron schedule</a> para disparar o job automaticamente. <b class='text-info'>Nota:</b> Para economizar recursos, os segundos na expressão cron serão ignorados, e o intervalo mínimo de agendamento é de um minuto");
+		m.put("Specify a Container Image to Test Against", "Especifique uma Imagem de Contêiner para Testar");
 		m.put("Specify a Docker Image to Test Against", "Especifique uma Imagem Docker para Testar");
 		m.put("Specify a custom field of Enum type", "Especifique um campo personalizado do tipo Enum");
 		m.put("Specify a default query to filter/order fixed issues of specified jobs", "Especifique uma consulta padrão para filtrar/ordenar issues resolvidas dos jobs especificados");
-		m.put("Specify a file relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a> to write checksum into", 
-			"Especifique um arquivo relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>workspace do job</a> para gravar o checksum");
+		m.put("Specify a folder relative to the repository root. Leave empty to upload to the root folder.", 
+			"Especifique uma pasta relativa à raiz do repositório. Deixe vazio para carregar na pasta raiz.");
+		m.put("Specify a key to identify the user data. Data with same key will be shared across workspaces\neven if project is different", 
+			"Especifique uma chave para identificar os dados do usuário. Dados com a mesma chave serão compartilhados entre espaços de trabalho\nmesmo que o projeto seja diferente");
 		m.put("Specify a multi-value user field to hold assignees information.<b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
 			"Especifique um campo de usuário multi-valor para armazenar informações de responsáveis.<b>NOTA: </b> Você pode personalizar os campos de issues do OneDev caso não haja uma opção apropriada aqui");
 		m.put("Specify a multi-value user field to hold assignees information.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
 			"Especifique um campo de usuário multi-valor para armazenar informações de responsáveis.<br><b>NOTA: </b> Você pode personalizar os campos de issues do OneDev caso não haja uma opção apropriada aqui");
+		m.put("Specify a name to identify this workspace spec", "Especifique um nome para identificar esta especificação de espaço de trabalho");
 		m.put("Specify a path inside container to be used as mount target", "Especifique um caminho dentro do container para ser usado como destino de montagem");
-		m.put("Specify a path relative to job workspace to be used as mount source. Leave empty to mount job workspace itself", 
+		m.put("Specify a path relative to job working directory to be used as mount source. Leave empty to mount job working directory itself", 
 			"Especifique um caminho relativo ao workspace do job para ser usado como fonte de montagem. Deixe vazio para montar o próprio workspace do job");
-		m.put("Specify a secret to be used as access token to create issue in above project if it is not publicly accessible", 
-			"Especifique um segredo para ser usado como token de acesso para criar uma issue no projeto acima, caso não seja publicamente acessível");
 		m.put("Specify a secret to be used as access token to retrieve artifacts from above project. If not specified, project artifacts will be accessed anonymously", 
 			"Especifique um segredo para ser usado como token de acesso para recuperar artefatos do projeto acima. Se não especificado, os artefatos do projeto serão acessados anonimamente");
 		m.put("Specify a secret to be used as access token to trigger job in above project", "Especifique um segredo para ser usado como token de acesso para acionar o trabalho no projeto acima");
@@ -3486,12 +3942,19 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique o caminho absoluto para o arquivo de configuração usado pelo kubectl para acessar o cluster. Deixe vazio para que o kubectl determine automaticamente as informações de acesso ao cluster");
 		m.put("Specify absolute path to the kubectl utility, for instance: <i>/usr/bin/kubectl</i>. If left empty, OneDev will try to find the utility from system path", 
 			"Especifique o caminho absoluto para a utilidade kubectl, por exemplo: <i>/usr/bin/kubectl</i>. Se deixado vazio, o OneDev tentará encontrar a utilidade no caminho do sistema");
+		m.put("Specify access token with upload cache permission for above project.\nThis property is not required if the workspace owner has upload cache permission for above project", 
+			"Especifique o token de acesso com permissão para upload de cache para o projeto acima.\nEsta propriedade não é necessária se o proprietário do workspace tiver permissão para upload de cache para o projeto acima");
 		m.put("Specify account name to login to Gmail to send/receive email", "Especifique o nome da conta para fazer login no Gmail para enviar/receber email");
 		m.put("Specify additional users able to access this confidential issue besides those granted via role. Users mentioned in the issue will be authorized automatically", 
 			"Especifique usuários adicionais capazes de acessar esta issue confidencial além daqueles concedidos via função. Usuários mencionados na issue serão autorizados automaticamente");
 		m.put("Specify agents applicable for this executor", "Especifique agentes aplicáveis para este executor");
+		m.put("Specify agents applicable for this provisioner", "Especifique agentes aplicáveis para este provisionador");
+		m.put("Specify allowed <a href='https://spdx.org/licenses/'>SPDX license identifiers</a> separated by comma", 
+			"Especifique identificadores de licença <a href='https://spdx.org/licenses/'>SPDX</a> permitidos, separados por vírgula");
 		m.put("Specify an email address sharing same inbox as the system email address in mail setting definition. Emails sent to this address will be created as issues in this project. The default value takes form of <tt>&lt;system email address name&gt;+&lt;project path&gt;@&lt;system email address domain&gt;</tt>", 
 			"Especifique um endereço de email que compartilhe a mesma caixa de entrada que o endereço de email do sistema na definição de configuração de email. Emails enviados para este endereço serão criados como issues neste projeto. O valor padrão assume a forma de <tt>&lt;nome do endereço de email do sistema&gt;+&lt;caminho do projeto&gt;@&lt;domínio do endereço de email do sistema&gt;</tt>");
+		m.put("Specify applicable jobs of this executor.\n<b class='text-danger'>WARNING</b>: Jobs running with this executor has same privilege as OneDev process.\nPlease make sure that only trusted jobs can use this executor", 
+			"Especifique os trabalhos aplicáveis deste executor.\n<b class='text-danger'>AVISO</b>: Trabalhos executados com este executor têm o mesmo privilégio que o processo do OneDev.\nPor favor, certifique-se de que apenas trabalhos confiáveis possam usar este executor");
 		m.put("Specify applicable projects for above option. Multiple projects should be separated by space. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Prefix with '-' to exclude. Leave empty for all projects", 
 			"Especifique projetos aplicáveis para a opção acima. Múltiplos projetos devem ser separados por espaço. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de padrão de caminho</a>. Prefixe com '-' para excluir. Deixe vazio para todos os projetos");
 		m.put("Specify applicable projects separated by space. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Prefix with '-' to exclude. Leave empty for all projects", 
@@ -3499,57 +3962,74 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Specify application (client) ID of the app registered in Entra ID", "Especifique o ID do aplicativo (cliente) do app registrado no Entra ID");
 		m.put("Specify arguments for imagetools. For instance <code>create -t myorg/myrepo:1.0.0 myorg/myrepo@&lt;arm64 manifest digest&gt; myorg/myrepo@&lt;amd64 manifest digest&gt;</code>", 
 			"Especifique argumentos para imagetools. Por exemplo <code>create -t myorg/myrepo:1.0.0 myorg/myrepo@&lt;arm64 manifest digest&gt; myorg/myrepo@&lt;amd64 manifest digest&gt;</code>");
-		m.put("Specify artifacts to retrieve into <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. Only published artifacts (via artifact publish step) can be retrieved.", 
-			"Especifique artefatos para recuperar no <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>. Apenas artefatos publicados (via etapa de publicação de artefatos) podem ser recuperados.");
+		m.put("Specify artifacts to retrieve into <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. Only published artifacts (via artifact publish step) can be retrieved.", 
+			"Especifique artefatos para recuperar no <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>. Apenas artefatos publicados (via etapa de publicação de artefatos) podem ser recuperados.");
 		m.put("Specify at least 10 alphanumeric chars to be used as secret, and then add an inbound parse entry at SendGrid side:<ul><li><code>Destination URL</code> should be set to <i>&lt;OneDev root url&gt;/~sendgrid/&lt;secret&gt;</i>, for instance, <i>https://onedev.example.com/~sendgrid/1234567890</i>. Note that in production environment, <a href='https://docs.onedev.io/administration-guide/https-setup' target='_blank'>https should be enabled</a> to protect the secret</li><li><code>Receiving domain</code> should be the same as domain part of system email address specified above</li><li>Option <code>POST the raw, full MIME message</code> is enabled</li></ul>", 
 			"Especifique pelo menos 10 caracteres alfanuméricos para serem usados como segredo e, em seguida, adicione uma entrada de análise de entrada no lado do SendGrid:<ul><li><code>URL de Destino</code> deve ser configurado como <i>&lt;URL raiz do OneDev&gt;/~sendgrid/&lt;segredo&gt;</i>, por exemplo, <i>https://onedev.example.com/~sendgrid/1234567890</i>. Note que em ambiente de produção, <a href='https://docs.onedev.io/administration-guide/https-setup' target='_blank'>https deve ser habilitado</a> para proteger o segredo</li><li><code>Domínio de Recebimento</code> deve ser o mesmo que a parte do domínio do endereço de email do sistema especificado acima</li><li>Opção <code>POST the raw, full MIME message</code> está habilitada</li></ul>");
 		m.put("Specify base nodes for user search. For example: <i>cn=Users, dc=example, dc=com</i>", 
 			"Especifique os nós base para busca de usuários. Por exemplo: <i>cn=Users, dc=example, dc=com</i>");
+		m.put("Specify batch commands to execute under the <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>", 
+			"Especifique comandos batch para executar no <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>diretório de trabalho do job</a>");
 		m.put("Specify branch to commit suggested change", "Especifique o branch para fazer commit da alteração sugerida");
 		m.put("Specify branch to run the job against. Either branch or tag can be specified, but not both. Default branch will be used if both not specified", 
 			"Especifique o branch para executar o trabalho. Branch ou tag podem ser especificados, mas não ambos. O branch padrão será usado se ambos não forem especificados");
 		m.put("Specify branch, tag or commit in above project to import build spec from", "Especifique o branch, tag ou commit no projeto acima para importar a especificação de build");
 		m.put("Specify by Build Number", "Especifique por Número de Build");
-		m.put("Specify cache upload strategy after build successful. <var>Upload If Not Hit</var> means to upload when cache is not found with cache key (not load keys), and <var>Upload If Changed</var> means to upload if some files in cache path are changed", 
-			"Especifique a estratégia de upload de cache após o build bem-sucedido. <var>Upload If Not Hit</var> significa fazer upload quando o cache não for encontrado com a chave de cache (não chaves de carregamento), e <var>Upload If Changed</var> significa fazer upload se alguns arquivos no caminho do cache forem alterados");
+		m.put("Specify cache entries", "Especifique entradas de cache");
+		m.put("Specify cache path. Non-absolute path is considered to be relative to\n<a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>.\nNote that shell related executors runs directly on host machine, and only accept relative paths", 
+			"Especifique o caminho de cache. Caminhos não absolutos são considerados relativos ao\n<a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>diretório de trabalho do job</a>.\nObserve que executores relacionados ao shell executam diretamente na máquina host e aceitam apenas caminhos relativos");
+		m.put("Specify cache path. Non-absolute path is considered to be relative to working directory.\nNote that shell related executors only accept relative paths", 
+			"Especifique o caminho de cache. Caminhos não absolutos são considerados relativos ao diretório de trabalho.\nObserve que executores relacionados ao shell aceitam apenas caminhos relativos");
+		m.put("Specify cache upload strategy after build successful. <i>Upload If Not Exact Match</i>\nmeans to upload when no cache found with matching key and checksum , and\n<i>Upload If Changed</i> means to upload if some files in cache path are changed", 
+			"Especifique a estratégia de upload de cache após a construção bem-sucedida. <i>Carregar Se Não Houver Correspondência Exata</i>\nsignifica carregar quando nenhum cache for encontrado com chave e checksum correspondentes, e\n<i>Carregar Se Alterado</i> significa carregar se alguns arquivos no caminho do cache forem alterados");
 		m.put("Specify certificate to trust if you are using self-signed certificate for remote repository", 
 			"Especifique o certificado para confiar caso esteja usando certificado autoassinado para o repositório remoto");
 		m.put("Specify certificates to trust if you are using self-signed certificates for your docker registries", 
 			"Especifique os certificados para confiar caso esteja usando certificados autoassinados para seus registros docker");
-		m.put("Specify checkstyle result xml file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/checkstyle-result.xml</tt>. Refer to <a href='https://checkstyle.org/'>checkstyle documentation</a> on how to generate the result xml file. Use * or ? for pattern match", 
-			"Especifique o arquivo xml de resultado checkstyle relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/checkstyle-result.xml</tt>. Consulte a <a href='https://checkstyle.org/'>documentação do checkstyle</a> sobre como gerar o arquivo xml de resultado. Use * ou ? para correspondência de padrão");
+		m.put("Specify checkstyle result xml file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/checkstyle-result.xml</tt>. Refer to <a href='https://checkstyle.org/'>checkstyle documentation</a> on how to generate the result xml file. Use * or ? for pattern match", 
+			"Especifique o arquivo xml de resultado checkstyle relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/checkstyle-result.xml</tt>. Consulte a <a href='https://checkstyle.org/'>documentação do checkstyle</a> sobre como gerar o arquivo xml de resultado. Use * ou ? para correspondência de padrão");
+		m.put("Specify child project to import into at OneDev side", "Especifique o projeto filho para importar no lado do OneDev");
 		m.put("Specify client secret of the app registered in Entra ID", "Especifique o segredo do cliente do app registrado no Entra ID");
-		m.put("Specify clover coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/site/clover/clover.xml</tt>. Refer to <a href='https://openclover.org/documentation'>OpenClover documentation</a> on how to generate clover xml file. Use * or ? for pattern match", 
-			"Especifique o arquivo de relatório de cobertura xml do clover relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/site/clover/clover.xml</tt>. Consulte a <a href='https://openclover.org/documentation'>documentação do OpenClover</a> sobre como gerar o arquivo xml do clover. Use * ou ? para correspondência de padrão");
-		m.put("Specify cobertura coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance, <tt>target/site/cobertura/coverage.xml</tt>. Use * or ? for pattern match", 
-			"Especifique o arquivo de relatório de cobertura xml do cobertura relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>workspace do job</a>, por exemplo, <tt>target/site/cobertura/coverage.xml</tt>. Use * ou ? para correspondência de padrão");
+		m.put("Specify clover coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/site/clover/clover.xml</tt>. Refer to <a href='https://openclover.org/documentation'>OpenClover documentation</a> on how to generate clover xml file. Use * or ? for pattern match", 
+			"Especifique o arquivo de relatório de cobertura xml do clover relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/site/clover/clover.xml</tt>. Consulte a <a href='https://openclover.org/documentation'>documentação do OpenClover</a> sobre como gerar o arquivo xml do clover. Use * ou ? para correspondência de padrão");
+		m.put("Specify cobertura coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance, <tt>target/site/cobertura/coverage.xml</tt>. Use * or ? for pattern match", 
+			"Especifique o arquivo de relatório de cobertura xml do cobertura relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>workspace do job</a>, por exemplo, <tt>target/site/cobertura/coverage.xml</tt>. Use * ou ? para correspondência de padrão");
 		m.put("Specify color of the state for displaying purpose", "Especifique a cor do estado para fins de exibição");
 		m.put("Specify columns of the board. Each column corresponds to a value of the issue field specified above", 
 			"Especifique as colunas do quadro. Cada coluna corresponde a um valor do campo de issue especificado acima");
 		m.put("Specify command to check readiness of the service. This command will be interpretated by cmd.exe on Windows images, and by shell on Linux images. It will be executed repeatedly until a zero code is returned to indicate service ready", 
 			"Especifique o comando para verificar a prontidão do serviço. Este comando será interpretado pelo cmd.exe em imagens do Windows e pelo shell em imagens do Linux. Ele será executado repetidamente até que um código zero seja retornado para indicar que o serviço está pronto");
+		m.put("Specify command to launch coding agent in headless mode to run assigned task in form of\nprompt. The combined prompt is stored in environment variable <code>$TASK_PROMPT</code>.\nThe system prompt and user prompt are also available separately as\n<code>$TASK_SYSTEM_PROMPT</code> and <code>$TASK_USER_PROMPT</code>.<br>\n<b>NOTE: </b> <a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>OneDev tod CLI and companion skills</a> must also be installed to make task\nautomation work. OneDev workspace images ship these components out of the box", 
+			"Especifique o comando para iniciar o agente de codificação no modo headless para executar a tarefa atribuída na forma de\nprompt. O prompt combinado é armazenado na variável de ambiente <code>$TASK_PROMPT</code>.\nO prompt do sistema e o prompt do usuário também estão disponíveis separadamente como\n<code>$TASK_SYSTEM_PROMPT</code> e <code>$TASK_USER_PROMPT</code>.<br>\n<b>NOTA: </b> <a href='https://code.onedev.io/onedev/tod/~files/main/readme.md' target='_blank'>CLI do OneDev tod e habilidades complementares</a> também devem estar instalados para que a automação de tarefas funcione. As imagens do workspace do OneDev já incluem esses componentes por padrão.");
+		m.put("Specify command to run if this shortcut is opened, for instance <i>opencode</i>, <i>npm run dev</i>", 
+			"Especifique o comando para executar se este atalho for aberto, por exemplo <i>opencode</i>, <i>npm run dev</i>");
 		m.put("Specify commands to be executed on remote machine. <b class='text-warning'>Note:</b> user environments will not be picked up when execute these commands, set up them explicitly in commands if necessary", 
 			"Especifique os comandos a serem executados na máquina remota. <b class='text-warning'>Nota:</b> os ambientes do usuário não serão capturados ao executar esses comandos, configure-os explicitamente nos comandos, se necessário");
 		m.put("Specify condition to retry build upon failure", "Especifique a condição para tentar novamente a construção em caso de falha");
 		m.put("Specify configuration discovery url of your OpenID provider, for instance: <code>https://openid.example.com/.well-known/openid-configuration</code>. Make sure to use HTTPS protocol as OneDev relies on TLS encryption to ensure token validity", 
 			"Especifique a URL de descoberta de configuração do seu provedor OpenID, por exemplo: <code>https://openid.example.com/.well-known/openid-configuration</code>. Certifique-se de usar o protocolo HTTPS, pois o OneDev depende da criptografia TLS para garantir a validade do token");
+		m.put("Specify container image to create workspace inside. Note that this image should\nhave <a href='https://git-scm.com' target='_blank'>git</a>, <a href='https://git-lfs.com' target='_blank'>git-lfs</a>, <a href='https://curl.se' target='_blank'>curl</a>, and <a href='https://github.com/tmux/tmux' target='_blank'>tmux</a> installed\n", 
+			"Especifique a imagem do contêiner para criar o espaço de trabalho dentro. Note que esta imagem deve\nter <a href='https://git-scm.com' target='_blank'>git</a>, <a href='https://git-lfs.com' target='_blank'>git-lfs</a>, <a href='https://curl.se' target='_blank'>curl</a> e <a href='https://github.com/tmux/tmux' target='_blank'>tmux</a> instalados\n");
 		m.put("Specify container image to execute commands inside", "Especifique a imagem do contêiner para executar os comandos");
 		m.put("Specify container image to run", "Especifique a imagem do contêiner para executar");
-		m.put("Specify cppcheck xml result file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated with cppcheck xml output option, for instance <code>cppcheck src --xml 2>check-result.xml</code>. Use * or ? for pattern match", 
-			"Especifique o arquivo de resultados xml do cppcheck relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado com a opção de saída xml do cppcheck, por exemplo <code>cppcheck src --xml 2>check-result.xml</code>. Use * ou ? para correspondência de padrão");
+		m.put("Specify content of the config file", "Especifique o conteúdo do arquivo de configuração");
+		m.put("Specify cppcheck xml result file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated with cppcheck xml output option, for instance <code>cppcheck src --xml 2>check-result.xml</code>. Use * or ? for pattern match", 
+			"Especifique o arquivo de resultados xml do cppcheck relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado com a opção de saída xml do cppcheck, por exemplo <code>cppcheck src --xml 2>check-result.xml</code>. Use * ou ? para correspondência de padrão");
 		m.put("Specify cpu request for each job/service using this executor. Check <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>Kubernetes resource management</a> for details", 
 			"Especifique a solicitação de CPU para cada trabalho/serviço usando este executor. Verifique <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>gerenciamento de recursos do Kubernetes</a> para detalhes");
+		m.put("Specify data entries to persist across workspaces", "Especifique entradas de dados para persistir entre workspaces");
+		m.put("Specify data path to persist across workspaces. Only absolute path is accepted", "Especifique o caminho de dados para persistir entre workspaces. Apenas caminhos absolutos são aceitos");
 		m.put("Specify default assignees of pull requests submitted to this project. Only users with the write code permission to the project can be selected", 
 			"Especifique os responsáveis padrão pelos pull requests enviados a este projeto. Somente usuários com permissão para escrever código no projeto podem ser selecionados");
 		m.put("Specify default merge strategy of pull requests submitted to this project", "Especifique a estratégia de mesclagem padrão dos pull requests enviados a este projeto");
 		m.put("Specify destinations, for instance <tt>registry-server:5000/myorg/myrepo:latest</tt>. Make sure to use <b>same host</b> as specified in server url of system settings if you want to push to built-in registry, or simply use the form <tt>@server@/&lt;project path&gt;/&lt;repo name&gt;:&lt;tag name&gt;</tt>. Multiple destinations should be separated with space", 
 			"Especifique os destinos, por exemplo <tt>registry-server:5000/myorg/myrepo:latest</tt>. Certifique-se de usar <b>o mesmo host</b> especificado na URL do servidor nas configurações do sistema se quiser enviar para o registro interno, ou simplesmente use o formato <tt>@server@/&lt;project path&gt;/&lt;repo name&gt;:&lt;tag name&gt;</tt>. Múltiplos destinos devem ser separados por espaço");
 		m.put("Specify directory (tenant) ID of the app registered in Entra ID", "Especifique o ID do diretório (tenant) do aplicativo registrado no Entra ID");
-		m.put("Specify directory relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a> to store OCI layout", 
-			"Especifique o diretório relativo ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a> para armazenar o layout OCI");
+		m.put("Specify directory relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a> to store OCI layout", 
+			"Especifique o diretório relativo ao <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a> para armazenar o layout OCI");
 		m.put("Specify docker image of the service", "Especifique a imagem do docker do serviço");
-		m.put("Specify dockerx builder used to build docker image. OneDev will create the builder automatically if it does not exist. Check <a href='https://docs.onedev.io/tutorials/cicd/insecure-docker-registry' target='_blank'>this tutorial</a> on how to customize the builder for instance to allow publishing to insecure registries", 
-			"Especifique o builder dockerx usado para construir a imagem do docker. O OneDev criará o builder automaticamente se ele não existir. Verifique <a href='https://docs.onedev.io/tutorials/cicd/insecure-docker-registry' target='_blank'>este tutorial</a> sobre como personalizar o builder, por exemplo, para permitir a publicação em registros inseguros");
+		m.put("Specify domain of various noreply email addresses for git operations if users want\nto keep their own email addresses private", 
+			"Especifique o domínio de vários endereços de email noreply para operações git se os usuários quiserem\nmanter seus próprios endereços de email privados");
 		m.put("Specify email addresses to send invitations, with one per line", "Especifique os endereços de email para enviar convites, com um por linha");
 		m.put("Specify estimated time <b class='text-warning'>only for this issue</b>, not counting \"{0}\"", 
 			"Especifique o tempo estimado <b class='text-warning'>somente para este problema</b>, sem contar \"{0}\"");
@@ -3557,15 +4037,18 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique os campos de vários problemas criados pelo Renovate para orquestrar a atualização de dependências");
 		m.put("Specify fields to be displayed in the issue list", "Especifique os campos a serem exibidos na lista de problemas");
 		m.put("Specify fields to display in board card", "Especifique os campos a serem exibidos no cartão do quadro");
-		m.put("Specify files relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to be published. Use * or ? for pattern match", 
-			"Especifique os arquivos relativos ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> a serem publicados. Use * ou ? para correspondência de padrão");
-		m.put("Specify files to create md5 checksum from. Multiple files should be separated by space. <a href='https://www.linuxjournal.com/content/globstar-new-bash-globbing-option' target='_blank'>Globstar</a> patterns accepted. Non-absolute file is considered to be relative to <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>", 
-			"Especifique os arquivos para criar checksum md5. Múltiplos arquivos devem ser separados por espaço. <a href='https://www.linuxjournal.com/content/globstar-new-bash-globbing-option' target='_blank'>Padrões Globstar</a> são aceitos. Arquivos não absolutos são considerados relativos ao <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>");
+		m.put("Specify files relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to be published. Use * or ? for pattern match", 
+			"Especifique os arquivos relativos ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> a serem publicados. Use * ou ? para correspondência de padrão");
+		m.put("Specify files to publish relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>.\nPublished files should include the Playwright JSON report and all referenced artifacts, such as screenshots and traces.\nFor example, run <code>CI=true PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/report.json npx playwright test --reporter=json --output=test-results</code>\nfrom the job working directory, and use <code>test-results/**</code> as the file pattern to publish the report and artifacts together.\nUse * or ? for pattern matching", 
+			"Especifique os arquivos a serem publicados relativos ao <a href='https://docs.onedev.io/concepts#job-workdir'>diretório de trabalho do job</a>.\nOs arquivos publicados devem incluir o relatório JSON do Playwright e todos os artefatos referenciados, como capturas de tela e rastreamentos.\nPor exemplo, execute <code>CI=true PLAYWRIGHT_JSON_OUTPUT_NAME=test-results/report.json npx playwright test --reporter=json --output=test-results</code>\ndo diretório de trabalho do job e use <code>test-results/**</code> como o padrão de arquivo para publicar o relatório e os artefatos juntos.\nUse * ou ? para correspondência de padrões");
 		m.put("Specify files under above directory to be published", "Especifique arquivos no diretório acima para serem publicados");
-		m.put("Specify files under above directory to be published. Use * or ? for pattern match. <b>NOTE:</b> <code>index.html</code> should be included in these files to be served as site start page", 
-			"Especifique os arquivos no diretório acima a serem publicados. Use * ou ? para correspondência de padrão. <b>NOTA:</b> <code>index.html</code> deve ser incluído nesses arquivos para ser servido como página inicial do site");
+		m.put("Specify files under above directory to be published. Use * or ? for pattern match. <b>NOTE:</b> If <code>index.html</code> is included, it will be served as the site start page; otherwise a listing of published files will be shown", 
+			"Especifique os arquivos no diretório acima para serem publicados. Use * ou ? para correspondência de padrões. <b>NOTA:</b> Se <code>index.html</code> estiver incluído, ele será exibido como a página inicial do site; caso contrário, será exibida uma lista de arquivos publicados");
 		m.put("Specify group to import from. Leave empty to import from projects under current account", 
 			"Especifique o grupo para importar. Deixe vazio para importar dos projetos da conta atual");
+		m.put("Specify how coding agents should reference an issue in commit messages when the commit is intended to fix an issue", 
+			"Especifique como os agentes de codificação devem referenciar um problema em mensagens de commit quando o commit tem a intenção de corrigir um problema");
+		m.put("Specify how long to wait for the model response in seconds", "Especifique quanto tempo esperar pela resposta do modelo em segundos");
 		m.put("Specify how to map GitHub issue labels to OneDev custom fields.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
 			"Especifique como mapear os rótulos de problemas do GitHub para os campos personalizados do OneDev.<br><b>NOTA: </b> Você pode personalizar os campos de problemas do OneDev caso não haja uma opção apropriada aqui");
 		m.put("Specify how to map GitLab issue labels to OneDev custom fields.<br><b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here", 
@@ -3604,8 +4087,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Specify manager DN to authenticate OneDev itself to Active Directory. The manager DN should be specified in form of <i>&lt;account name&gt;@&lt;domain&gt;</i>, for instance: <i>manager@example.com</i>", 
 			"Especifique o DN do gerente para autenticar o próprio OneDev no Active Directory. O DN do gerente deve ser especificado na forma de <i>&lt;account name&gt;@&lt;domain&gt;</i>, por exemplo: <i>manager@example.com</i>");
 		m.put("Specify manager DN to authenticate OneDev itself to LDAP server", "Especifique o DN do gerente para autenticar o próprio OneDev no servidor LDAP");
-		m.put("Specify markdown file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to be published", 
-			"Especifique o arquivo markdown relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> a ser publicado");
+		m.put("Specify markdown file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to be published", 
+			"Especifique o arquivo markdown relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a> a ser publicado");
 		m.put("Specify max git LFS file size in mega bytes", "Especifique o tamanho máximo do arquivo git LFS em megabytes");
 		m.put("Specify max number of CPU intensive tasks the server can run concurrently, such as Git repository pull/push, repository index, etc.", 
 			"Especifique o número máximo de tarefas intensivas de CPU que o servidor pode executar simultaneamente, como pull/push de repositório Git, indexação de repositório, etc.");
@@ -3617,12 +4100,21 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique o número máximo de trabalhos/serviços que este executor pode executar simultaneamente em cada agente correspondente. Deixe vazio para definir como núcleos de CPU do agente");
 		m.put("Specify max number of jobs/services this executor can run concurrently. Leave empty to set as CPU cores", 
 			"Especifique o número máximo de trabalhos/serviços que este executor pode executar simultaneamente. Deixe vazio para definir como núcleos de CPU");
+		m.put("Specify max number of mail sending sessions that can run concurrently", "Especifique o número máximo de sessões de envio de e-mails que podem ser executadas simultaneamente.");
+		m.put("Specify max number of workspaces this provisioner can handle concurrently.\nLeave empty to set as CPU cores", 
+			"Especifique o número máximo de espaços de trabalho que este provisionador pode lidar simultaneamente.\nDeixe vazio para definir como núcleos de CPU");
+		m.put("Specify max number of workspaces this provisioner can run concurrently on each matched agent. Leave empty to set as agent CPU cores", 
+			"Especifique o número máximo de workspaces que este provisionador pode executar simultaneamente em cada agente correspondente. Deixe vazio para definir como núcleos de CPU do agente");
+		m.put("Specify max number of workspaces this provisioner can run on each matched agent. Leave empty to set as agent CPU cores", 
+			"Especifique o número máximo de workspaces que este provisionador pode executar em cada agente correspondente. Deixe vazio para definir como núcleos de CPU do agente");
 		m.put("Specify max size of uploaded file in mega bytes via web interface. This applies to file uploaded to repository, markdown content (issue comment etc), and build artifacts", 
 			"Especifique o tamanho máximo do arquivo enviado via interface web em megabytes. Isso se aplica ao arquivo enviado para o repositório, conteúdo markdown (comentário de problema etc.) e artefatos de construção");
 		m.put("Specify memory request for each job/service using this executor. Check <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>Kubernetes resource management</a> for details", 
 			"Especifique a solicitação de memória para cada trabalho/serviço usando este executor. Verifique <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/' target='_blank'>gerenciamento de recursos do Kubernetes</a> para detalhes");
-		m.put("Specify mypy output file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated by redirecting mypy output <b>without option '--pretty'</b>, for instance <code>mypy --exclude=.git --exclude=.venv . > mypy-output</code>. Use * or ? for pattern match", 
-			"Especifique o arquivo de saída do mypy relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado redirecionando a saída do mypy <b>sem a opção '--pretty'</b>, por exemplo <code>mypy --exclude=.git --exclude=.venv . > mypy-output</code>. Use * ou ? para correspondência de padrão");
+		m.put("Specify merge strategy of the pull request. Leave empty to use default merge strategy of the project", 
+			"Especifique a estratégia de merge do pull request. Deixe vazio para usar a estratégia de merge padrão do projeto");
+		m.put("Specify mypy output file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated by redirecting mypy output <b>without option '--pretty'</b>, for instance <code>mypy --exclude=.git --exclude=.venv . > mypy-output</code>. Use * or ? for pattern match", 
+			"Especifique o arquivo de saída do mypy relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado redirecionando a saída do mypy <b>sem a opção '--pretty'</b>, por exemplo <code>mypy --exclude=.git --exclude=.venv . > mypy-output</code>. Use * ou ? para correspondência de padrão");
 		m.put("Specify name of the branch", "Especifique o nome do branch");
 		m.put("Specify name of the environment variable", "Especifique o nome da variável de ambiente");
 		m.put("Specify name of the iteration", "Especifique o nome da iteração");
@@ -3631,38 +4123,45 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Specify name of the saved query", "Especifique o nome da consulta salva");
 		m.put("Specify name of the service, which will be used as host name to access the service", 
 			"Especifique o nome do serviço, que será usado como nome do host para acessar o serviço");
+		m.put("Specify name of the shortcut", "Especifique o nome do atalho");
+		m.put("Specify name of the source branch", "Especifique o nome do branch de origem");
 		m.put("Specify name of the tag", "Especifique o nome da tag");
+		m.put("Specify name of the target branch", "Especifique o nome do branch de destino");
+		m.put("Specify name of the workspace spec", "Especifique o nome da especificação do espaço de trabalho");
 		m.put("Specify network timeout in seconds when authenticate through this system", "Especifique o tempo limite de rede em segundos ao autenticar através deste sistema");
 		m.put("Specify node selector of this locator", "Especifique o seletor de nó deste localizador");
 		m.put("Specify password or access token of specified registry", "Especifique a senha ou token de acesso do registro especificado");
+		m.put("Specify password or access token of the registry", "Especifique a senha ou token de acesso do registro");
 		m.put("Specify password to authenticate with", "Especifique a senha para autenticar");
 		m.put("Specify path to curl executable, for instance: <tt>/usr/bin/curl</tt>", "Especifique o caminho para o executável curl, por exemplo: <tt>/usr/bin/curl</tt>");
 		m.put("Specify path to git executable, for instance: <tt>/usr/bin/git</tt>", "Especifique o caminho para o executável git, por exemplo: <tt>/usr/bin/git</tt>");
+		m.put("Specify path to the config file. Only absolute path is accepted", "Especifique o caminho para o arquivo de configuração. Apenas caminho absoluto é aceito");
 		m.put("Specify powershell executable to be used", "Especifique o executável powershell a ser usado");
+		m.put("Specify prefix/suffix patterns to detect fixed issues in commit messages. Each line of the commit message will be matched against each entry defined here", 
+			"Especifique padrões de prefixo/sufixo para detectar problemas corrigidos em mensagens de commit. Cada linha da mensagem de commit será comparada com cada entrada definida aqui");
 		m.put("Specify project to import build spec from", "Especifique o projeto para importar a especificação de construção");
 		m.put("Specify project to import into at OneDev side", "Especifique o projeto para importar no lado do OneDev");
 		m.put("Specify project to retrieve artifacts from", "Especifique o projeto para recuperar artefatos");
 		m.put("Specify project to run job in", "Especifique o projeto para executar o trabalho");
 		m.put("Specify projects", "Especifique os projetos");
 		m.put("Specify projects to update dependencies. Leave empty for current project", "Especifique os projetos para atualizar dependências. Deixe vazio para o projeto atual");
-		m.put("Specify pylint json result file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated with pylint json output format option, for instance <code>--exit-zero --output-format=json:pylint-result.json</code>. Note that we do not fail pylint command upon violations, as this step will fail build based on configured threshold. Use * or ? for pattern match", 
-			"Especifique o arquivo de resultados json do pylint relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado com a opção de formato de saída json do pylint, por exemplo <code>--exit-zero --output-format=json:pylint-result.json</code>. Observe que não falhamos o comando pylint em caso de violações, pois esta etapa falhará na construção com base no limite configurado. Use * ou ? para correspondência de padrão");
+		m.put("Specify pylint json result file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated with pylint json output format option, for instance <code>--exit-zero --output-format=json:pylint-result.json</code>. Note that we do not fail pylint command upon violations, as this step will fail build based on configured threshold. Use * or ? for pattern match", 
+			"Especifique o arquivo de resultados json do pylint relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado com a opção de formato de saída json do pylint, por exemplo <code>--exit-zero --output-format=json:pylint-result.json</code>. Observe que não falhamos o comando pylint em caso de violações, pois esta etapa falhará na construção com base no limite configurado. Use * ou ? para correspondência de padrão");
 		m.put("Specify registry logins if necessary. For built-in registry, use <code>@server_url@</code> for registry url, <code>@job_token@</code> for user name, and access token for password", 
 			"Especifique os logins do registro, se necessário. Para o registro interno, use <code>@server_url@</code> para a URL do registro, <code>@job_token@</code> para o nome de usuário e o token de acesso para a senha");
+		m.put("Specify registry logins if necessary. For built-in registry, use <code>@server_url@</code> for registry url, <code>@workspace_token@</code> for user name, and access token for password.", 
+			"Especifique logins de registro, se necessário. Para o registro interno, use <code>@server_url@</code> para a URL do registro, <code>@workspace_token@</code> para o nome de usuário e o token de acesso como senha.");
 		m.put("Specify registry url. Leave empty for official registry", "Especifique a URL do registro. Deixe vazio para o registro oficial");
-		m.put("Specify relative path under <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a> to store OCI layout", 
-			"Especifique o caminho relativo sob o <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a> para armazenar o layout OCI");
+		m.put("Specify relative path under <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a> to store OCI layout", 
+			"Especifique o caminho relativo sob o <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a> para armazenar o layout OCI");
 		m.put("Specify repositories", "Especifique os repositórios");
 		m.put("Specify required reviewers if specified path is changed. Note that the user submitting the change is considered to reviewed the change automatically", 
 			"Especifique os revisores necessários se o caminho especificado for alterado. Observe que o usuário que enviou a alteração é considerado automaticamente como tendo revisado a alteração");
 		m.put("Specify root URL to access this server", "Especifique a URL raiz para acessar este servidor");
-		m.put("Specify ruff json result file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>. This file can be generated with ruff json output format option, for instance <code>--exit-zero --output-format json --output-file ruff-result.json</code>. Note that we do not fail ruff command upon violations, as this step will fail build based on configured threshold. Use * or ? for pattern match", 
-			"Especifique o arquivo de resultados json do ruff relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado com a opção de formato de saída json do ruff, por exemplo <code>--exit-zero --output-format json --output-file ruff-result.json</code>. Observe que não falhamos o comando ruff em caso de violações, pois esta etapa falhará na construção com base no limite configurado. Use * ou ? para correspondência de padrão");
-		m.put("Specify shell commands (on Linux/Unix) or batch commands (on Windows) to execute under the <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>", 
-			"Especifique os comandos shell (em Linux/Unix) ou comandos batch (em Windows) para executar sob o <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>");
-		m.put("Specify shell commands to execute under the <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>", 
-			"Especifique os comandos shell para executar sob o <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>");
-		m.put("Specify shell to be used", "Especifique o shell a ser usado");
+		m.put("Specify ruff json result file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. This file can be generated with ruff json output format option, for instance <code>--exit-zero --output-format json --output-file ruff-result.json</code>. Note that we do not fail ruff command upon violations, as this step will fail build based on configured threshold. Use * or ? for pattern match", 
+			"Especifique o arquivo de resultados json do ruff relativo ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>. Este arquivo pode ser gerado com a opção de formato de saída json do ruff, por exemplo <code>--exit-zero --output-format json --output-file ruff-result.json</code>. Observe que não falhamos o comando ruff em caso de violações, pois esta etapa falhará na construção com base no limite configurado. Use * ou ? para correspondência de padrão");
+		m.put("Specify shell commands to execute under the <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>", 
+			"Especifique os comandos shell para executar sob o <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a>");
 		m.put("Specify source param for SCP command, for instance <code>app.tar.gz</code>", "Especifique o parâmetro de origem para o comando SCP, por exemplo <code>app.tar.gz</code>");
 		m.put("Specify space separated refs to pull from remote. '*' can be used in ref name for wildcard match<br><b class='text-danger'>NOTE:</b> branch/tag protection rule will be ignored when update branches/tags via this step", 
 			"Especifique os refs separados por espaço para puxar do remoto. '*' pode ser usado no nome do ref para correspondência de curinga<br><b class='text-danger'>NOTA:</b> a regra de proteção de branch/tag será ignorada ao atualizar branches/tags através desta etapa");
@@ -3670,8 +4169,6 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique os branches separados por espaço a serem protegidos. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Prefixe com '-' para excluir");
 		m.put("Specify space-separated jobs. Use '*' or '?' for wildcard match. Prefix with '-' to exclude", 
 			"Especifique os trabalhos separados por espaço. Use '*' ou '?' para correspondência de curinga. Prefixe com '-' para excluir");
-		m.put("Specify space-separated jobs. Use '*' or '?' for wildcard match. Prefix with '-' to exclude. <b class='text-danger'>NOTE: </b> Permission to access build artifacts will be granted implicitly in matched jobs even if no other permissions are specified here", 
-			"Especifique os trabalhos separados por espaço. Use '*' ou '?' para correspondência de curinga. Prefixe com '-' para excluir. <b class='text-danger'>NOTA: </b> Permissão para acessar artefatos de construção será concedida implicitamente nos trabalhos correspondentes, mesmo que nenhuma outra permissão seja especificada aqui");
 		m.put("Specify space-separated paths to be protected. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Prefix with '-' to exclude", 
 			"Especifique os caminhos separados por espaço a serem protegidos. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Prefixe com '-' para excluir");
 		m.put("Specify space-separated projects applicable for this entry. Use '*' or '?' for wildcard match. Prefix with '-' to exclude. Leave empty to match all projects", 
@@ -3680,12 +4177,14 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique os endereços de email do remetente separados por espaço aplicáveis para esta entrada. Use '*' ou '?' para correspondência de curinga. Prefixe com '-' para excluir. Deixe vazio para corresponder a todos os remetentes");
 		m.put("Specify space-separated tags to be protected. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Prefix with '-' to exclude", 
 			"Especifique as tags separadas por espaço a serem protegidas. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Prefixe com '-' para excluir");
-		m.put("Specify start page of the report relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance: <tt>manual/index.md</tt>", 
-			"Especifique a página inicial do relatório relativa ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>, por exemplo: <tt>manual/index.md</tt>");
-		m.put("Specify start page of the report relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, for instance: api/index.html", 
-			"Especifique a página inicial do relatório relativa ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a>, por exemplo: api/index.html");
+		m.put("Specify start page of the report relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance: <tt>manual/index.md</tt>", 
+			"Especifique a página inicial do relatório relativa ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>, por exemplo: <tt>manual/index.md</tt>");
+		m.put("Specify start page of the report relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, for instance: api/index.html", 
+			"Especifique a página inicial do relatório relativa ao <a href='https://docs.onedev.io/concepts#job-workdir'>espaço de trabalho do trabalho</a>, por exemplo: api/index.html");
 		m.put("Specify storage size to request for the build volume. The size should conform to <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#setting-requests-and-limits-for-local-ephemeral-storage' target='_blank'>Kubernetes resource capacity format</a>, for instance <i>10Gi</i>", 
 			"Especifique o tamanho de armazenamento a ser solicitado para o volume de construção. O tamanho deve estar em conformidade com o <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#setting-requests-and-limits-for-local-ephemeral-storage' target='_blank'>formato de capacidade de recurso do Kubernetes</a>, por exemplo <i>10Gi</i>");
+		m.put("Specify storage size to request for the workspace PVC. The size should conform to <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#setting-requests-and-limits-for-local-ephemeral-storage' target='_blank'>Kubernetes resource capacity format</a>, for instance <i>10Gi</i>", 
+			"Especifique o tamanho do armazenamento a ser solicitado para o PVC do workspace. O tamanho deve estar em conformidade com o <a href='https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/#setting-requests-and-limits-for-local-ephemeral-storage' target='_blank'>formato de capacidade de recurso do Kubernetes</a>, por exemplo, <i>10Gi</i>");
 		m.put("Specify tab width used to calculate column value of found problems in provided report", 
 			"Especifique a largura da tabulação usada para calcular o valor da coluna dos problemas encontrados no relatório fornecido");
 		m.put("Specify tag to run the job against. Either branch or tag can be specified, but not both. Default branch will be used if both not specified", 
@@ -3694,15 +4193,22 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Especifique o parâmetro de destino para o comando SCP, por exemplo <code>user@@host:/app</code>. <b class='text-info'>NOTA:</b> Certifique-se de que o comando scp está instalado no host remoto");
 		m.put("Specify text to replace matched issue references with, for instance: &lt;br&gt;&lt;em&gt;$1&amp;lt;a href='http://track.example.com/issues/$2'&amp;gt;$2&amp;lt;/a&amp;gt;&lt;/em&gt; &lt;br&gt;Here $1 and $2 represent catpure groups in the example issue pattern (see issue pattern help)", 
 			"Especifique o texto para substituir as referências de problemas correspondentes, por exemplo: &lt;br&gt;&lt;em&gt;$1&amp;lt;a href='http://track.example.com/issues/$2'&amp;gt;$2&amp;lt;/a&amp;gt;&lt;/em&gt; &lt;br&gt;Aqui $1 e $2 representam grupos capturados no padrão de problema de exemplo (veja a ajuda do padrão de problema)");
+		m.put("Specify the code privilege for the role. The Write permission implies CreateWorkspaces permission", 
+			"Especifique o privilégio de código para o papel. A permissão de Escrita implica a permissão de CriarWorkspaces");
 		m.put("Specify the condition current build must satisfy to execute this action", "Especifique a condição que a build atual deve satisfazer para executar esta ação");
 		m.put("Specify the condition preserved builds must match", "Especifique a condição que as builds preservadas devem corresponder");
+		m.put("Specify the kubernetes namespace to host workspaces of this provisioner. OneDev creates the namespace if it does not yet exist.", 
+			"Especifique o namespace do Kubernetes para hospedar os workspaces deste provisionador. O OneDev cria o namespace se ele ainda não existir.");
+		m.put("Specify the model name to use. <b class='text-danger'>NOTE: </b> Right now OneDev only supports\nmodels with chat completions API. OpenAI models with the new responses API is not supported yet", 
+			"Especifique o nome do modelo a ser usado. <b class='text-danger'>NOTA: </b> No momento, o OneDev só suporta\nmodelos com API de conclusões de chat. Modelos OpenAI com a nova API de respostas ainda não são suportados");
 		m.put("Specify the private key (in PEM format) used by SSH server to establish connections with client", 
 			"Especifique a chave privada (em formato PEM) usada pelo servidor SSH para estabelecer conexões com o cliente");
 		m.put("Specify the strategy to retrieve group membership information. To give appropriate permissions to a LDAP group, a OneDev group with same name should be defined. Use strategy <tt>Do Not Retrieve Groups</tt> if you want to manage group memberships at OneDev side", 
 			"Especifique a estratégia para recuperar informações de associação de grupo. Para conceder permissões apropriadas a um grupo LDAP, um grupo OneDev com o mesmo nome deve ser definido. Use a estratégia <tt>Não Recuperar Grupos</tt> se desejar gerenciar associações de grupo no lado do OneDev");
 		m.put("Specify timeout in seconds when communicating with mail server", "Especifique o tempo limite em segundos ao se comunicar com o servidor de e-mail");
-		m.put("Specify timeout in seconds. It counts from the time when job is submitted", "Especifique o tempo limite em segundos. Ele conta a partir do momento em que o trabalho é submetido");
+		m.put("Specify timeout in seconds. It counts from the time when job starts running", "Especifique o tempo limite em segundos. Ele conta a partir do momento em que o trabalho começa a ser executado");
 		m.put("Specify title of the issue", "Especifique o título do problema");
+		m.put("Specify uid:gid to run container as", "Especifique uid:gid para executar o contêiner como");
 		m.put("Specify url of YouTrack API. For instance <tt>http://localhost:8080/api</tt>", "Especifique a URL da API do YouTrack. Por exemplo <tt>http://localhost:8080/api</tt>");
 		m.put("Specify user name of above machine for SSH authentication", "Especifique o nome de usuário da máquina acima para autenticação SSH");
 		m.put("Specify user name of specified registry", "Especifique o nome de usuário do registro especificado");
@@ -3712,18 +4218,22 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Specify web UI session timeout in minutes. Leave empty to never expire when browser is open. Existing sessions will not be affected after changing this value.", 
 			"Especifique o tempo limite da sessão da interface web em minutos. Deixe vazio para nunca expirar quando o navegador estiver aberto. Sessões existentes não serão afetadas após alterar este valor.");
 		m.put("Specify webhook url to post events", "Especifique a URL do webhook para postar eventos");
+		m.put("Specify whether to create a work in progress pull request", "Especifique se deseja criar um pull request de trabalho em andamento");
 		m.put("Specify which issue state to use for closed GitHub issues.<br><b>NOTE: </b> You may customize OneDev issue states in case there is no appropriate option here", 
 			"Especifique qual estado de problema usar para problemas fechados no GitHub.<br><b>NOTA: </b> Você pode personalizar os estados de problemas do OneDev caso não haja uma opção apropriada aqui");
 		m.put("Specify which issue state to use for closed GitLab issues.<br><b>NOTE: </b> You may customize OneDev issue states in case there is no appropriate option here", 
 			"Especifique qual estado de problema usar para problemas fechados no GitLab.<br><b>NOTA: </b> Você pode personalizar os estados de problemas do OneDev caso não haja uma opção apropriada aqui");
 		m.put("Specify which issue state to use for closed Gitea issues.<br><b>NOTE: </b> You may customize OneDev issue states in case there is no appropriate option here", 
 			"Especifique qual estado de problema usar para problemas fechados no Gitea.<br><b>NOTA: </b> Você pode personalizar os estados de problemas do OneDev caso não haja uma opção apropriada aqui");
+		m.put("Specify which repository files OneDev should index. During indexing, OneDev analyzes these files for code search, line statistics, and code contribution statistics.\n<b>NOTE: </b> Changing this setting only affects new commits. To apply the change to history commits, please stop the server and delete folder\n<code>index</code> and <code>info/commit</code> under <a href='https://docs.onedev.io/concepts#project-storage' target='_blank'>project's storage directory</a>.\nThe repository will be re-indexed when the server is started", 
+			"Especifique quais arquivos do repositório o OneDev deve indexar. Durante a indexação, o OneDev analisa esses arquivos para busca de código, estatísticas de linhas e estatísticas de contribuição de código.\n<b>NOTA: </b> Alterar esta configuração afeta apenas novos commits. Para aplicar a alteração a commits históricos, pare o servidor e exclua a pasta\n<code>index</code> e <code>info/commit</code> em <a href='https://docs.onedev.io/concepts#project-storage' target='_blank'>diretório de armazenamento do projeto</a>.\nO repositório será reindexado quando o servidor for iniciado");
 		m.put("Specify which states are considered as closed for various issues created by Renovate to orchestrate dependency update. Additionally, when Renovate closes the issue, OneDev will transit the issue to first state specified here", 
 			"Especifique quais estados são considerados como fechados para vários problemas criados pelo Renovate para orquestrar a atualização de dependências. Além disso, quando o Renovate fecha o problema, o OneDev irá transitar o problema para o primeiro estado especificado aqui");
 		m.put("Specify working days per week. This will affect parsing and displaying of working periods. For instance <tt>1w</tt> is the same as <tt>5d</tt> if this property is set to <tt>5</tt>", 
 			"Especifique os dias úteis por semana. Isso afetará a análise e exibição de períodos de trabalho. Por exemplo, <tt>1w</tt> é o mesmo que <tt>5d</tt> se esta propriedade estiver definida como <tt>5</tt>");
 		m.put("Specify working hours per day. This will affect parsing and displaying of working periods. For instance <tt>1d</tt> is the same as <tt>8h</tt> if this property is set to <tt>8</tt>", 
 			"Especifique as horas de trabalho por dia. Isso afetará a análise e exibição de períodos de trabalho. Por exemplo, <tt>1d</tt> é o mesmo que <tt>8h</tt> se esta propriedade estiver definida como <tt>8</tt>");
+		m.put("Specify your Jev API key for authentication", "Especifique sua chave de API do Jev para autenticação");
 		m.put("Spent", "Gasto");
 		m.put("Spent Time", "Tempo Gasto");
 		m.put("Spent Time Issue Field", "Campo de Problema de Tempo Gasto");
@@ -3741,6 +4251,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Ssl Setting", "Configuração Ssl");
 		m.put("Sso Connector", "Conector Sso");
 		m.put("Sso Provider Bean", "Provedor Sso Bean");
+		m.put("Stage", "Estágio");
+		m.put("Stage All", "Estagiar Tudo");
 		m.put("Start At", "Iniciar Em");
 		m.put("Start Date", "Data de Início");
 		m.put("Start Page", "Página Inicial");
@@ -3769,8 +4281,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Step Templates", "Templates de Etapas");
 		m.put("Step {0} of {1}: ", "Etapa {0} de {1}:");
 		m.put("Steps", "Etapas");
-		m.put("Steps will be executed serially on same node, sharing the same <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>", 
-			"As etapas serão executadas sequencialmente no mesmo nó, compartilhando o mesmo <a href='https://docs.onedev.io/concepts#job-workspace'>workspace de trabalho</a>");
+		m.put("Steps and logs are updating and scrolling automatically. Click to pause.", "As etapas e os logs estão sendo atualizados e rolados automaticamente. Clique para pausar.");
+		m.put("Steps will be executed serially on same node, sharing the same <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>", 
+			"As etapas serão executadas sequencialmente no mesmo nó, compartilhando o mesmo <a href='https://docs.onedev.io/concepts#job-workdir'>workspace de trabalho</a>");
 		m.put("Stop", "Parar");
 		m.put("Stop work", "Parar trabalho");
 		m.put("Stopwatch Overdue", "Cronômetro Atrasado");
@@ -3789,6 +4302,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Submitted By", "Enviado Por");
 		m.put("Submitted manually", "Enviado manualmente");
 		m.put("Submitter", "Remetente");
+		m.put("Submodule", "Submódulo");
 		m.put("Subscription Key", "Chave de Assinatura");
 		m.put("Subscription Management", "Gerenciamento de Assinatura");
 		m.put("Subscription data", "Dados de Assinatura");
@@ -3808,6 +4322,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Suggested change", "Alteração sugerida");
 		m.put("Suggesting description...", "Sugerindo descrição...");
 		m.put("Suggesting title...", "Sugerindo título...");
+		m.put("Suggesting...", "Sugerindo...");
 		m.put("Suggestion is outdated either due to code change or pull request close", "A sugestão está desatualizada devido a alteração de código ou fechamento do pull request");
 		m.put("Suggestions", "Sugestões");
 		m.put("Summarize comments with AI", "Resuma comentários com IA");
@@ -3820,11 +4335,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Symbol Name", "Nome do Símbolo");
 		m.put("Symbol name", "Nome do símbolo");
 		m.put("Symbols", "Símbolos");
+		m.put("Sync (pull & push)", "Sincronizar (pull & push)");
 		m.put("Sync Replica Status and Back to Home", "Sincronizar Status da Réplica e Voltar para a Página Inicial");
 		m.put("Sync Repository", "Sincronizar Repositório");
 		m.put("Sync Timing of All Queried Issues", "Sincronizar Tempo de Todas as Questões Consultadas");
 		m.put("Sync Timing of Selected Issues", "Sincronizar Tempo das Questões Selecionadas");
 		m.put("Sync requested. Please check status after a while", "Sincronização solicitada. Por favor, verifique o status após algum tempo");
+		m.put("Sync successful", "Sincronização bem-sucedida");
 		m.put("Synchronize", "Sincronizar");
 		m.put("System", "Sistema");
 		m.put("System Alert", "Alerta do Sistema");
@@ -3853,9 +4370,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Tag creation", "Criação de Tag");
 		m.put("Tags", "Tags");
 		m.put("Target", "Alvo");
+		m.put("Target Branch", "Branch de Destino");
 		m.put("Target Branches", "Ramos Alvo");
 		m.put("Target Docker Image", "Imagem Docker Alvo");
-		m.put("Target File", "Arquivo Alvo");
 		m.put("Target Path", "Caminho Alvo");
 		m.put("Target Project", "Projeto Alvo");
 		m.put("Target branch no longer exists", "O ramo alvo não existe mais");
@@ -3863,17 +4380,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Target branch will be fast-forwarded to source branch", "O ramo alvo será avançado rapidamente para o ramo de origem");
 		m.put("Target containing spaces or starting with dash needs to be quoted", "O alvo contendo espaços ou começando com traço precisa ser citado");
 		m.put("Target or source branch is updated. Please try again", "O ramo alvo ou de origem foi atualizado. Por favor, tente novamente");
+		m.put("Task Automation", "Automação de Tarefas");
 		m.put("Task List", "Lista de Tarefas");
 		m.put("Task list", "Lista de tarefas");
+		m.put("Teardown Commands", "Comandos de Finalização");
 		m.put("Tell user to reset password", "Informar ao usuário para redefinir a senha");
+		m.put("Template", "Modelo");
 		m.put("Template Name", "Nome do Template");
 		m.put("Template saved", "Template salvo");
-		m.put("Terminal close", "Fechar terminal");
-		m.put("Terminal input", "Entrada do terminal");
-		m.put("Terminal open", "Abrir terminal");
-		m.put("Terminal output", "Saída do terminal");
-		m.put("Terminal ready", "Terminal pronto");
-		m.put("Terminal resize", "Redimensionar terminal");
+		m.put("Terminal", "Terminal");
 		m.put("Test", "Teste");
 		m.put("Test Case", "Caso de Teste");
 		m.put("Test Cases", "Casos de Teste");
@@ -3886,6 +4401,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Test successful: authentication passed with below information retrieved:", "Teste bem-sucedido: autenticação aprovada com as informações abaixo recuperadas:");
 		m.put("Text", "Texto");
 		m.put("The URL of the server endpoint that will receive the webhook POST requests", "A URL do endpoint do servidor que receberá as solicitações POST do webhook");
+		m.put("The branch changed. Copy your edits and reload before saving.", "O branch foi alterado. Copie suas edições e recarregue antes de salvar.");
+		m.put("The branch changed. Reload before uploading files.", "O branch foi alterado. Recarregue antes de carregar arquivos.");
 		m.put("The change contains disallowed file type(s): {0}", "A alteração contém tipo(s) de arquivo não permitido(s): {0}");
 		m.put("The first board will be the default board", "O primeiro quadro será o quadro padrão");
 		m.put("The first timesheet will be the default timesheet", "A primeira folha de horas será a folha padrão");
@@ -3895,12 +4412,16 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("The permission to access build pipeline", "A permissão para acessar o pipeline de construção");
 		m.put("The permission to run job manually. It also implies the permission to access build log, build pipeline and all published reports", 
 			"A permissão para executar o trabalho manualmente. Também implica a permissão para acessar o log de construção, o pipeline de construção e todos os relatórios publicados");
+		m.put("The primary email address is used to receive notifications and show your gravatar (if enabled). It is also used for web-based Git operations unless email addresses are kept private.", 
+			"O endereço de email principal é usado para receber notificações e exibir seu gravatar (se habilitado). Também é usado para operações Git baseadas na web, a menos que os endereços de email sejam mantidos privados.");
 		m.put("The secret which allows you to ensure that POST requests sent to the payload URL are from OneDev. When you set a secret you'll receive the X-OneDev-Signature header in the webhook POST request", 
 			"O segredo que permite garantir que as solicitações POST enviadas para a URL de payload sejam do OneDev. Quando você define um segredo, receberá o cabeçalho X-OneDev-Signature na solicitação POST do webhook");
 		m.put("The service desk feature enables user to create issues by sending emails to OneDev. Issues can be discussed over email completely, without the need of logging to OneDev.", 
 			"O recurso de service desk permite ao usuário criar questões enviando emails para o OneDev. As questões podem ser discutidas completamente por email, sem a necessidade de fazer login no OneDev.");
+		m.put("Then add the package", "Em seguida, adicione o pacote");
 		m.put("Then enter the passcode shown in the TOTP authenticator to verify", "Então insira o código mostrado no autenticador TOTP para verificar");
 		m.put("Then publish package from project directory like below", "Então publique o pacote do diretório do projeto como abaixo");
+		m.put("Then publish package to the registry", "Depois publique o pacote no registro");
 		m.put("Then push gem to the source", "Então envie o gem para a origem");
 		m.put("Then push image to desired repository under specified project", "Então envie a imagem para o repositório desejado sob o projeto especificado");
 		m.put("Then push package to the source", "Então envie o pacote para a origem");
@@ -3932,15 +4453,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("This date is using <a href=\"https://www.w3.org/TR/NOTE-datetime\">ISO 8601 format</a>", 
 			"Esta data está usando o <a href=\"https://www.w3.org/TR/NOTE-datetime\">formato ISO 8601</a>");
 		m.put("This email address is being used", "Este endereço de email está sendo usado");
+		m.put("This email address is not verified", "Este endereço de email não está verificado");
 		m.put("This executor runs build jobs as docker containers on OneDev server", "Este executor executa trabalhos de build como contêineres Docker no servidor OneDev");
 		m.put("This executor runs build jobs as docker containers on remote machines via <a href='/~administration/agents' target='_blank'>agents</a>", 
 			"Este executor executa trabalhos de build como contêineres Docker em máquinas remotas via <a href='/~administration/agents' target='_blank'>agentes</a>");
 		m.put("This executor runs build jobs as pods in a kubernetes cluster. No any agents are required.<b class='text-danger'>Note:</b> Make sure server url is specified correctly in system settings as job pods need to access it to download source and artifacts", 
 			"Este executor executa trabalhos de build como pods em um cluster Kubernetes. Nenhum agente é necessário.<b class='text-danger'>Nota:</b> Certifique-se de que a URL do servidor está especificada corretamente nas configurações do sistema, pois os pods de trabalho precisam acessá-la para baixar o código-fonte e os artefatos");
-		m.put("This executor runs build jobs with OneDev server's shell facility.<br><b class='text-danger'>WARNING</b>: Jobs running with this executor has same permission as OneDev server process. Make sure it can only be used by trusted jobs", 
-			"Este executor executa trabalhos de construção com a funcionalidade de shell do servidor OneDev.<br><b class='text-danger'>AVISO</b>: Trabalhos executados com este executor têm as mesmas permissões que o processo do servidor OneDev. Certifique-se de que ele só possa ser usado por trabalhos confiáveis");
-		m.put("This executor runs build jobs with remote machines's shell facility via <a href='/~administration/agents' target='_blank'>agents</a><br><b class='text-danger'>WARNING</b>: Jobs running with this executor has same permission as OneDev agent process. Make sure it can only be used by trusted jobs", 
-			"Este executor executa trabalhos de construção com a funcionalidade de shell de máquinas remotas via <a href='/~administration/agents' target='_blank'>agentes</a><br><b class='text-danger'>AVISO</b>: Trabalhos executados com este executor têm as mesmas permissões que o processo do agente OneDev. Certifique-se de que ele só possa ser usado por trabalhos confiáveis");
+		m.put("This executor runs build jobs with OneDev server's shell facility", "Este executor executa trabalhos de construção com a facilidade de shell do servidor OneDev");
+		m.put("This executor runs build jobs with remote machines's shell facility via <a href='/~administration/agents' target='_blank'>agents</a>", 
+			"Este executor executa trabalhos de construção com a facilidade de shell de máquinas remotas via <a href='/~administration/agents' target='_blank'>agentes</a>");
 		m.put("This field is required", "Este campo é obrigatório");
 		m.put("This filter is used to determine the LDAP entry for current user. For example: <i>(&(uid={0})(objectclass=person))</i>. In this example, <i>{0}</i> represents login name of current user.", 
 			"Este filtro é usado para determinar a entrada LDAP do usuário atual. Por exemplo: <i>(&(uid={0})(objectclass=person))</i>. Neste exemplo, <i>{0}</i> representa o nome de login do usuário atual.");
@@ -3955,7 +4476,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("This installation's subscription has expired and is now running as the community edition", 
 			"A assinatura desta instalação expirou e agora está operando como a edição comunitária");
 		m.put("This is a Git LFS object, but the storage file is missing", "Este é um objeto Git LFS, mas o arquivo de armazenamento está ausente");
-		m.put("This is a built-in role and can not be deleted", "Este é um papel integrado e não pode ser excluído");
+		m.put("This is a built-in role and cannot be deleted", "Este é um papel integrado e não pode ser excluído");
 		m.put("This is a disabled AI account", "Esta é uma conta de IA desativada");
 		m.put("This is a disabled service account", "Esta é uma conta de serviço desativada");
 		m.put("This is a layer cache. To use the cache, add below option to your docker buildx command", 
@@ -3967,12 +4488,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("This key has already been used by another project", "Esta chave já foi usada por outro projeto");
 		m.put("This key is associated with {0}, however it is NOT a verified email address of this user", 
 			"Esta chave está associada a {0}, no entanto, NÃO é um endereço de email verificado deste usuário");
-		m.put("This key is used to determine if there is a cache hit in project hierarchy (search from current project to root project in order, same for load keys below). A cache is considered hit if its key is exactly the same as the key defined here.<br><b>NOTE:</b> In case your project has lock files(package.json, pom.xml, etc.) able to represent cache state, this key should be defined as &lt;cache name&gt;-@file:checksum.txt@, where checksum.txt is generated from these lock files with the <b>generate checksum step</b> defined before this step", 
-			"Esta chave é usada para determinar se há um acerto de cache na hierarquia do projeto (pesquisa do projeto atual até o projeto raiz em ordem, o mesmo para carregar chaves abaixo). Um cache é considerado acertado se sua chave for exatamente a mesma que a chave definida aqui.<br><b>NOTA:</b> Caso seu projeto tenha arquivos de bloqueio (package.json, pom.xml, etc.) capazes de representar o estado do cache, esta chave deve ser definida como &lt;nome do cache&gt;-@file:checksum.txt@, onde checksum.txt é gerado a partir desses arquivos de bloqueio com o <b>passo de gerar checksum</b> definido antes deste passo");
 		m.put("This key is used to download and upload cache in project hierarchy (search from current project to root project in order)", 
 			"Esta chave é usada para baixar e carregar o cache na hierarquia do projeto (pesquisa do projeto atual até o projeto raiz, na ordem)");
 		m.put("This key or one of its sub key is already added", "Esta chave ou uma de suas subchaves já foi adicionada");
 		m.put("This key or one of its subkey is already in use", "Esta chave ou uma de suas subchaves já está em uso");
+		m.put("This key will be used to identify the cache in project hierarchy (search from current\nproject to root project in order), together with checksum (see below). An exact match\nmeans that both key and checksum match, and a partial match means that only key\nmatches", 
+			"Esta chave será usada para identificar o cache na hierarquia do projeto (pesquisar do projeto atual\npara o projeto raiz na ordem), junto com o checksum (veja abaixo). Uma correspondência exata\nsignifica que tanto a chave quanto o checksum correspondem, e uma correspondência parcial significa que apenas a chave\ncorresponde");
 		m.put("This line has confusable unicode character modification", "Esta linha possui modificação de caracteres Unicode confusos");
 		m.put("This might happen when project points to a wrong git repository, or the commit is garbage collected.", 
 			"Isso pode acontecer quando o projeto aponta para um repositório Git errado ou o commit foi coletado como lixo.");
@@ -3990,6 +4511,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("This name has already been used by another role.", "Este nome já foi usado por outro papel.");
 		m.put("This name has already been used by another script", "Este nome já foi usado por outro script");
 		m.put("This name has already been used by another state", "Este nome já foi usado por outro estado");
+		m.put("This name has already been used by another workspace provisioner", "Este nome já foi usado por outro provisionador de workspace");
 		m.put("This operation is disallowed by branch protection rule", "Esta operação é proibida pela regra de proteção de branch");
 		m.put("This page lists changes since previous build on <a href=\"https://docs.onedev.io/concepts#build-stream\" class=\"link-primary\" target=\"_blank\">same stream</a>", 
 			"Esta página lista as alterações desde a build anterior no <a href=\"https://docs.onedev.io/concepts#build-stream\" class=\"link-primary\" target=\"_blank\">mesmo fluxo</a>");
@@ -3997,20 +4519,30 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("This permission enables one to access confidential issues", "Esta permissão permite acessar problemas confidenciais");
 		m.put("This permission enables one to schedule issues into iterations", "Esta permissão permite agendar problemas em iterações");
 		m.put("This property is imported from {0}", "Esta propriedade é importada de {0}");
+		m.put("This provisioner creates workspaces as pods inside Kubernetes cluster", "Este provisionador cria workspaces como pods dentro do cluster Kubernetes");
+		m.put("This provisioner creates workspaces inside Docker containers on OneDev server", "Este provisionador cria workspaces dentro de contêineres Docker no servidor OneDev");
+		m.put("This provisioner creates workspaces inside Docker containers on remote machine via\n<a href='/~administration/agents' target='_blank'>agents</a>.", 
+			"Este provisionador cria workspaces dentro de contêineres Docker em uma máquina remota via\n<a href='/~administration/agents' target='_blank'>agentes</a>.");
+		m.put("This provisioner creates workspaces with OneDev server's shell facility, and requires\ntmux to be installed on OneDev server", 
+			"Este provisionador cria espaços de trabalho com a facilidade de shell do servidor OneDev, e requer\ntmux instalado no servidor OneDev");
+		m.put("This provisioner creates workspaces with remote agents' shell facility, and requires tmux to be installed on matched agents", 
+			"Este provisionador cria workspaces com a funcionalidade de shell de agentes remotos e requer que o tmux esteja instalado nos agentes correspondentes");
 		m.put("This pull request has been discarded", "Este pull request foi descartado");
 		m.put("This report will be displayed in pull request overview page if build is triggered by pull request", 
 			"Este relatório será exibido na página de visão geral do pull request se a build for acionada por um pull request");
 		m.put("This server is currently accessed via http protocol, please configure your docker daemon or buildx builder to <a href=\"https://docs.onedev.io/tutorials/cicd/insecure-docker-registry\" target=\"_blank\">work with insecure registry</a>", 
 			"Este servidor está atualmente acessado via protocolo http, configure seu daemon Docker ou builder buildx para <a href=\"https://docs.onedev.io/tutorials/cicd/insecure-docker-registry\" target=\"_blank\">trabalhar com registro inseguro</a>");
+		m.put("This setting is inherited from parent project when left empty. The first non-empty value found while walking up the project hierarchy will be used.", 
+			"Esta configuração é herdada do projeto pai quando deixada em branco. O primeiro valor não vazio encontrado ao percorrer a hierarquia do projeto será usado.");
 		m.put("This shows average duration of different states over time", "Isso mostra a duração média de diferentes estados ao longo do tempo");
 		m.put("This shows average duration of merged pull requests over time", "Isso mostra a duração média de pull requests mesclados ao longo do tempo");
 		m.put("This shows number of <b>new</b> issues in different states over time", "Isso mostra o número de <b>novos</b> problemas em diferentes estados ao longo do tempo");
 		m.put("This shows number of issues in various states over time", "Isso mostra o número de problemas em vários estados ao longo do tempo");
 		m.put("This shows number of open and merged pull requests over time", "Isso mostra o número de pull requests abertos e mesclados ao longo do tempo");
 		m.put("This step can only be executed by a docker aware executor", "Esta etapa só pode ser executada por um executor compatível com Docker");
-		m.put("This step can only be executed by a docker aware executor. It runs under <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>job workspace</a>", 
-			"Esta etapa só pode ser executada por um executor compatível com Docker. Ela é executada sob <a href='https://docs.onedev.io/concepts#job-workspace' target='_blank'>espaço de trabalho do trabalho</a>");
-		m.put("This step copies files from job workspace to build artifacts directory, so that they can be accessed after job is completed", 
+		m.put("This step can only be executed by a docker aware executor. It runs under <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>", 
+			"Esta etapa só pode ser executada por um executor compatível com Docker. Ela é executada sob <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>espaço de trabalho do trabalho</a>");
+		m.put("This step copies files from job working directory to build artifacts directory, so that they can be accessed after job is completed", 
 			"Esta etapa copia arquivos do espaço de trabalho do job para o diretório de artefatos de build, para que possam ser acessados após a conclusão do job");
 		m.put("This step publishes specified files to be served as project web site. Project web site can be accessed publicly via <code>http://&lt;onedev base url&gt;/path/to/project/~site</code>", 
 			"Esta etapa publica os arquivos especificados para serem servidos como site web do projeto. O site web do projeto pode ser acessado publicamente via <code>http://&lt;onedev base url&gt;/path/to/project/~site</code>");
@@ -4024,12 +4556,15 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("This subscription key was expired", "Esta chave de assinatura expirou");
 		m.put("This tab shows the pipeline containing current build. Check <a href=\"https://robinshen.medium.com/understanding-onedev-pipeline-db0bb0e54aa7\" target=\"_blank\">this article</a> to understand how build pipeline works", 
 			"Esta aba mostra o pipeline contendo a build atual. Confira <a href=\"https://robinshen.medium.com/understanding-onedev-pipeline-db0bb0e54aa7\" target=\"_blank\">este artigo</a> para entender como funciona o pipeline de build");
+		m.put("This terminal is read only", "Este terminal é somente leitura");
 		m.put("This trigger will only be applicable if tagged commit is reachable from branches specified here. Multiple branches should be separated with spaces. Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. Prefix with '-' to exclude. Leave empty to match all branches", 
 			"Este gatilho só será aplicável se o commit marcado for alcançável a partir dos branches especificados aqui. Múltiplos branches devem ser separados por espaços. Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>. Prefixe com '-' para excluir. Deixe vazio para corresponder a todos os branches");
 		m.put("This user is authenticating via external system.", "Este usuário está se autenticando via sistema externo.");
 		m.put("This user is authenticating via internal database.", "Este usuário está se autenticando via banco de dados interno.");
 		m.put("This user is currently authenticating via external system. Setting password will switch to use internal database", 
 			"Este usuário está atualmente se autenticando via sistema externo. Definir uma senha mudará para usar o banco de dados interno");
+		m.put("This wiki is linked as a submodule. Click to visit wiki in the target project", "Este wiki está vinculado como um submódulo. Clique para visitar o wiki no projeto de destino");
+		m.put("This wiki page does not exist at this revision.", "Esta página wiki não existe nesta revisão.");
 		m.put("This will deactivate current subscription and all enterprise features will be disabled, do you want to continue?", 
 			"Isso desativará a assinatura atual e todos os recursos empresariais serão desativados, deseja continuar?");
 		m.put("This will discard all project specific boards, do you want to continue?", "Isso descartará todos os quadros específicos do projeto, deseja continuar?");
@@ -4049,6 +4584,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Timesheets", "Planilhas de horas");
 		m.put("Timing", "Cronometragem");
 		m.put("Title", "Título");
+		m.put("Title and Description", "Título e Descrição");
 		m.put("To Everyone", "Para Todos");
 		m.put("To State", "Para Estado");
 		m.put("To States", "Para Estados");
@@ -4058,16 +4594,23 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Para evitar duplicação, o tempo estimado/restante mostrado aqui não inclui aqueles agregados de \"{0}\"");
 		m.put("To avoid duplication, spent time showing here does not include those aggregated from \"{0}\"", 
 			"Para evitar duplicação, o tempo gasto mostrado aqui não inclui aqueles agregados de \"{0}\"");
+		m.put("To scroll in this terminal, press ctrl+b then [. Use the mouse wheel, page up/down, or arrow keys, and press q to exit.", 
+			"Para rolar neste terminal, pressione ctrl+b e depois [. Use a roda do mouse, page up/down ou as setas, e pressione q para sair.");
+		m.put("To scroll in this terminal, tap tmux [, use page up/down, or arrow keys, and tap tmux [ again to exit.", 
+			"Para rolar neste terminal, toque tmux [, use page up/down ou as setas, e toque tmux [ novamente para sair.");
 		m.put("To use this package, add below to project pom.xml", "Para usar este pacote, adicione abaixo ao pom.xml do projeto");
+		m.put("To use this package, edit <code>$HOME/.cargo/config.toml</code> to add a registry like below", 
+			"Para usar este pacote, edite <code>$HOME/.cargo/config.toml</code> para adicionar um registro como abaixo");
 		m.put("Toggle change history", "Alternar histórico de alterações");
 		m.put("Toggle comments", "Alternar comentários");
 		m.put("Toggle commits", "Alternar commits");
-		m.put("Toggle dark mode", "Alternar modo escuro");
 		m.put("Toggle detail message", "Alternar mensagem detalhada");
 		m.put("Toggle fixed width font", "Alternar fonte de largura fixa");
 		m.put("Toggle full screen", "Alternar tela cheia");
+		m.put("Toggle half screen", "Alternar meia tela");
 		m.put("Toggle matched contents", "Alternar conteúdos correspondentes");
 		m.put("Toggle navigation", "Alternar navegação");
+		m.put("Toggle page outline", "Alternar contorno da página");
 		m.put("Toggle work log", "Alternar registro de trabalho");
 		m.put("Tokens", "Tokens");
 		m.put("Too many commits to load", "Commits demais para carregar");
@@ -4096,6 +4639,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Transition Spec", "Especificação de Transição");
 		m.put("Trial Expiration Date", "Data de Expiração do Teste");
 		m.put("Trial subscription key not applicable for this installation", "Chave de assinatura de teste não aplicável para esta instalação");
+		m.put("Trigger", "Disparador");
 		m.put("Triggers", "Gatilhos");
 		m.put("Trivy Container Image Scanner", "Scanner de Imagem de Contêiner Trivy");
 		m.put("Trivy Filesystem Scanner", "Scanner de Sistema de Arquivos Trivy");
@@ -4114,24 +4658,27 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Two-factor authentication is now configured", "A autenticação de dois fatores está agora configurada");
 		m.put("Two-factor authentication not enabled", "Autenticação de dois fatores não habilitada");
 		m.put("Type", "Tipo");
+		m.put("Type <code>delete ALL builds</code> below to delete all queried builds", "Digite <code>delete ALL builds</code> abaixo para excluir todas as builds consultadas");
+		m.put("Type <code>delete ALL comments</code> below to delete all queried comments", "Digite <code>delete ALL comments</code> abaixo para excluir todos os comentários consultados");
+		m.put("Type <code>delete ALL issues</code> below to delete all queried issues", "Digite <code>delete ALL issues</code> abaixo para excluir todos os problemas consultados");
+		m.put("Type <code>delete ALL packages</code> below to delete all queried packages", "Digite <code>delete ALL packages</code> abaixo para excluir todos os pacotes consultados");
+		m.put("Type <code>delete ALL projects</code> below to delete all queried projects", "Digite <code>delete ALL projects</code> abaixo para excluir todos os projetos consultados");
+		m.put("Type <code>delete ALL pull requests</code> below to delete all queried pull requests", 
+			"Digite <code>delete ALL pull requests</code> abaixo para excluir todas as solicitações de pull consultadas");
+		m.put("Type <code>delete ALL users</code> below to delete all queried users", "Digite <code>delete ALL users</code> abaixo para excluir todos os usuários consultados");
+		m.put("Type <code>delete ALL workspaces</code> below to delete all queried workspaces", "Digite <code>delete ALL workspaces</code> abaixo para deletar todos os workspaces consultados");
 		m.put("Type <code>yes</code> below to cancel all queried builds", "Digite <code>yes</code> abaixo para cancelar todas as builds consultadas");
 		m.put("Type <code>yes</code> below to cancel selected builds", "Digite <code>yes</code> abaixo para cancelar as builds selecionadas");
-		m.put("Type <code>yes</code> below to confirm deleting all queried users", "Digite <code>yes</code> abaixo para confirmar a exclusão de todos os usuários consultados");
 		m.put("Type <code>yes</code> below to confirm deleting selected users", "Digite <code>yes</code> abaixo para confirmar a exclusão dos usuários selecionados");
 		m.put("Type <code>yes</code> below to copy all queried issues to project \"{0}\"", "Digite <code>yes</code> abaixo para copiar todos os problemas consultados para o projeto \"{0}\"");
 		m.put("Type <code>yes</code> below to copy selected issues to project \"{0}\"", "Digite <code>yes</code> abaixo para copiar os problemas selecionados para o projeto \"{0}\"");
-		m.put("Type <code>yes</code> below to delete all queried builds", "Digite <code>yes</code> abaixo para excluir todas as builds consultadas");
-		m.put("Type <code>yes</code> below to delete all queried comments", "Digite <code>yes</code> abaixo para excluir todos os comentários consultados");
-		m.put("Type <code>yes</code> below to delete all queried issues", "Digite <code>yes</code> abaixo para excluir todos os problemas consultados");
-		m.put("Type <code>yes</code> below to delete all queried packages", "Digite <code>yes</code> abaixo para excluir todos os pacotes consultados");
-		m.put("Type <code>yes</code> below to delete all queried projects", "Digite <code>yes</code> abaixo para excluir todos os projetos consultados");
-		m.put("Type <code>yes</code> below to delete all queried pull requests", "Digite <code>yes</code> abaixo para excluir todas as solicitações de pull consultadas");
 		m.put("Type <code>yes</code> below to delete selected builds", "Digite <code>yes</code> abaixo para excluir as builds selecionadas");
 		m.put("Type <code>yes</code> below to delete selected comments", "Digite <code>yes</code> abaixo para excluir os comentários selecionados");
 		m.put("Type <code>yes</code> below to delete selected issues", "Digite <code>yes</code> abaixo para excluir os problemas selecionados");
 		m.put("Type <code>yes</code> below to delete selected packages", "Digite <code>yes</code> abaixo para excluir os pacotes selecionados");
 		m.put("Type <code>yes</code> below to delete selected projects", "Digite <code>yes</code> abaixo para excluir os projetos selecionados");
 		m.put("Type <code>yes</code> below to delete selected pull requests", "Digite <code>yes</code> abaixo para excluir as solicitações de pull selecionadas");
+		m.put("Type <code>yes</code> below to delete selected workspaces", "Digite <code>yes</code> abaixo para deletar os workspaces selecionados");
 		m.put("Type <code>yes</code> below to discard all queried pull requests", "Digite <code>yes</code> abaixo para descartar todas as solicitações de pull consultadas");
 		m.put("Type <code>yes</code> below to discard selected pull requests", "Digite <code>yes</code> abaixo para descartar as solicitações de pull selecionadas");
 		m.put("Type <code>yes</code> below to move all queried issues to project \"{0}\"", "Digite <code>yes</code> abaixo para mover todos os problemas consultados para o projeto \"{0}\"");
@@ -4154,7 +4701,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Type to filter", "Digite para filtrar");
 		m.put("Type to filter...", "Digite para filtrar...");
 		m.put("Type your message (shift+enter for new line)", "Digite sua mensagem (shift+enter para nova linha)");
-		m.put("Type your message here", "Digite sua mensagem aqui");
+		m.put("UNSTAGED", "NÃO ESTAGIADO");
 		m.put("URL", "URL");
 		m.put("Unable To Delete/Disable Right Now", "Incapaz de Excluir/Desativar Agora");
 		m.put("Unable to apply change as otherwise you will not be able to manage this project", "Não foi possível aplicar a alteração, pois você não poderá gerenciar este projeto");
@@ -4163,6 +4710,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Unable to connect to server", "Não foi possível conectar ao servidor");
 		m.put("Unable to create protected branch", "Não foi possível criar branch protegida");
 		m.put("Unable to create protected tag", "Não foi possível criar tag protegida");
+		m.put("Unable to delete issue \"{0}\" as it has workspaces", "Não foi possível excluir o problema \"{0}\" pois ele possui workspaces");
+		m.put("Unable to delete pull request \"{0}\" as it has workspaces", "Não foi possível excluir a pull request \"{0}\" pois ela possui workspaces");
 		m.put("Unable to diff as some line is too long.", "Não foi possível gerar diff, pois alguma linha é muito longa.");
 		m.put("Unable to diff as the file is too large.", "Não foi possível gerar diff, pois o arquivo é muito grande.");
 		m.put("Unable to find SSO provider: ", "Não foi possível encontrar o provedor SSO:");
@@ -4177,6 +4726,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Unable to get guilds info", "Não foi possível obter informações de guildas");
 		m.put("Unable to import build spec (import project: {0}, import revision: {1}): {2}", "Não foi possível importar a especificação de build (projeto de importação: {0}, revisão de importação: {1}): {2}");
 		m.put("Unable to notify user as mail service is not configured", "Não foi possível notificar o usuário, pois o serviço de e-mail não está configurado");
+		m.put("Unable to read file from the working directory. Please resolve this conflict in the terminal and then mark as resolved.", 
+			"Não foi possível ler o arquivo do diretório de trabalho. Por favor, resolva este conflito no terminal e depois marque como resolvido.");
 		m.put("Unable to send password reset email as mail service is not configured", "Incapaz de enviar email de redefinição de senha pois o serviço de email não está configurado");
 		m.put("Unable to send verification email as mail service is not configured yet", "Não foi possível enviar o e-mail de verificação, pois o serviço de e-mail ainda não está configurado");
 		m.put("Unauthorize this user", "Desautorizar este usuário");
@@ -4194,6 +4745,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Unified", "Unificado");
 		m.put("Unified view", "Visão unificada");
 		m.put("Unit Test Statistics", "Estatísticas de Teste de Unidade");
+		m.put("Unknown", "Desconhecido");
 		m.put("Unlimited", "Ilimitado");
 		m.put("Unlink this issue", "Desvincular este problema");
 		m.put("Unordered List", "Lista não ordenada");
@@ -4201,24 +4753,30 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Unpin this issue", "Desafixar este problema");
 		m.put("Unresolved", "Não resolvido");
 		m.put("Unresolved comment on file \"{0}\" in project \"{1}\"", "Comentário não resolvido no arquivo \"{0}\" no projeto \"{1}\"");
+		m.put("Unresolved comments", "Comentários não resolvidos");
+		m.put("Unresolved comments with unviewed activity", "Comentários não resolvidos com atividade não visualizada");
 		m.put("Unscheduled", "Não agendado");
 		m.put("Unscheduled Issues", "Problemas não agendados");
 		m.put("Unsolicited OIDC authentication response", "Resposta de autenticação OIDC não solicitada");
 		m.put("Unsolicited OIDC response", "Resposta OIDC não solicitada");
 		m.put("Unsolicited discord api response", "Resposta da API do Discord não solicitada");
 		m.put("Unspecified", "Não especificado");
+		m.put("Unstage", "Desfazer estágio");
+		m.put("Unstage All", "Desfazer estágio de todos");
 		m.put("Unsupported", "Não suportado");
 		m.put("Unsupported ssh signature algorithm: ", "Algoritmo de assinatura ssh não suportado:");
 		m.put("Unsupported ssh signature version: ", "Versão de assinatura ssh não suportada:");
 		m.put("Unverified", "Não verificado");
-		m.put("Unverified email address is <b>NOT</b> applicable for above functionalities", "Endereço de e-mail não verificado <b>NÃO</b> é aplicável para as funcionalidades acima");
+		m.put("Unviewed code comment activity", "Atividade de comentário de código não visualizada");
 		m.put("Unvote", "Remover voto");
 		m.put("Unwatched. Click to watch", "Não assistido. Clique para assistir");
+		m.put("Up", "Para cima");
 		m.put("Update", "Atualizar");
 		m.put("Update Dependencies via Renovate", "Atualizar Dependências via Renovate");
 		m.put("Update Source Branch", "Atualizar Ramificação de Origem");
 		m.put("Update body", "Atualizar corpo");
 		m.put("Upload", "Enviar");
+		m.put("Upload Access Token", "Carregar Token de Acesso");
 		m.put("Upload Access Token Secret", "Enviar Token de Acesso Secreto");
 		m.put("Upload Cache", "Enviar Cache");
 		m.put("Upload Files", "Enviar Arquivos");
@@ -4228,12 +4786,14 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Upload a 128x128 transparent png file to be used as logo for light mode", "Envie um arquivo PNG transparente 128x128 para ser usado como logotipo no modo claro");
 		m.put("Upload artifacts", "Carregar artefatos");
 		m.put("Upload avatar", "Enviar avatar");
+		m.put("Upload files", "Carregar arquivos");
 		m.put("Upload should be less than {0} Mb", "O envio deve ser menor que {0} Mb");
 		m.put("Upload to Project", "Enviar para o Projeto");
 		m.put("Uploaded Caches", "Caches Enviados");
 		m.put("Uploading file", "Enviando arquivo");
 		m.put("Url", "Url");
 		m.put("Use '*' for wildcard match", "Use '*' para correspondência de curinga");
+		m.put("Use '*' or '?' for wildcard match", "Use '*' ou '?' para correspondência de curinga");
 		m.put("Use '*' or '?' for wildcard match. Prefix with '-' to exclude", "Use '*' ou '?' para correspondência de curinga. Prefixe com '-' para excluir");
 		m.put("Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>", 
 			"Use '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>");
@@ -4247,7 +4807,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Use Avatar Service", "Usar Serviço de Avatar");
 		m.put("Use Default", "Usar Padrão");
 		m.put("Use Default Boards", "Usar Quadros Padrão");
-		m.put("Use For Git Operations", "Usar Para Operações Git");
 		m.put("Use Git in System Path", "Usar Git no Caminho do Sistema");
 		m.put("Use Hours And Minutes Only", "Usar Apenas Horas e Minutos");
 		m.put("Use Specified Git", "Usar Git Especificado");
@@ -4255,7 +4814,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Use Step Template", "Usar Modelo de Etapa");
 		m.put("Use curl in System Path", "Usar curl no Caminho do Sistema");
 		m.put("Use default", "Usar padrão");
+		m.put("Use default sidebar?", "Usar barra lateral padrão?");
 		m.put("Use default storage class", "Usar classe de armazenamento padrão");
+		m.put("Use folder 'wiki'", "Usar pasta 'wiki'");
+		m.put("Use generated branch name", "Usar nome de branch gerado");
+		m.put("Use generated title and description", "Usar título e descrição gerados");
 		m.put("Use job token as user name so that OneDev can know which build is ${permission.equals(\"write\")? \"deploying\": \"using\"} packages", 
 			"Usar token de trabalho como nome de usuário para que o OneDev saiba qual build está ${permission.equals(\"write\")? \"implantando\": \"usando\"} pacotes");
 		m.put("Use job token to tell OneDev the build publishing the package", "Usar token de trabalho para informar ao OneDev o build que está publicando o pacote");
@@ -4263,10 +4826,13 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Use job token to tell OneDev the build pushing the package", "Usar token de trabalho para informar ao OneDev o build que está enviando o pacote");
 		m.put("Use job token to tell OneDev the build using the package", "Usar token de trabalho para informar ao OneDev o build que está usando o pacote");
 		m.put("Use project dependency to retrieve artifacts from other projects", "Usar dependência de projeto para recuperar artefatos de outros projetos");
+		m.put("Use specified branch name", "Usar nome de branch especificado");
 		m.put("Use specified choices", "Usar escolhas especificadas");
 		m.put("Use specified default value", "Usar valor padrão especificado");
+		m.put("Use specified title and description", "Usar título e descrição especificados");
 		m.put("Use specified value or job secret", "Usar valor especificado ou segredo de trabalho");
 		m.put("Use specified values or job secrets", "Usar valores especificados ou segredos de trabalho");
+		m.put("Use the auto-generated email address", "Usar o endereço de email gerado automaticamente");
 		m.put("Use triggers to run the job automatically under certain conditions", "Usar gatilhos para executar o trabalho automaticamente sob certas condições");
 		m.put("Use value of specified parameter/secret", "Usar valor do parâmetro/segredo especificado");
 		m.put("Used Heap Memory", "Memória Heap Usada");
@@ -4276,6 +4842,8 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("User Authorizations", "Autorizações de Usuário");
 		m.put("User Authorizations Bean", "Bean de Autorizações de Usuário");
 		m.put("User Count", "Contagem de Usuários");
+		m.put("User Data", "Dados do Usuário");
+		m.put("User Data Entry", "Entrada de Dados do Usuário");
 		m.put("User Email Attribute", "Atributo de E-mail do Usuário");
 		m.put("User Full Name Attribute", "Atributo de Nome Completo do Usuário");
 		m.put("User Groups Attribute", "Atributo de Grupos de Usuário");
@@ -4313,10 +4881,12 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Variable", "Variável");
 		m.put("Verification Code", "Código de Verificação");
 		m.put("Verification email sent, please check it", "Email de verificação enviado, por favor verifique");
+		m.put("Verified backup email addresses can be used for password recovery and to identify your commits.", 
+			"Endereços de email de backup verificados podem ser usados para recuperação de senha e para identificar seus commits.");
 		m.put("Verify", "Verificar");
 		m.put("Via chat interface", "Através da interface de chat");
+		m.put("Via issue/PR assignee and reviewer", "Via atribuição e revisão de issue/PR");
 		m.put("Via mention in issue or pull request comments", "Através de menção em comentários de issues ou pull requests");
-		m.put("Via pull request reviewer", "Através de revisor de pull request");
 		m.put("View", "Visualizar");
 		m.put("View source", "Visualizar fonte");
 		m.put("View statistics", "Visualizar estatísticas");
@@ -4340,10 +4910,11 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Watch/Unwatch Selected Pull Requests", "Assistir/Não assistir Pull Requests Selecionadas");
 		m.put("Watched. Click to unwatch", "Assistido. Clique para não assistir");
 		m.put("Watchers", "Observadores");
+		m.put("We'll send password reset instructions if that login name or email matches a valid account", 
+			"Enviaremos instruções para redefinir a senha se esse nome de login ou e-mail corresponder a uma conta válida.");
 		m.put("Web Hook", "Web Hook");
+		m.put("Web Hook Header", "Cabeçalho do Web Hook");
 		m.put("Web Hooks", "Web Hooks");
-		m.put("Web Hooks Bean", "Bean de Web Hooks");
-		m.put("Web hooks saved", "Web hooks salvos");
 		m.put("Webhook Url", "URL do Webhook");
 		m.put("Week", "Semana");
 		m.put("When", "Quando");
@@ -4353,9 +4924,9 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Ao autorizar um projeto, todos os projetos filhos também serão autorizados com os papéis atribuídos");
 		m.put("When authorize a user, the user will also be authorized with the role for all child projects", 
 			"Ao autorizar um usuário, o usuário também será autorizado com o papel para todos os projetos filhos");
-		m.put("When determine if the user is author/committer of a git commit, all emails listed here will be checked", 
-			"Ao determinar se o usuário é autor/committer de um commit git, todos os emails listados aqui serão verificados");
 		m.put("When evaluating this template, below variables will be available:", "Ao avaliar este template, as variáveis abaixo estarão disponíveis:");
+		m.put("When forking from the UI, the default target project will be created as\n&lt;default fork root&gt;/&lt;account name&gt;/&lt;project name&gt; if specified\n(users forking need permission to create child projects under the fork\nroot), or &lt;account name&gt;/&lt;project name&gt; otherwise (need permission\nto create root projects)", 
+			"Ao fazer fork pela interface, o projeto de destino padrão será criado como\n&lt;raiz padrão do fork&gt;/&lt;nome da conta&gt;/&lt;nome do projeto&gt; se especificado\n(os usuários que fazem fork precisam de permissão para criar projetos filhos sob a raiz do fork\n), ou &lt;nome da conta&gt;/&lt;nome do projeto&gt; caso contrário (necessitam de permissão\npara criar projetos raiz)");
 		m.put("When login via OneDev's built-in form, submitted user credentials can be checked against authenticator defined here, besides the internal database", 
 			"Ao fazer login via o formulário interno do OneDev, as credenciais do usuário enviadas podem ser verificadas contra o autenticador definido aqui, além do banco de dados interno");
 		m.put("When target branch of a pull request has new commits, merge commit of the pull request will be recalculated, and this option tells whether or not to accept pull request builds ran on previous merged commit. If enabled, you will need to re-run required builds on the new merge commit. This setting takes effect only when required builds are specified", 
@@ -4371,21 +4942,38 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Whether or not the issue should be confidential", "Se a issue deve ser confidencial ou não");
 		m.put("Whether or not the link is asymmetric. A asymmetric link has different meaning from different side. For instance a 'parent-child' link is asymmetric, while a 'related to' link is symmetric", 
 			"Se o link é assimétrico ou não. Um link assimétrico tem significados diferentes de lados diferentes. Por exemplo, um link 'pai-filho' é assimétrico, enquanto um link 'relacionado a' é simétrico");
+		m.put("Whether or not the value is secret", "Se o valor é secreto ou não");
 		m.put("Whether or not this field accepts empty value", "Se este campo aceita valor vazio ou não");
 		m.put("Whether or not this param accepts empty value", "Se este parâmetro aceita valor vazio ou não");
 		m.put("Whether or not this script can be used in CI/CD jobs", "Se este script pode ser usado em jobs de CI/CD ou não");
+		m.put("Whether or not this script can be used in workspace spec", "Se este script pode ser usado na especificação do workspace ou não");
 		m.put("Whether or not this step is optional. Execution failure of an optional step will not cause the build to fail, and successful condition of subsequent steps will not take optional step into account", 
 			"Se esta etapa é opcional ou não. Falha de execução de uma etapa opcional não causará falha na build, e a condição de sucesso de etapas subsequentes não levará em conta a etapa opcional");
 		m.put("Whether or not to allow anonymous users to access this server", "Se permitir ou não que usuários anônimos acessem este servidor");
 		m.put("Whether or not to allow creating root projects (project without parent)", "Se permitir ou não a criação de projetos raiz (projeto sem pai)");
 		m.put("Whether or not to also include children of above projects", "Se incluir ou não os filhos dos projetos acima");
+		m.put("Whether or not to also rebuild direct downstream jobs when rebuilding this job", "Se deve ou não reconstruir também os trabalhos downstream diretos ao reconstruir este trabalho");
+		m.put("Whether or not to also rebuild direct upstream jobs when rebuilding this job", "Se deve ou não reconstruir também os trabalhos upstream diretos ao reconstruir este trabalho");
 		m.put("Whether or not to always pull image when run container or build images. This option should be enabled to avoid images being replaced by malicious jobs running on same machine", 
 			"Se sempre puxar a imagem ao executar o container ou construir imagens ou não. Esta opção deve ser habilitada para evitar que imagens sejam substituídas por jobs maliciosos executados na mesma máquina");
 		m.put("Whether or not to always pull image when run container or build images. This option should be enabled to avoid images being replaced by malicious jobs running on same node", 
 			"Se sempre puxar a imagem ao executar o container ou construir imagens ou não. Esta opção deve ser habilitada para evitar que imagens sejam substituídas por jobs maliciosos executados no mesmo nó");
+		m.put("Whether or not to always pull image when running container. This option should be enabled to avoid images being replaced by malicious operations", 
+			"Se deve ou não sempre puxar a imagem ao executar o contêiner. Esta opção deve ser habilitada para evitar que imagens sejam substituídas por operações maliciosas");
+		m.put("Whether or not to always pull the image when running the container. Enabling avoids images being replaced by malicious workloads running on the same node.", 
+			"Se deve ou não sempre puxar a imagem ao executar o contêiner. Habilitar evita que imagens sejam substituídas por cargas de trabalho maliciosas executadas no mesmo nó.");
 		m.put("Whether or not to be able to access time tracking info of issues", "Se será possível acessar informações de rastreamento de tempo das issues ou não");
+		m.put("Whether or not to create a dependency dashboard issue. If disabled, Renovate will not create or update issues, and existing issues can be closed manually. Options such as rate limits can still be controlled via Renovate configuration", 
+			"Se deve ou não criar um problema no painel de dependências. Se desativado, o Renovate não criará ou atualizará problemas, e problemas existentes podem ser fechados manualmente. Opções como limites de taxa ainda podem ser controladas por meio da configuração do Renovate");
+		m.put("Whether or not to create the workspace inside container", "Se deve ou não criar o espaço de trabalho dentro do contêiner");
+		m.put("Whether or not to delete workspace if task command completes successfully. Uncheck this if\nyou want to check how the prompt is processed by coding agent after task command completes\nsuccessfully. Note that workspace will not be deleted automatically if task command fails.", 
+			"Se deve ou não excluir o workspace se o comando da tarefa for concluído com sucesso. Desmarque isso se\nvocê quiser verificar como o prompt é processado pelo agente de codificação após o comando da tarefa ser concluído\ncom sucesso. Observe que o workspace não será excluído automaticamente se o comando da tarefa falhar.");
+		m.put("Whether or not to disable the internal password login form and use SSO login only.\n<b class=\"text-info\">TIPS:</b> If you are locked out, internal login can be re-enabled from command\nline by running <code>bin/enable-internal-login</code>", 
+			"Se deve ou não desativar o formulário de login interno por senha e usar apenas login SSO.\n<b class=\"text-info\">DICAS:</b> Se você estiver bloqueado, o login interno pode ser reativado a partir da linha de comando executando <code>bin/enable-internal-login</code>");
 		m.put("Whether or not to enable code management for the project", "Se habilitar gerenciamento de código para o projeto ou não");
 		m.put("Whether or not to enable issue management for the project", "Se habilitar gerenciamento de issues para o projeto ou não");
+		m.put("Whether or not to enable wiki management for the project. Wiki pages\nare accessible to all users with access to the project", 
+			"Ativar ou não a gestão de wiki para o projeto. As páginas wiki\nsão acessíveis a todos os usuários com acesso ao projeto");
 		m.put("Whether or not to fetch LFS objects if pull request is opened from a different project.", 
 			"Se buscar objetos LFS se o pull request for aberto de um projeto diferente ou não");
 		m.put("Whether or not to fetch LFS objects if pull request is opened from a different project. If this option is enabled, git lfs command needs to be installed on OneDev server", 
@@ -4398,22 +4986,28 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Whether or not to include this field when issue is initially opened. If not, you may include this field later when issue is transited to other states via issue transition rule", 
 			"Se incluir este campo ao abrir a issue inicialmente ou não. Caso contrário, você pode incluir este campo mais tarde quando a issue for transicionada para outros estados via regra de transição de issue");
 		m.put("Whether or not to input and display estimated/spent time in hours/minutes only", "Se inserir e exibir tempo estimado/gasto apenas em horas/minutos ou não");
-		m.put("Whether or not to mount docker sock into job container to support docker operations in job commands<br><b class='text-danger'>WARNING</b>: Malicious jobs can take control of whole OneDev by operating the mounted docker sock. Make sure this executor can only be used by trusted jobs if this option is enabled", 
-			"Se deve ou não montar o docker sock no contêiner do trabalho para suportar operações docker nos comandos do trabalho<br><b class='text-danger'>AVISO</b>: Trabalhos maliciosos podem assumir o controle de todo o OneDev operando o docker sock montado. Certifique-se de que este executor só possa ser usado por trabalhos confiáveis se esta opção estiver habilitada");
+		m.put("Whether or not to mount docker sock into job container to\nsupport docker operations in job commands. To avoid malicious jobs taking control of whole OneDev\nby operating the mounted docker sock, make sure executor with this option enabled can only be used\nby trusted jobs", 
+			"Se deve ou não montar o docker sock no contêiner do job para\nsuportar operações docker nos comandos do job. Para evitar que jobs maliciosos assumam o controle de todo o OneDev\noperando o docker sock montado, certifique-se de que o executor com esta opção habilitada só possa ser usado\npor jobs confiáveis");
+		m.put("Whether or not to mount docker sock into workspace container to support docker operations in workspace<br><b class='text-danger'>WARNING</b>: Malicious workspaces can take control of whole OneDev by operating the mounted docker sock. Make sure this provisioner can only be used by trusted workspaces if this option is enabled", 
+			"Se deve ou não montar o docker sock no contêiner do workspace para suportar operações docker no workspace<br><b class='text-danger'>AVISO</b>: Workspaces maliciosos podem assumir o controle de todo o OneDev operando o docker sock montado. Certifique-se de que este provisionador só possa ser usado por workspaces confiáveis se esta opção estiver habilitada");
 		m.put("Whether or not to pre-populate tag mappings in next page. You may want to disable this if there are too many tags to display", 
 			"Se pré-preencher mapeamentos de tags na próxima página ou não. Você pode querer desabilitar isso se houver muitas tags para exibir");
 		m.put("Whether or not to require this dependency to be successful", "Se exigir que esta dependência seja bem-sucedida ou não");
 		m.put("Whether or not to retrieve groups of login user. Make sure to add groups claim via token configuration of the app registered in Entra ID if this option is enabled. The groups claim should return group id (the default option) via various token types in this case", 
 			"Se recuperar grupos do usuário de login ou não. Certifique-se de adicionar a reivindicação de grupos via configuração de token do aplicativo registrado no Entra ID se esta opção estiver habilitada. A reivindicação de grupos deve retornar o id do grupo (a opção padrão) via vários tipos de token neste caso");
+		m.put("Whether or not to retrieve submodules. Refer to\n<a href='https://docs.onedev.io/tutorials/cicd/clone-submodules' target='_blank'>this tutorial</a> on\nhow to configure submodule authentication\n", 
+			"Se deve ou não recuperar submódulos. Consulte\n<a href='https://docs.onedev.io/tutorials/cicd/clone-submodules' target='_blank'>este tutorial</a> sobre\ncomo configurar a autenticação de submódulos\n");
 		m.put("Whether or not to retrieve submodules. Refer to <a href='https://docs.onedev.io/tutorials/cicd/clone-submodules' target='_blank'>this tutorial</a> on how to set up clone credential above to retrieve submodules", 
 			"Se recuperar submódulos ou não. Consulte <a href='https://docs.onedev.io/tutorials/cicd/clone-submodules' target='_blank'>este tutorial</a> sobre como configurar a credencial de clone acima para recuperar submódulos");
 		m.put("Whether or not to run this step inside container", "Se executar esta etapa dentro do container ou não");
+		m.put("Whether or not to scan recursively in above paths. Applicable only for directories", 
+			"Se deve ou não escanear recursivamente nos caminhos acima. Aplicável apenas para diretórios");
 		m.put("Whether or not to send notifications for events generated by yourself", "Se enviar notificações para eventos gerados por você mesmo ou não");
 		m.put("Whether or not to send notifications to issue watchers for this change", "Se enviar notificações para observadores da issue sobre esta alteração ou não");
 		m.put("Whether or not to show branch/tag column", "Se exibir a coluna de branch/tag ou não");
 		m.put("Whether or not to show duration column", "Se exibir a coluna de duração ou não");
 		m.put("Whether or not to use user avatar from a public service", "Se usar avatar de usuário de um serviço público ou não");
-		m.put("Whether or not use force option to overwrite changes in case ref updating can not be fast-forwarded", 
+		m.put("Whether or not use force option to overwrite changes in case ref updating cannot be fast-forwarded", 
 			"Se usar a opção de força para sobrescrever alterações caso a atualização de referência não possa ser avançada rapidamente ou não");
 		m.put("Whether or not user can remove own account", "Se o usuário pode remover sua própria conta ou não");
 		m.put("Whether the password must contain at least one lowercase letter", "Se a senha deve conter pelo menos uma letra minúscula");
@@ -4424,14 +5018,56 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("Widget", "Widget");
 		m.put("Widget Tab", "Aba do Widget");
 		m.put("Widget Timesheet Setting", "Configuração de Timesheet do Widget");
+		m.put("Wiki", "Wiki");
+		m.put("Wiki Folder", "Pasta Wiki");
+		m.put("Wiki Management", "Gerenciamento de Wiki");
+		m.put("Wiki Setting", "Configuração de Wiki");
+		m.put("Wiki Settings", "Configurações de Wiki");
+		m.put("Wiki project not found.", "Projeto wiki não encontrado.");
+		m.put("Wiki revision not found.", "Revisão do wiki não encontrada.");
+		m.put("Wiki settings updated", "Configurações de wiki atualizadas");
+		m.put("Wiki submodule URL is not configured.", "URL do submódulo do wiki não está configurado.");
 		m.put("Will be prompted to set up two-factor authentication upon next login", "Será solicitado a configurar a autenticação de dois fatores no próximo login");
-		m.put("Will be transcoded to UTF-8", "Será transcodificado para UTF-8");
 		m.put("Window", "Janela");
 		m.put("Window Memory", "Memória da Janela");
+		m.put("Windows Batch", "Batch do Windows");
 		m.put("With current number of users ({0}), the subscription will be active until <b>{1}</b>", 
 			"Com o número atual de usuários ({0}), a assinatura estará ativa até <b>{1}</b>");
+		m.put("Work In Progress", "Trabalho em Andamento");
+		m.put("Work in Progress", "Trabalho em Progresso");
+		m.put("Work in progress", "Trabalho em progresso");
 		m.put("Workflow reconciliation completed", "Reconciliação de workflow concluída");
 		m.put("Working Directory", "Diretório de Trabalho");
+		m.put("Workspace", "Workspace");
+		m.put("Workspace Data", "Dados do Workspace");
+		m.put("Workspace Management", "Gerenciamento de Workspace");
+		m.put("Workspace Notification", "Notificação de Workspace");
+		m.put("Workspace Notification Template", "Modelo de Notificação de Workspace");
+		m.put("Workspace Provisioner", "Provisionador de Workspace");
+		m.put("Workspace Provisioner Bean", "Bean do Provisionador de Workspace");
+		m.put("Workspace Provisioners", "Provisionadores de Workspace");
+		m.put("Workspace Shell", "Shell do Workspace");
+		m.put("Workspace Spec", "Especificação do Workspace");
+		m.put("Workspace Spec Template", "Modelo de Especificação do Workspace");
+		m.put("Workspace Specs", "Especificações do Workspace");
+		m.put("Workspace Volume Storage Class", "Classe de Armazenamento do Volume do Workspace");
+		m.put("Workspace Volume Storage Size", "Tamanho de Armazenamento do Volume do Workspace");
+		m.put("Workspace administrative permission inside a project, including batch operations\nover multiple workspaces including batch operations over multiple workspaces.\nThis permission implies WriteCode permission.", 
+			"Permissão administrativa de workspace dentro de um projeto, incluindo operações em lote\nsobre múltiplos workspaces.\nEssa permissão implica a permissão de EscreverCódigo.");
+		m.put("Workspace data deleted", "Dados do workspace deletados");
+		m.put("Workspace not exist or access denied", "Workspace não existe ou acesso negado");
+		m.put("Workspace not found", "Workspace não encontrado");
+		m.put("Workspace number", "Número do Workspace");
+		m.put("Workspace provisioners", "Provisionadores de Workspace");
+		m.put("Workspace reprovisioning requested", "Reprovisionamento de workspace solicitado");
+		m.put("Workspace token", "Token do Workspace");
+		m.put("Workspace {0} deleted", "Workspace {0} deletado");
+		m.put("Workspaces", "Workspaces");
+		m.put("Workspaces at this commit", "Workspaces neste commit");
+		m.put("Workspaces at this tag", "Workspaces nesta tag");
+		m.put("Workspaces created by this provisioner have same privilege as OneDev process.\nUse '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>.\nMultiple projects should be separated by space.<br>\n<b class='text-danger'>WARNING</b>: Workspaces created by this provisioner have same privilege as OneDev process.\nPlease make sure that only trusted projects can use this provisioner", 
+			"Workspaces criados por este provisionador têm o mesmo privilégio que o processo do OneDev.\nUse '**', '*' ou '?' para <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>correspondência de curinga de caminho</a>.\nMúltiplos projetos devem ser separados por espaço.<br>\n<b class='text-danger'>AVISO</b>: Workspaces criados por este provisionador têm o mesmo privilégio que o processo do OneDev.\nCertifique-se de que apenas projetos confiáveis possam usar este provisionador");
+		m.put("Workspaces on this branch", "Workspaces neste branch");
 		m.put("Write", "Escrever");
 		m.put("YAML", "YAML");
 		m.put("Yes", "Sim");
@@ -4447,6 +5083,8 @@ public class Translation_pt extends TranslationResourceBundle {
 			"Você pode inicializar o projeto <a wicket:id=\"addFiles\" class=\"link-primary\">adicionando arquivos</a>, <a wicket:id=\"setupBuildSpec\" class=\"link-primary\">configurando CI/CD</a>, ou <a wicket:id=\"pushInstructions\" class=\"link-primary\">enviando um repositório existente</a>");
 		m.put("You selected to delete branch \"{0}\"", "Você selecionou excluir o branch \"{0}\"");
 		m.put("You will be notified of any activities", "Você será notificado de quaisquer atividades");
+		m.put("You will need to update token at agent side after regeneration. Do you really want to continue?", 
+			"Você precisará atualizar o token no lado do agente após a regeneração. Você realmente deseja continuar?");
 		m.put("You've been logged out", "Você foi desconectado");
 		m.put("YouTrack API URL", "URL da API do YouTrack");
 		m.put("YouTrack Issue Field", "Campo de Problema do YouTrack");
@@ -4458,7 +5096,6 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("YouTrack Project", "Projeto do YouTrack");
 		m.put("YouTrack Projects to Import", "Projetos do YouTrack para Importar");
 		m.put("Your email address is now verified", "Seu endereço de email agora está verificado");
-		m.put("Your primary email address is not verified", "Seu endereço de email principal não está verificado");
 		m.put("[Any state]", "[Qualquer estado]");
 		m.put("[Reset Password] Please Reset Your OneDev Password", "[Redefinir Senha] Por favor, redefina sua senha do OneDev");
 		m.put("a boolean indiciating whether or not topic comment can be created directly by replying the email", 
@@ -4467,21 +5104,23 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("a string representing body of the event. May be <code>null</code>", "uma string representando o corpo do evento. Pode ser <code>null</code>");
 		m.put("a string representing event detail url", "uma string representando a URL de detalhes do evento");
 		m.put("a string representing summary of the event", "uma string representando o resumo do evento");
+		m.put("abort merge", "abortar mesclagem");
 		m.put("access [{0}]", "acesso [{0}]");
-		m.put("active", "ativo");
+		m.put("active replica", "réplica ativa");
 		m.put("add another order", "adicionar outro pedido");
 		m.put("adding .onedev-buildspec.yml", "adicionando .onedev-buildspec.yml");
 		m.put("after specified date", "após a data especificada");
-		m.put("an <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/notification/Unsubscribable.java' target='_blank'>object</a> holding unsubscribe information.  A <code>null</code> value means that the notification can not be unsubscribed", 
+		m.put("an <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/notification/Unsubscribable.java' target='_blank'>object</a> holding unsubscribe information.  A <code>null</code> value means that the notification cannot be unsubscribed", 
 			"um <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/notification/Unsubscribable.java' target='_blank'>objeto</a> contendo informações de cancelamento de inscrição. Um valor <code>null</code> significa que a notificação não pode ser cancelada");
 		m.put("and more", "e mais");
 		m.put("archived", "arquivado");
-		m.put("artifacts", "artefatos");
 		m.put("assign to me", "atribuir a mim");
 		m.put("authored by", "autorado por");
 		m.put("backlog ", "backlog");
 		m.put("base", "base");
 		m.put("before specified date", "antes da data especificada");
+		m.put("branch \"{0}\" is created", "a branch \"{0}\" foi criada");
+		m.put("branch is created", "a branch foi criada");
 		m.put("branch the build commit is merged into", "branch no qual o commit de build foi mesclado");
 		m.put("branch the job is running against", "branch no qual o trabalho está sendo executado");
 		m.put("branch {0}", "branch {0}");
@@ -4493,6 +5132,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("build is successful for jobs \"{0}\" on branches \"{1}\"", "build bem-sucedido para os trabalhos \"{0}\" nos branches \"{1}\"");
 		m.put("builds", "builds");
 		m.put("cURL Example", "Exemplo de cURL");
+		m.put("can be used to associate Git commits with the user.", "pode ser usado para associar commits Git ao usuário.");
 		m.put("choose a color for this state", "escolha uma cor para este estado");
 		m.put("cluster:lead", "líder");
 		m.put("cmd-k to show command palette", "cmd-k para mostrar o painel de comandos");
@@ -4516,6 +5156,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("disabled", "desabilitado");
 		m.put("does not have any value of", "não possui nenhum valor de");
 		m.put("duration", "duração");
+		m.put("enclose with ~ to query branch", "enclose com ~ para consultar branch");
 		m.put("enclose with ~ to query hash/message", "envolva com ~ para consultar hash/mensagem");
 		m.put("enclose with ~ to query job/version", "envolva com ~ para consultar trabalho/versão");
 		m.put("enclose with ~ to query name/ip/os", "envolva com ~ para consultar nome/ip/os");
@@ -4525,32 +5166,19 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("enclose with ~ to query title/description/comment", "envolva com ~ para consultar título/descrição/comentário");
 		m.put("exclude", "excluir");
 		m.put("false", "falso");
+		m.put("file", "arquivo");
+		m.put("files", "arquivos");
 		m.put("files with ext \"{0}\"", "arquivos com extensão \"{0}\"");
-		m.put("find build by number", "encontrar build pelo número");
-		m.put("find build with this number", "encontrar build com este número");
-		m.put("find issue by number", "encontrar problema pelo número");
-		m.put("find pull request by number", "encontrar pull request pelo número");
-		m.put("find pull request with this number", "encontrar pull request com este número");
+		m.put("find by id", "encontrar por id");
+		m.put("find by number", "encontrar por número");
+		m.put("for AI task automation", "para automação de tarefas de IA");
+		m.put("for Git operations. All Git operations performed from the web UI will also use this address.", 
+			"para operações Git. Todas as operações Git realizadas a partir da interface web também usarão este endereço.");
 		m.put("forked from <a wicket:id=\"forkedFrom\"></a>", "forked de <a wicket:id=\"forkedFrom\"></a>");
-		m.put("found 1 agent", "encontrado 1 agente");
-		m.put("found 1 build", "encontrado 1 build");
-		m.put("found 1 comment", "encontrado 1 comentário");
-		m.put("found 1 issue", "encontrado 1 problema");
-		m.put("found 1 package", "encontrado 1 pacote");
-		m.put("found 1 project", "encontrado 1 projeto");
-		m.put("found 1 pull request", "encontrado 1 pull request");
-		m.put("found 1 user", "encontrado 1 usuário");
-		m.put("found {0} agents", "encontrados {0} agentes");
-		m.put("found {0} builds", "encontrados {0} builds");
-		m.put("found {0} comments", "encontrados {0} comentários");
-		m.put("found {0} issues", "encontrados {0} problemas");
-		m.put("found {0} packages", "encontrados {0} pacotes");
-		m.put("found {0} projects", "encontrados {0} projetos");
-		m.put("found {0} pull requests", "encontrados {0} pull requests");
-		m.put("found {0} users", "encontrados {0} usuários");
 		m.put("has any value of", "tem qualquer valor de");
 		m.put("head", "cabeçalho");
 		m.put("https://api.openai.com/v1", "https://api.openai.com/v1");
+		m.put("in", "em");
 		m.put("in current commit", "no commit atual");
 		m.put("ineffective", "ineficaz");
 		m.put("inherited", "herdado");
@@ -4569,6 +5197,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("markdown:heading", "Título");
 		m.put("markdown:image", "Imagem");
 		m.put("may not be empty", "não pode estar vazio");
+		m.put("merge commit", "commit de merge");
 		m.put("merged", "mesclado");
 		m.put("month:Apr", "Abr");
 		m.put("month:Aug", "Ago");
@@ -4591,6 +5220,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("or match another value", "ou corresponder a outro valor");
 		m.put("order more", "ordenar mais");
 		m.put("outdated", "desatualizado");
+		m.put("outdated replica", "réplica desatualizada");
 		m.put("pack", "pacote");
 		m.put("package", "pacote");
 		m.put("packages", "pacotes");
@@ -4603,10 +5233,10 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("pull request and code review", "pull request e revisão de código");
 		m.put("pull request to any branch is discarded", "pull request para qualquer branch é descartado");
 		m.put("pull request to any branch is merged", "pull request para qualquer branch é mesclado");
-		m.put("pull request to any branch is opened", "pull request para qualquer branch está aberto");
+		m.put("pull request to any branch is opened or updated", "pull request para qualquer branch foi aberto ou atualizado");
 		m.put("pull request to branches \"{0}\" is discarded", "pull request para branches \"{0}\" é descartado");
 		m.put("pull request to branches \"{0}\" is merged", "pull request para branches \"{0}\" é mesclado");
-		m.put("pull request to branches \"{0}\" is opened", "pull request para branches \"{0}\" está aberto");
+		m.put("pull request to branches \"{0}\" is opened or updated", "pull request para os branches \"{0}\" foi aberto ou atualizado");
 		m.put("pull request {0}", "pull request {0}");
 		m.put("pull requests", "pull requests");
 		m.put("reconciliation (need administrator permission)", "reconciliação (necessita permissão de administrador)");
@@ -4621,6 +5251,8 @@ public class Translation_pt extends TranslationResourceBundle {
 			"representa o objeto <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/Pack.java' target='_blank'>pacote</a> a ser notificado");
 		m.put("represents the <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/PullRequest.java' target='_blank'>pull request</a> object to be notified", 
 			"representa o objeto <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/PullRequest.java' target='_blank'>pull request</a> a ser notificado");
+		m.put("represents the <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/Workspace.java' target='_blank'>workspace</a> object to be notified", 
+			"representa o objeto <a href='https://code.onedev.io/onedev/server/~files/main/server-core/src/main/java/io/onedev/server/model/Workspace.java' target='_blank'>workspace</a> a ser notificado");
 		m.put("represents the <a href='https://javadoc.io/static/org.eclipse.jgit/org.eclipse.jgit/5.13.0.202109080827-r/org/eclipse/jgit/revwalk/RevCommit.html' target='_blank'>commit</a> object to be notified", 
 			"representa o objeto <a href='https://javadoc.io/static/org.eclipse.jgit/org.eclipse.jgit/5.13.0.202109080827-r/org/eclipse/jgit/revwalk/RevCommit.html' target='_blank'>commit</a> a ser notificado");
 		m.put("represents the exception encountered when open issue via service desk", "representa a exceção encontrada ao abrir problema via service desk");
@@ -4640,20 +5272,26 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("severity:MEDIUM", "Médio");
 		m.put("skipped {0} lines", "puladas {0} linhas");
 		m.put("space", "espaço");
+		m.put("specify build number", "especificar número de build");
+		m.put("specify issue number", "especificar número de issue");
+		m.put("specify pull request number", "especificar número de pull request");
 		m.put("state of an issue is transited", "o estado de um problema é transitado");
 		m.put("step template", "modelo de etapa");
 		m.put("submit", "enviar");
 		m.put("tag the job is running against", "tag contra a qual a tarefa está sendo executada");
 		m.put("tag {0}", "tag {0}");
 		m.put("tags", "tags");
+		m.put("task", "tarefa");
 		m.put("the url to set up user account", "a URL para configurar a conta do usuário");
 		m.put("time aggregation link", "link de agregação de tempo");
+		m.put("tmux Executable", "Executável tmux");
 		m.put("touching specified path", "tocando o caminho especificado");
 		m.put("transit manually by any user", "transitar manualmente por qualquer usuário");
 		m.put("transit manually by any user of roles \"{0}\"", "transitar manualmente por qualquer usuário com os papéis \"{0}\"");
 		m.put("true", "verdadeiro");
 		m.put("true for html version, false for text version", "verdadeiro para a versão HTML, falso para a versão de texto");
-		m.put("up to date", "atualizado");
+		m.put("type", "tipo");
+		m.put("up to date replica", "réplica atualizada");
 		m.put("url following which to verify email address", "URL para verificar o endereço de e-mail");
 		m.put("url to reset password", "URL para redefinir a senha");
 		m.put("value needs to be enclosed in brackets", "o valor precisa estar entre colchetes");
@@ -4668,7 +5306,9 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("week:Tue", "Ter");
 		m.put("week:Wed", "Qua");
 		m.put("widget:Tabs", "Abas");
+		m.put("workspaces", "workspaces");
 		m.put("you may show this page later via incompatibilities link in help menu", "você pode mostrar esta página mais tarde via link de incompatibilidades no menu de ajuda");
+		m.put("{0} Lines", "{0} Linhas");
 		m.put("{0} Month(s)", "{0} Mês(es)");
 		m.put("{0} activities on {1}", "{0} atividades em {1}");
 		m.put("{0} additions & {1} deletions", "{0} adições & {1} exclusões");
@@ -4685,6 +5325,7 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("{0} edited {1}", "{0} editou {1}");
 		m.put("{0} files", "{0} arquivos");
 		m.put("{0} forks", "{0} forks");
+		m.put("{0} found", "{0} encontrado");
 		m.put("{0} hour", "{0} hora");
 		m.put("{0} hours", "{0} horas");
 		m.put("{0} inaccessible activities", "{0} atividades inacessíveis");
@@ -4694,56 +5335,28 @@ public class Translation_pt extends TranslationResourceBundle {
 		m.put("{0} second", "{0} segundo");
 		m.put("{0} seconds", "{0} segundos");
 		m.put("{0} tags", "{0} tags");
+		m.put("{0} will be transcoded to UTF-8 upon commit", "{0} será transcodificado para UTF-8 no momento do commit");
 		m.put("{0}d", "{0}d");
 		m.put("{0}h", "{0}h");
+		m.put("{0}h {1}m {2}s", "{0}h {1}m {2}s");
 		m.put("{0}m", "{0}m");
+		m.put("{0}m {1}s", "{0}m {1}s");
 		m.put("{0}s", "{0}s");
 		m.put("{0}w", "{0}w");
-		m.put("{javax.validation.constraints.NotEmpty.message}", "{javax.validation.constraints.NotEmpty.message}");
-		m.put("{javax.validation.constraints.NotNull.message}", "{javax.validation.constraints.NotNull.message}");
-		m.put("{javax.validation.constraints.Size.message}", "{javax.validation.constraints.Size.message}");
-		m.put("Base URL of <b class='text-info'>OpenAI compatible</b> API endpoint. Leave empty to use OpenAI official endpoint.\n<b class='text-danger'>NOTE:</b> Make sure base URL specified here supports HTTP/2 connection. HTTP/1.1 is not\nsupported and will get a connection timeout error", 
-			"URL base do endpoint da API <b class='text-info'>compatível com OpenAI</b>. Deixe vazio para usar o endpoint oficial do OpenAI.");
-		m.put("Check Licenses", "Verificar Licenças");
-		m.put("Check Secrets", "Verificar Segredos");
-		m.put("Check Vulnerabilities", "Verificar Vulnerabilidades");
-		m.put("Child Project", "Projeto Filho");
-		m.put("Children Import Projects", "Importar Projetos Filhos");
-		m.put("Children Import Repositories", "Importar Repositórios Filhos");
-		m.put("Children Import Server", "Importar Servidor Filho");
-		m.put("Commit Message Checker", "Verificador de Mensagem de Commit");
-		m.put("Conventional Commit", "Commit Convencional");
-		m.put("Explanation", "Explicação");
-		m.put("Extra Options", "Opções Extras");
-		m.put("No commit message checker", "Sem verificador de mensagem de commit");
-		m.put("No explanation", "Sem explicação");
-		m.put("Not available", "Não disponível");
-		m.put("Optionally specify a commit message checker to validate commit messages. Only applicable for non-merge commits", 
-			"Opcionalmente, especifique um verificador de mensagem de commit para validar mensagens de commit. Aplicável apenas para commits que não sejam de mesclagem");
-		m.put("Optionally specify an explanation for the regular expression. This will be displayed to the user if validation fails", 
-			"Opcionalmente, especifique uma explicação para a expressão regular. Isso será exibido ao usuário se a validação falhar");
-		m.put("Optionally specify comma separated <a href='https://spdx.org/licenses/'>SPDX license identifiers</a> to be ignored", 
-			"Opcionalmente, especifique identificadores de licença <a href='https://spdx.org/licenses/'>SPDX</a> separados por vírgula para serem ignorados");
-		m.put("Optionally specify commit types applicable for commit message footer check (hit ENTER to add value). Leave empty to all types", 
-			"Opcionalmente, especifique tipos de commit aplicáveis para verificação de rodapé de mensagem de commit (pressione ENTER para adicionar valor). Deixe vazio para todos os tipos");
-		m.put("Optionally specify extra options for osv source scanner. Multiple options need to be separated with space", 
-			"Opcionalmente, especifique opções extras para o scanner de fonte osv. Múltiplas opções precisam ser separadas por espaço");
-		m.put("Optionally specify path relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a> to be used as trivy <a href='https://trivy.dev/docs/latest/scanner/secret/#configuration' target='_blank'>secret config</a>", 
-			"Opcionalmente, especifique o caminho relativo ao <a href='https://docs.onedev.io/concepts#job-workspace'>espaço de trabalho do trabalho</a> a ser usado como <a href='https://trivy.dev/docs/latest/scanner/secret/#configuration' target='_blank'>configuração de segredo</a> do trivy");
-		m.put("Osv Source Scanner", "Scanner de Fonte Osv");
-		m.put("Run osv scanner to scan project source for vulnerabilities in <a href='https://google.github.io/osv-scanner/supported-languages-and-lockfiles/' target='_blank'>various lock files</a>. It can only be executed by docker aware executor.", 
-			"Execute o scanner osv para escanear a fonte do projeto em busca de vulnerabilidades em <a href='https://google.github.io/osv-scanner/supported-languages-and-lockfiles/' target='_blank'>vários arquivos de bloqueio</a>. Só pode ser executado por executor compatível com docker.");
-		m.put("Specify a <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>Java regular expression</a> pattern to validate the entire commit message. Use <code>(?s)</code> flag at the beginning for multi-line matching", 
-			"Especifique um padrão de <a href='https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html'>expressão regular Java</a> para validar toda a mensagem de commit. Use o sinalizador <code>(?s)</code> no início para correspondência de múltiplas linhas");
-		m.put("Specify allowed <a href='https://spdx.org/licenses/'>SPDX license identifiers</a> separated by comma", 
-			"Especifique identificadores de licença <a href='https://spdx.org/licenses/'>SPDX</a> permitidos, separados por vírgula");
-		m.put("Specify child project to import into at OneDev side", "Especifique o projeto filho para importar no lado do OneDev");
-		m.put("Specify how long to wait for the model response in seconds", "Especifique quanto tempo esperar pela resposta do modelo em segundos");
-		m.put("Specify the model name to use. <b class='text-danger'>NOTE: </b> Right now OneDev only supports\nmodels with chat completions API. OpenAI models with the new responses API is not supported yet", 
-			"Especifique o nome do modelo a ser usado. <b class='text-danger'>NOTA: </b> No momento, o OneDev só suporta");
-		m.put("Whether or not to scan recursively in above paths. Applicable only for directories", 
-			"Se deve ou não escanear recursivamente nos caminhos acima. Aplicável apenas para diretórios");
-		m.put("{0} will be transcoded to UTF-8 upon commit", "{0} será transcodificado para UTF-8 no momento do commit");
+		m.put("{jakarta.validation.constraints.NotEmpty.message}", "{jakarta.validation.constraints.NotEmpty.message}");
+		m.put("{jakarta.validation.constraints.NotNull.message}", "{jakarta.validation.constraints.NotNull.message}");
+		m.put("{jakarta.validation.constraints.Size.message}", "{jakarta.validation.constraints.Size.message}");
+		m.put("All root projects can inherit shared settings from Administration / Project Defaults. Requires an active subscription.", 
+			"Todos os projetos raiz podem herdar configurações compartilhadas de Administração / Padrões de Projeto. Requer uma assinatura ativa.");
+		m.put("Leave empty to inherit from the parent project.", "Deixe vazio para herdar do projeto pai.");
+		m.put("Leave empty to use the <a href='https://docs.onedev.io/administration-guide/project-defaults' target='_blank'>default setting</a>.", 
+			"Deixe vazio para usar a <a href='https://docs.onedev.io/administration-guide/project-defaults' target='_blank'>configuração padrão</a>.");
+		m.put("Project Defaults", "Padrões de Projeto");
+		m.put("Select <code>~default</code> to apply the selected roles to all projects, including projects created later", 
+			"Selecione <code>~default</code> para aplicar os papéis selecionados a todos os projetos, incluindo projetos criados posteriormente");
+		m.put("Specify the repository folder to store wiki pages.\nIf you do not want to store wiki pages in the project repository, the specified folder\ncan be a Git submodule. To exclude files from the wiki Pages panel, add a <code>.wikiignore</code>\nfile in the wiki root folder with Git ignore patterns relative to that folder", 
+			"Especifique a pasta do repositório para armazenar páginas wiki.\nSe você não quiser armazenar páginas wiki no repositório do projeto, a pasta especificada\npode ser um submódulo Git. Para excluir arquivos do painel de Páginas Wiki, adicione um arquivo <code>.wikiignore</code>\nna pasta raiz do wiki com padrões de exclusão do Git relativos a essa pasta");
+		m.put("Use default setting", "Usar configuração padrão");
 	}
 		
 	@Override

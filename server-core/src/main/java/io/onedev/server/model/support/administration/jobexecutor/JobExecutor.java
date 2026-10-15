@@ -1,28 +1,22 @@
 package io.onedev.server.model.support.administration.jobexecutor;
 
-import com.google.common.base.Throwables;
+import java.io.Serializable;
+
+import jakarta.validation.constraints.NotEmpty;
+
+import org.jspecify.annotations.Nullable;
+
 import io.onedev.commons.loader.ExtensionPoint;
 import io.onedev.commons.utils.TaskLogger;
 import io.onedev.server.OneDev;
+import io.onedev.server.SubscriptionService;
 import io.onedev.server.annotation.DnsName;
 import io.onedev.server.annotation.Editable;
-import io.onedev.server.service.AgentService;
-import io.onedev.server.service.BuildService;
-import io.onedev.server.event.ListenerRegistry;
-import io.onedev.server.event.project.build.BuildRunning;
-import io.onedev.server.exception.ExceptionUtils;
 import io.onedev.server.job.JobContext;
+import io.onedev.server.job.JobService;
 import io.onedev.server.job.match.JobMatch;
-import io.onedev.server.model.Build;
-import io.onedev.server.persistence.TransactionService;
+import io.onedev.server.job.match.JobMatchContext;
 import io.onedev.server.util.usage.Usage;
-import io.onedev.server.web.util.WicketUtils;
-import org.eclipse.jetty.http.HttpStatus;
-
-import org.jspecify.annotations.Nullable;
-import javax.validation.constraints.NotEmpty;
-import java.io.Serializable;
-import java.util.Date;
 
 @ExtensionPoint
 @Editable
@@ -34,11 +28,11 @@ public abstract class JobExecutor implements Serializable {
 	
 	private String name;
 	
-	private String jobMatch;
-	
 	private boolean htmlReportPublishEnabled;
 	
 	private boolean sitePublishEnabled;
+
+	protected String jobMatch;
 	
 	public boolean isEnabled() {
 		return enabled;
@@ -59,8 +53,10 @@ public abstract class JobExecutor implements Serializable {
 		this.name = name;
 	}
 
-	@Editable(order=30, name="Enable Site Publish", group = "Privilege Settings", description="Enable this to allow to run site publish step. OneDev will serve project "
-			+ "site files as is. To avoid XSS attack, make sure this executor can only be used by trusted jobs")
+	@Editable(order=30, name="Enable Site Publish", group = "Security Settings", description="""
+			Enable this to allow to run site publish step. OneDev will serve project 
+			site files as is. To avoid XSS attack, make sure executor with this 
+			option enabled can only be used by trusted jobs""")
 	public boolean isSitePublishEnabled() {
 		return sitePublishEnabled;
 	}
@@ -69,8 +65,9 @@ public abstract class JobExecutor implements Serializable {
 		this.sitePublishEnabled = sitePublishEnabled;
 	}
 
-	@Editable(order=40, name="Enable Html Report Publish", group = "Privilege Settings", description = "Enable this to allow to run html report publish step. To avoid XSS attack, " +
-			"make sure this executor can only be used by trusted jobs")
+	@Editable(order=40, name="Enable Html Report Publish", group = "Security Settings", description = """
+			Enable this to allow to run html report publish step. To avoid XSS attack, 
+			make sure executor with this option enabled can only be used by trusted jobs""")
 	public boolean isHtmlReportPublishEnabled() {
 		return htmlReportPublishEnabled;
 	}
@@ -81,30 +78,24 @@ public abstract class JobExecutor implements Serializable {
 
 	@SuppressWarnings("unused")
 	private static boolean isSubscriptionActive() {
-		return WicketUtils.isSubscriptionActive();
+		return OneDev.getInstance(SubscriptionService.class).isSubscriptionActive();
 	}
 
-	@Editable(order=10000, name="Applicable Jobs", placeholder="Any job", description="Optionally specify applicable jobs of this executor")
-	@io.onedev.server.annotation.JobMatch(withProjectCriteria = true, withJobCriteria = true)
-	@Nullable
-	public String getJobMatch() {
-		return jobMatch;
-	}
-
-	public void setJobMatch(String jobMatch) {
-		this.jobMatch = jobMatch;
-	}
-	
+	/**
+	 * Callers must not hold a database connection: execution may wait for tasks
+	 * that need database access, which could otherwise cause a circular wait.
+	 */
 	public abstract boolean execute(JobContext jobContext, TaskLogger jobLogger);
+
+	public abstract boolean isApplicable(JobMatchContext context);
 
 	public Usage onDeleteProject(String projectPath) {
 		Usage usage = new Usage();
-		if (jobMatch != null && JobMatch.parse(jobMatch, true, true).isUsingProject(projectPath)) {
-			usage.add("applicable jobs" );
-		}
+		if (jobMatch != null && JobMatch.parse(jobMatch, true, true).isUsingProject(projectPath))
+			usage.add("applicable jobs");
 		return usage;
 	}
-	
+
 	public void onMoveProject(String oldPath, String newPath) {
 		if (jobMatch != null) {
 			JobMatch parsedJobMatch = JobMatch.parse(jobMatch, true, true);
@@ -112,26 +103,9 @@ public abstract class JobExecutor implements Serializable {
 			jobMatch = parsedJobMatch.toString();
 		}
 	}
-	
-	protected void notifyJobRunning(Long buildId, @Nullable Long agentId) {
-		OneDev.getInstance(TransactionService.class).run(() -> {
-			BuildService buildService = OneDev.getInstance(BuildService.class);
-			Build build = buildService.load(buildId);
-			build.setStatus(Build.Status.RUNNING);
-			build.setRunningDate(new Date());
-			if (agentId != null)
-				build.setAgent(OneDev.getInstance(AgentService.class).load(agentId));
-			buildService.update(build);
-			OneDev.getInstance(ListenerRegistry.class).post(new BuildRunning(build));
-		});
-	}
-	
-	protected String getErrorMessage(Exception exception) {
-		var response = ExceptionUtils.buildResponse(exception);
-		if (response != null) 
-			return response.getBody() != null? response.getBody().getText() : HttpStatus.getMessage(response.getStatus());
-		else
-			return Throwables.getStackTraceAsString(exception);
-	}
 
+	protected void notifyJobRunning(Long buildId, @Nullable Long agentId) {
+		OneDev.getInstance(JobService.class).notifyJobRunning(buildId, agentId);
+	}
+	
 }

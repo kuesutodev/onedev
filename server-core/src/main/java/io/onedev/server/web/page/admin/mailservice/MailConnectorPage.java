@@ -10,7 +10,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 
-import javax.mail.MessagingException;
+import jakarta.mail.MessagingException;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.event.IEvent;
@@ -25,14 +25,15 @@ import com.google.common.collect.Sets;
 
 import io.onedev.commons.utils.TaskLogger;
 import io.onedev.server.OneDev;
+import io.onedev.server.SubscriptionService;
 import io.onedev.server.annotation.SubscriptionRequired;
 import io.onedev.server.data.migration.VersionedXmlDoc;
-import io.onedev.server.service.SettingService;
 import io.onedev.server.mail.MailService;
 import io.onedev.server.persistence.SessionService;
 import io.onedev.server.security.SecurityUtils;
+import io.onedev.server.service.SettingService;
 import io.onedev.server.util.ParsedEmailAddress;
-import io.onedev.server.web.component.DisableAwareButton;
+import io.onedev.server.web.behavior.DisableAwareBehavior;
 import io.onedev.server.web.component.taskbutton.TaskButton;
 import io.onedev.server.web.component.taskbutton.TaskResult;
 import io.onedev.server.web.component.taskbutton.TaskResult.PlainMessage;
@@ -41,7 +42,6 @@ import io.onedev.server.web.editable.PropertyContext;
 import io.onedev.server.web.editable.PropertyEditor;
 import io.onedev.server.web.editable.PropertyUpdating;
 import io.onedev.server.web.page.admin.AdministrationPage;
-import io.onedev.server.web.util.WicketUtils;
 
 public class MailConnectorPage extends AdministrationPage {
 	
@@ -65,7 +65,7 @@ public class MailConnectorPage extends AdministrationPage {
 		
 		PropertyEditor<Serializable> editor = 
 				PropertyContext.edit("editor", bean, "mailConnector");
-		Button saveButton = new DisableAwareButton("save") {
+		Button saveButton = new Button("save") {
 
 			@Override
 			public void onSubmit() {
@@ -86,10 +86,11 @@ public class MailConnectorPage extends AdministrationPage {
 						(IVisitor<BeanEditor, BeanEditor>) (component, visit) -> visit.stop(component));
 				setEnabled(beanEditor == null 
 						|| beanEditor.getDescriptor().getBeanClass().getAnnotation(SubscriptionRequired.class) == null 
-						|| WicketUtils.isSubscriptionActive());
+						|| OneDev.getInstance(SubscriptionService.class).isSubscriptionActive());
 			}
 		};
-		
+		saveButton.add(new DisableAwareBehavior());
+
 		var sendingMailText = _T("Sending test mail to {0}...");
 		var waitingMailText = _T("Waiting for test mail to come back...");
 		var receivedMailText = _T("Received test mail");
@@ -116,7 +117,7 @@ public class MailConnectorPage extends AdministrationPage {
 				setVisible(beanEditor != null && beanEditor.isVisibleInHierarchy());
 				setEnabled(beanEditor == null
 						|| beanEditor.getDescriptor().getBeanClass().getAnnotation(SubscriptionRequired.class) == null
-						|| WicketUtils.isSubscriptionActive());
+						|| OneDev.getInstance(SubscriptionService.class).isSubscriptionActive());
 			}
 
 			@Override

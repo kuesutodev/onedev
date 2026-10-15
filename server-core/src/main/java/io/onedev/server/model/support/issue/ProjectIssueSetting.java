@@ -11,14 +11,17 @@ import java.util.Map;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
 import io.onedev.server.OneDev;
+import io.onedev.server.annotation.BranchName;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.IssueSchedule;
 import io.onedev.server.model.support.administration.GlobalIssueSetting;
+import io.onedev.server.model.support.issue.transitionspec.TransitionSpec;
 import io.onedev.server.search.entity.issue.IssueQueryUpdater;
 import io.onedev.server.util.usage.Usage;
 import io.onedev.server.web.component.issue.workflowreconcile.ReconcileUtils;
@@ -40,7 +43,11 @@ public class ProjectIssueSetting implements Serializable {
 
 	private List<NamedIssueQuery> namedQueries;
 	
+	private List<TransitionSpec> transitionSpecs = new ArrayList<>();
+	
 	private Map<String, TimesheetSetting> timesheetSettings = new LinkedHashMap<>();
+
+	private String branchPrefix;
 	
 	private transient GlobalIssueSetting setting;
 	
@@ -69,8 +76,7 @@ public class ProjectIssueSetting implements Serializable {
 	}
 
 	@Nullable
-	@Valid
-	public List<BoardSpec> getBoardSpecs() {
+	public List<@Valid BoardSpec> getBoardSpecs() {
 		return boardSpecs;
 	}
 
@@ -79,8 +85,7 @@ public class ProjectIssueSetting implements Serializable {
 	}
 
 	@Nullable
-	@Valid
-	public List<NamedIssueQuery> getNamedQueries() {
+	public List<@Valid NamedIssueQuery> getNamedQueries() {
 		return namedQueries;
 	}
 
@@ -88,13 +93,35 @@ public class ProjectIssueSetting implements Serializable {
 		this.namedQueries = namedQueries;
 	}
 
-	@Valid
-	public Map<String, TimesheetSetting> getTimesheetSettings() {
+	public Map<String, @Valid TimesheetSetting> getTimesheetSettings() {
 		return timesheetSettings;
 	}
 
 	public void setTimesheetSettings(Map<String, TimesheetSetting> timesheetSettings) {
 		this.timesheetSettings = timesheetSettings;
+	}
+
+	@NotNull
+	public List<@Valid TransitionSpec> getTransitionSpecs() {
+		return transitionSpecs;
+	}
+
+	public void setTransitionSpecs(List<TransitionSpec> transitionSpecs) {
+		this.transitionSpecs = transitionSpecs;
+	}
+
+	@Editable(name="Branch Prefix", placeholder="Inherit from parent", topPlaceholder="No prefix", description="""
+			Optionally specify a prefix to be prepended (as a path segment) when generate issue branch. 
+			For instance with prefix <code>feature</code>, generated issue branch will be 
+			<code>feature/issue-100-some-title</code>""")
+	@BranchName
+	@Nullable
+	public String getBranchPrefix() {
+		return branchPrefix;
+	}
+
+	public void setBranchPrefix(@Nullable String branchPrefix) {
+		this.branchPrefix = branchPrefix;
 	}
 
 	public void onRenameUser(String oldName, String newName) {
@@ -158,6 +185,9 @@ public class ProjectIssueSetting implements Serializable {
 				undefinedStates.addAll(board.getUndefinedStates());
 		}
 		
+		for (TransitionSpec transition: transitionSpecs)
+			undefinedStates.addAll(transition.getUndefinedStates());
+		
 		return undefinedStates;
 	}
 
@@ -178,6 +208,8 @@ public class ProjectIssueSetting implements Serializable {
 			for (BoardSpec board: boardSpecs) 
 				undefinedFields.addAll(board.getUndefinedFields());
 		}
+		for (TransitionSpec transition: transitionSpecs)
+			undefinedFields.addAll(transition.getUndefinedFields());
 		return undefinedFields;
 	}
 
@@ -189,6 +221,8 @@ public class ProjectIssueSetting implements Serializable {
 			for (BoardSpec board: boardSpecs)
 				undefinedFieldValues.addAll(board.getUndefinedFieldValues());
 		}
+		for (TransitionSpec transition: transitionSpecs)
+			undefinedFieldValues.addAll(transition.getUndefinedFieldValues());
 		return undefinedFieldValues;
 	}
 	
@@ -199,6 +233,11 @@ public class ProjectIssueSetting implements Serializable {
 		if (boardSpecs != null) {
 			for (BoardSpec board: boardSpecs)
 				board.fixUndefinedStates(resolutions);
+		}
+		
+		for (Iterator<TransitionSpec> it = transitionSpecs.iterator(); it.hasNext();) {
+			if (!it.next().fixUndefinedStates(resolutions))
+				it.remove();
 		}
 	}
 	
@@ -216,6 +255,11 @@ public class ProjectIssueSetting implements Serializable {
 		
 		if (boardSpecs != null) 
 			boardSpecs.removeIf(boardSpec -> !boardSpec.fixUndefinedFields(resolutions));		
+		
+		for (Iterator<TransitionSpec> it = transitionSpecs.iterator(); it.hasNext();) {
+			if (!it.next().fixUndefinedFields(resolutions))
+				it.remove();
+		}
 	}	
 	
 	public void fixUndefinedFieldValues(Map<String, UndefinedFieldValuesResolution> resolutions) {
@@ -230,6 +274,11 @@ public class ProjectIssueSetting implements Serializable {
 				}
 			}
 		}
+		
+		for (Iterator<TransitionSpec> it = transitionSpecs.iterator(); it.hasNext();) {
+			if (!it.next().fixUndefinedFieldValues(resolutions))
+				it.remove();
+		}
 	}
-	
+
 }

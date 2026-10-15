@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.jspecify.annotations.Nullable;
+import jakarta.inject.Inject;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
@@ -34,21 +34,16 @@ import org.apache.wicket.model.Model;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.eclipse.jgit.lib.ObjectId;
+import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Lists;
 
 import io.onedev.commons.utils.PlanarRange;
-import io.onedev.server.OneDev;
 import io.onedev.server.ai.ChatTool;
-import io.onedev.server.ai.ChatToolAware;
 import io.onedev.server.codequality.CodeProblem;
-import io.onedev.server.codequality.CodeProblemContribution;
+import io.onedev.server.codequality.CoverageStats;
 import io.onedev.server.codequality.CoverageStatus;
-import io.onedev.server.codequality.LineCoverageContribution;
-import io.onedev.server.service.CodeCommentService;
-import io.onedev.server.service.CodeCommentReplyService;
-import io.onedev.server.service.CodeCommentStatusChangeService;
-import io.onedev.server.service.PullRequestService;
+import io.onedev.server.codequality.ProblemReport;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.GitService;
 import io.onedev.server.model.Build;
@@ -63,6 +58,10 @@ import io.onedev.server.search.commit.CommitQuery;
 import io.onedev.server.search.commit.Revision;
 import io.onedev.server.search.commit.RevisionCriteria;
 import io.onedev.server.security.SecurityUtils;
+import io.onedev.server.service.CodeCommentReplyService;
+import io.onedev.server.service.CodeCommentService;
+import io.onedev.server.service.CodeCommentStatusChangeService;
+import io.onedev.server.service.PullRequestService;
 import io.onedev.server.util.ProjectAndBranch;
 import io.onedev.server.util.ProjectAndRevision;
 import io.onedev.server.util.diff.WhitespaceOption;
@@ -76,12 +75,12 @@ import io.onedev.server.web.component.tabbable.Tab;
 import io.onedev.server.web.component.tabbable.Tabbable;
 import io.onedev.server.web.page.project.ProjectPage;
 import io.onedev.server.web.page.project.commits.CommitDetailPage;
-import io.onedev.server.web.page.project.dashboard.ProjectDashboardPage;
+import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.page.project.pullrequests.create.NewPullRequestPage;
 import io.onedev.server.web.page.project.pullrequests.detail.activities.PullRequestActivitiesPage;
 import io.onedev.server.web.util.EditParamsAware;
 
-public class RevisionComparePage extends ProjectPage implements RevisionAnnotationSupport, EditParamsAware, ChatToolAware {
+public class RevisionComparePage extends ProjectPage implements RevisionAnnotationSupport, EditParamsAware {
 
 	public enum TabPanel {
 		COMMITS, 
@@ -120,6 +119,21 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	private static final String TABS_ID = "tabs";
 	
 	private static final String TAB_PANEL_ID = "tabPanel";
+
+	@Inject
+	private GitService gitService;
+
+	@Inject
+	private CodeCommentService codeCommentService;
+
+	@Inject
+	private PullRequestService pullRequestService;
+
+	@Inject
+	private CodeCommentReplyService codeCommentReplyService;
+
+	@Inject
+	private CodeCommentStatusChangeService codeCommentStatusChangeService;
 	
 	private final IModel<PullRequest> requestModel;
 	
@@ -128,8 +142,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 
 				@Override
 				protected Collection<CodeComment> load() {
-					CodeCommentService manager = OneDev.getInstance(CodeCommentService.class);
-					return manager.query(projectModel.getObject(),
+					return codeCommentService.query(projectModel.getObject(),
 							state.compareWithMergeBase ? mergeBase : leftCommitId, rightCommitId);
 				}
 
@@ -251,7 +264,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				if (state.leftSide.getBranch() != null && state.rightSide.getBranch() != null) {
 					ProjectAndBranch left = new ProjectAndBranch(state.leftSide.toString());
 					ProjectAndBranch right = new ProjectAndBranch(state.rightSide.toString());
-					return OneDev.getInstance(PullRequestService.class).findEffective(left, right);
+					return pullRequestService.findEffective(left, right);
 				} else {
 					return null;
 				}
@@ -260,16 +273,12 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		};
 
 		if (leftCommitId != null && rightCommitId != null) {
-			mergeBase = getGitService().getMergeBase(
+			mergeBase = gitService.getMergeBase(
 					state.rightSide.getProject(), rightCommitId,
 					state.leftSide.getProject(), leftCommitId);
 		}
 	}
-	
-	private GitService getGitService() {
-		return OneDev.getInstance(GitService.class);
-	}
-	
+		
 	@Override
 	protected void onInitialize() {
 		super.onInitialize();
@@ -571,7 +580,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				@Override
 				public void setObject(String object) {
 					state.blameFile = object;
-					pushState(RequestCycle.get().find(AjaxRequestTarget.class));
+					pushState(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null));
 				}
 				
 			};
@@ -590,7 +599,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				@Override
 				public void setObject(String object) {
 					state.pathFilter = object;
-					pushState(RequestCycle.get().find(AjaxRequestTarget.class));
+					pushState(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null));
 				}
 				
 			};
@@ -608,7 +617,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				@Override
 				public void setObject(WhitespaceOption object) {
 					state.whitespaceOption = object;
-					pushState(RequestCycle.get().find(AjaxRequestTarget.class));
+					pushState(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null));
 				}
 
 			};
@@ -646,7 +655,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				@Override
 				public void setObject(String object) {
 					state.commitQuery = object;
-					pushState(RequestCycle.get().find(AjaxRequestTarget.class));
+					pushState(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null));
 				}
 				
 			}) {
@@ -771,7 +780,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	@Override
 	public CodeComment getOpenComment() {
 		if (state.commentId != null)
-			return OneDev.getInstance(CodeCommentService.class).load(state.commentId);
+			return codeCommentService.load(state.commentId);
 		else
 			return null;
 	}
@@ -817,22 +826,22 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	@Override
 	public void onSaveComment(CodeComment comment) {
 		if (comment.isNew())
-			OneDev.getInstance(CodeCommentService.class).create(comment);
+			codeCommentService.create(comment);
 		else
-			OneDev.getInstance(CodeCommentService.class).update(comment);
+			codeCommentService.update(comment);
 	}
 	
 	@Override
 	public void onSaveCommentReply(CodeCommentReply reply) {
 		if (reply.isNew())
-			OneDev.getInstance(CodeCommentReplyService.class).create(reply);
+			codeCommentReplyService.create(reply);
 		else
-			OneDev.getInstance(CodeCommentReplyService.class).update(reply);
+			codeCommentReplyService.update(reply);
 	}
 
 	@Override
 	public void onSaveCommentStatusChange(CodeCommentStatusChange change, String note) {
-		OneDev.getInstance(CodeCommentStatusChangeService.class).create(change, note);
+		codeCommentStatusChangeService.create(change, note);
 	}
 	
 	@Override
@@ -894,8 +903,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		Set<CodeProblem> problems = new HashSet<>();
 		ObjectId oldCommitId = state.compareWithMergeBase?mergeBase:leftCommitId;
 		for (Build build: state.leftSide.getProject().getBuilds(oldCommitId)) {
-			for (CodeProblemContribution contribution: OneDev.getExtensions(CodeProblemContribution.class))
-				problems.addAll(contribution.getCodeProblems(build, blobPath, null));
+			problems.addAll(ProblemReport.getCodeProblems(build, blobPath, null));
 		}
 		return problems;
 	}
@@ -904,8 +912,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	public Collection<CodeProblem> getNewProblems(String blobPath) {
 		Set<CodeProblem> problems = new HashSet<>();
 		for (Build build: state.rightSide.getProject().getBuilds(rightCommitId)) {
-			for (CodeProblemContribution contribution: OneDev.getExtensions(CodeProblemContribution.class))
-				problems.addAll(contribution.getCodeProblems(build, blobPath, null));
+			problems.addAll(ProblemReport.getCodeProblems(build, blobPath, null));
 		}
 		return problems;
 	}
@@ -915,11 +922,9 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		Map<Integer, CoverageStatus> coverages = new HashMap<>();
 		ObjectId oldCommitId = state.compareWithMergeBase?mergeBase:leftCommitId;
 		for (Build build: state.leftSide.getProject().getBuilds(oldCommitId)) {
-			for (LineCoverageContribution contribution: OneDev.getExtensions(LineCoverageContribution.class)) {
-				contribution.getLineCoverages(build, blobPath, null).forEach((key, value) -> {
-					coverages.merge(key, value, (v1, v2) -> v1.mergeWith(v2));
-				});
-			}
+			CoverageStats.getLineCoverages(build, blobPath, null).forEach((key, value) -> {
+				coverages.merge(key, value, (v1, v2) -> v1.mergeWith(v2));
+			});
 		}
 		return coverages;
 	}
@@ -928,11 +933,9 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	public Map<Integer, CoverageStatus> getNewCoverages(String blobPath) {
 		Map<Integer, CoverageStatus> coverages = new HashMap<>();
 		for (Build build: state.rightSide.getProject().getBuilds(rightCommitId)) {
-			for (LineCoverageContribution contribution: OneDev.getExtensions(LineCoverageContribution.class)) {
-				contribution.getLineCoverages(build, blobPath, null).forEach((key, value) -> {
-					coverages.merge(key, value, (v1, v2) -> v1.mergeWith(v2));
-				});
-			}
+			CoverageStats.getLineCoverages(build, blobPath, null).forEach((key, value) -> {
+				coverages.merge(key, value, (v1, v2) -> v1.mergeWith(v2));
+			});
 		}
 		return coverages;
 	}
@@ -947,19 +950,19 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		if (project.isCodeManagement() && SecurityUtils.canReadCode(project)) 
 			return new ViewStateAwarePageLink<Void>(componentId, RevisionComparePage.class, RevisionComparePage.paramsOf(project));
 		else
-			return new ViewStateAwarePageLink<Void>(componentId, ProjectDashboardPage.class, ProjectDashboardPage.paramsOf(project.getId()));
+			return new ViewStateAwarePageLink<Void>(componentId, ProjectOverviewPage.class, ProjectOverviewPage.paramsOf(project.getId()));
 	}
 
 	@Override
 	public List<ChatTool> getChatTools() {
+		var tools = super.getChatTools();
 		if (mergeBase != null) {
 			var projectId = getProject().getId();
 			var oldCommitId = state.compareWithMergeBase?mergeBase:state.leftSide.getCommit().copy();
 			var newCommitId = state.rightSide.getCommit().copy();
-			return wrapForChat(getDiffTools(projectId, oldCommitId, newCommitId, null));
-		} else {
-			return new ArrayList<>();
+			tools.addAll(wrapForChat(getDiffTools(projectId, oldCommitId, newCommitId, null)));
 		}
+		return tools;
 	}
 	
 }

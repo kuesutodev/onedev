@@ -4,6 +4,7 @@ import static io.onedev.server.web.translation.Translation._T;
 
 import java.util.List;
 
+import org.apache.commons.lang3.SerializationUtils;
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
@@ -12,7 +13,7 @@ import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.panel.Fragment;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import org.apache.wicket.model.IModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
 import io.onedev.server.data.migration.VersionedXmlDoc;
@@ -37,7 +38,7 @@ public class TagProtectionsPage extends ProjectSettingPage {
 		container = new WebMarkupContainer("tagProtectionSetting");
 		container.setOutputMarkupId(true);
 		add(container);
-		container.add(new ListView<>("protections", new AbstractReadOnlyModel<List<TagProtection>>() {
+		container.add(new ListView<>("protections", new IModel<List<TagProtection>>() {
 
 			@Override
 			public List<TagProtection> getObject() {
@@ -69,6 +70,11 @@ public class TagProtectionsPage extends ProjectSettingPage {
 					}
 
 					@Override
+					protected void onCopy(AjaxRequestTarget target) {
+						showNewProtectionEditor(target, SerializationUtils.clone(item.getModelObject()));
+					}
+
+					@Override
 					protected void onCancel(AjaxRequestTarget target) {
 						target.add(container);
 					}
@@ -92,7 +98,7 @@ public class TagProtectionsPage extends ProjectSettingPage {
 				target.add(container);
 			}
 			
-		}.items("li.protection").handle(".card-header"));
+		}.items("li.protection").handle(".drag-indicator"));
 		
 		container.add(newAddNewFrag());
 	}
@@ -103,35 +109,41 @@ public class TagProtectionsPage extends ProjectSettingPage {
 
 			@Override
 			public void onClick(AjaxRequestTarget target) {
-				Fragment fragment = new Fragment("newProtection", "editNewFrag", getPage());
-				fragment.setOutputMarkupId(true);
-				fragment.add(new TagProtectionEditPanel("editor", new TagProtection()) {
-
-					@Override
-					protected void onSave(AjaxRequestTarget target, TagProtection protection) {
-						getProject().getTagProtections().add(protection);
-						var newAuditContent = VersionedXmlDoc.fromBean(protection).toXML();
-						getProjectService().update(getProject());
-						auditService.audit(getProject(), "added tag protection rule", null, newAuditContent);
-						container.replace(newAddNewFrag());
-						target.add(container);
-					}
-
-					@Override
-					protected void onCancel(AjaxRequestTarget target) {
-						Component newAddNewFrag = newAddNewFrag();
-						container.replace(newAddNewFrag);
-						target.add(newAddNewFrag);
-					}
-					
-				});
-				container.replace(fragment);
-				target.add(fragment);
+				showNewProtectionEditor(target, new TagProtection());
 			}
 			
 		});
 		fragment.setOutputMarkupId(true);
 		return fragment;
+	}
+
+	private void showNewProtectionEditor(AjaxRequestTarget target, TagProtection protection) {
+		Fragment fragment = new Fragment("newProtection", "editNewFrag", getPage());
+		fragment.setOutputMarkupId(true);
+		fragment.add(new TagProtectionEditPanel("editor", protection) {
+
+			@Override
+			protected void onSave(AjaxRequestTarget target, TagProtection protection) {
+				getProject().getTagProtections().add(protection);
+				var newAuditContent = VersionedXmlDoc.fromBean(protection).toXML();
+				getProjectService().update(getProject());
+				auditService.audit(getProject(), "added tag protection rule", null, newAuditContent);
+				container.replace(newAddNewFrag());
+				target.add(container);
+			}
+
+			@Override
+			protected void onCancel(AjaxRequestTarget target) {
+				Component newAddNewFrag = newAddNewFrag();
+				container.replace(newAddNewFrag);
+				target.add(newAddNewFrag);
+			}
+			
+		});
+		container.replace(fragment);
+		target.add(fragment);
+		if (protection.getTags() != null)
+			target.appendJavaScript(String.format("$('#%s')[0].scrollIntoView();", fragment.getMarkupId()));
 	}
 
 	@Override

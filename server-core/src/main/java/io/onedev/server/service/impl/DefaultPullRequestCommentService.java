@@ -5,23 +5,27 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
+
+import io.onedev.server.persistence.dao.Restrictions;
 
 import com.google.common.base.Preconditions;
 
 import io.onedev.server.event.ListenerRegistry;
 import io.onedev.server.event.project.pullrequest.PullRequestCommentCreated;
 import io.onedev.server.event.project.pullrequest.PullRequestCommentEdited;
+import io.onedev.server.model.PullRequest;
 import io.onedev.server.model.PullRequestChange;
 import io.onedev.server.model.PullRequestComment;
 import io.onedev.server.model.User;
 import io.onedev.server.model.support.pullrequest.changedata.PullRequestCommentRemovedData;
 import io.onedev.server.persistence.annotation.Transactional;
+import io.onedev.server.persistence.dao.EntityCriteria;
 import io.onedev.server.service.PullRequestChangeService;
 import io.onedev.server.service.PullRequestCommentService;
 
@@ -53,14 +57,25 @@ public class DefaultPullRequestCommentService extends BaseEntityService<PullRequ
 	public void create(PullRequestComment comment) {
 		create(comment, new ArrayList<>());
 	}
+
+	@Transactional
+	@Override
+	public void create(User user, PullRequest request, String content) {
+		var comment = new PullRequestComment();
+		comment.setRequest(request);
+		comment.setContent(content);
+		comment.setUser(user);
+		comment.setDate(new Date());
+		create(comment);
+	}
 	
 	@Transactional
 	@Override
-	public void create(PullRequestComment comment, Collection<String> notifiedEmailAddresses) {
+	public void create(PullRequestComment comment, Collection<String> listeningEmailAddresses) {
 		Preconditions.checkState(comment.isNew());
 		dao.persist(comment);
 		comment.getRequest().setCommentCount(comment.getRequest().getCommentCount()+1);
-		listenerRegistry.post(new PullRequestCommentCreated(comment, notifiedEmailAddresses));
+		listenerRegistry.post(new PullRequestCommentCreated(comment, listeningEmailAddresses));
 	}
 
 	@Transactional
@@ -69,6 +84,14 @@ public class DefaultPullRequestCommentService extends BaseEntityService<PullRequ
 		Preconditions.checkState(!comment.isNew());
 		dao.persist(comment);
 		listenerRegistry.post(new PullRequestCommentEdited(comment));
+	}
+
+	@Override
+	public PullRequestComment findByMessageId(String messageId) {
+		EntityCriteria<PullRequestComment> criteria = newCriteria();
+		criteria.add(Restrictions.eq(PullRequestComment.PROP_MESSAGE_ID, messageId));
+		criteria.setCacheable(true);
+		return find(criteria);
 	}
 
 	@Override

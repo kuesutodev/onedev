@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -39,7 +39,6 @@ import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.link.ResourceLink;
 import org.apache.wicket.markup.html.panel.Fragment;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.IRequestParameters;
@@ -66,13 +65,12 @@ import io.onedev.commons.utils.ExplicitException;
 import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.PlanarRange;
 import io.onedev.server.ai.ChatTool;
-import io.onedev.server.ai.ChatToolAware;
-import io.onedev.server.ai.tools.GetFileContent;
-import io.onedev.server.ai.tools.GetFilesAndSubfolders;
-import io.onedev.server.ai.tools.GetRootFilesAndFolders;
-import io.onedev.server.ai.tools.QueryCodeSnippets;
-import io.onedev.server.ai.tools.QueryFilePaths;
-import io.onedev.server.ai.tools.QuerySymbolDefinitions;
+import io.onedev.server.ai.tools.code.GetFileContent;
+import io.onedev.server.ai.tools.code.GetFilesAndSubfolders;
+import io.onedev.server.ai.tools.code.GetRootFilesAndFolders;
+import io.onedev.server.ai.tools.code.QueryCodeSnippets;
+import io.onedev.server.ai.tools.code.QueryFilePaths;
+import io.onedev.server.ai.tools.code.QuerySymbolDefinitions;
 import io.onedev.server.buildspec.BuildSpec;
 import io.onedev.server.event.project.CommitIndexed;
 import io.onedev.server.git.Blob;
@@ -119,6 +117,7 @@ import io.onedev.server.web.component.menu.MenuLink;
 import io.onedev.server.web.component.modal.ModalLink;
 import io.onedev.server.web.component.modal.ModalPanel;
 import io.onedev.server.web.component.revision.RevisionPicker;
+import io.onedev.server.web.component.workspace.speclist.WorkspaceSpecListPanel;
 import io.onedev.server.web.page.project.ProjectPage;
 import io.onedev.server.web.page.project.blob.navigator.BlobNavigator;
 import io.onedev.server.web.page.project.blob.render.BlobRenderContext;
@@ -135,14 +134,15 @@ import io.onedev.server.web.page.project.blob.search.advanced.AdvancedSearchPane
 import io.onedev.server.web.page.project.blob.search.quick.QuickSearchPanel;
 import io.onedev.server.web.page.project.blob.search.result.SearchResultPanel;
 import io.onedev.server.web.page.project.commits.ProjectCommitsPage;
-import io.onedev.server.web.page.project.dashboard.ProjectDashboardPage;
+import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.resource.RawBlobResource;
 import io.onedev.server.web.resource.RawBlobResourceReference;
 import io.onedev.server.web.upload.FileUpload;
 import io.onedev.server.web.util.EditParamsAware;
+import io.onedev.server.web.util.WicketUtils;
 
 public class ProjectBlobPage extends ProjectPage implements BlobRenderContext, 
-		EditParamsAware, JobAuthorizationContextAware, ChatToolAware, ProjectScopedCommitAware {
+		EditParamsAware, JobAuthorizationContextAware, ProjectScopedCommitAware {
 
 	private static final String PARAM_INITIAL_NEW_PATH = "initial-new-path";
 	
@@ -192,7 +192,7 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 
 	@Inject
 	private SettingService settingService;
-	
+
 	@Inject
 	private PullRequestService pullRequestService;
 
@@ -262,7 +262,8 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 		
 		if (params.get(PARAM_RAW).toBoolean(false)) {
 			RequestCycle.get().scheduleRequestHandlerAfterCurrent(
-					new ResourceReferenceRequestHandler(new RawBlobResourceReference(), getPageParameters()));
+					new ResourceReferenceRequestHandler(new RawBlobResourceReference(),
+							RawBlobResource.paramsOf(getProject(), getBlobIdent())));
 		}
 	}
 	
@@ -271,8 +272,9 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 		super.onInitialize();
 
 		newRevisionPicker(null);
-		newCommitStatus(null);
-		newBlobNavigator(null);
+		newCommitStatusLink(null);
+		newWorkspacesLink(null);
+		newBlobNavigator(null);		
 		newBlobOperations(null);
 		
 		add(revisionIndexing = new WebMarkupContainer("revisionIndexing") {
@@ -281,7 +283,8 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 			protected void onConfigure() {
 				super.onConfigure();
 
-				if (resolvedRevision != null) {
+				if (resolvedRevision != null && !WicketUtils.isBot()
+						&& (!getProject().findRequireLoginForAutoIndexing() || SecurityUtils.getAuthUser() != null)) {
 					RevCommit commit = getProject().getRevCommit(resolvedRevision, true);
 					if (!codeIndexService.isIndexed(getProject().getId(), commit)) {
 						codeIndexService.indexAsync(getProject().getId(), commit);
@@ -486,7 +489,17 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 
 							@Override
 							protected Component newContent(String id, ModalPanel modal) {
-								return new BlobUploadPanel(id, ProjectBlobPage.this) {
+								return new BlobUploadPanel(id, getDirectory()) {
+
+									@Override
+									protected Project getProject() {
+										return ProjectBlobPage.this.getProject();
+									}
+
+									@Override
+									protected ObjectId uploadFiles(FileUpload upload, String directory, String commitMessage) {
+										return ProjectBlobPage.this.uploadFiles(upload, directory, commitMessage);
+									}
 
 									@Override
 									public void onCancel(AjaxRequestTarget target) {
@@ -697,7 +710,7 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 	}
 
 	private QuickSearchPanel newQuickSearchPanel(String id, ModalPanel modal) {
-		return new QuickSearchPanel(id, projectModel, new AbstractReadOnlyModel<String>() {
+		return new QuickSearchPanel(id, projectModel, new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -739,7 +752,7 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 		 */
 		advancedSearchPanelModal = modal;
 		if (advancedSearchPanel == null) {
-			advancedSearchPanel = new AdvancedSearchPanel(id, projectModel, new AbstractReadOnlyModel<String>() {
+			advancedSearchPanel = new AdvancedSearchPanel(id, projectModel, new IModel<String>() {
 	
 				@Override
 				public String getObject() {
@@ -901,10 +914,10 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 		replaceState(target, url.toString(), state);
 	}
 	
-	private void newCommitStatus(@Nullable AjaxRequestTarget target) {
-		Component commitStatus;
+	private void newCommitStatusLink(@Nullable AjaxRequestTarget target) {
+		Component commitStatusLink;
 		if (resolvedRevision != null) {
-			commitStatus = new CommitStatusLink("buildStatus", resolvedRevision, getRefName()) {
+			commitStatusLink = new CommitStatusLink("buildStatus", resolvedRevision, getRefName()) {
 
 				@Override
 				protected Project getProject() {
@@ -915,22 +928,78 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 				protected PullRequest getPullRequest() {
 					return null;
 				}
+
+				@Override
+				protected ObjectId getSeenBranchTip(String branch) {
+					var refName = getRefName();
+					if (refName != null && GitUtils.ref2branch(refName) != null)
+						return resolvedRevision;
+					else
+						return null;
+				}
 				
 			};
 		} else {
-			commitStatus = new WebMarkupContainer("buildStatus").add(AttributeAppender.append("class", "d-none"));
+			commitStatusLink = new WebMarkupContainer("buildStatus").add(AttributeAppender.append("class", "d-none"));
 		}
 		
-		commitStatus.setOutputMarkupPlaceholderTag(true);
+		commitStatusLink.setOutputMarkupPlaceholderTag(true);
 		
 		if (target != null) {
-			replace(commitStatus);
-			target.add(commitStatus);
+			replace(commitStatusLink);
+			target.add(commitStatusLink);
 		} else {
-			add(commitStatus);
+			add(commitStatusLink);
 		}
 	}
 	
+	private void newWorkspacesLink(@Nullable AjaxRequestTarget target) {
+		var workspacesLink = new DropdownLink("workspaces") {
+
+			@Override
+			protected Component newContent(String id, FloatingPanel dropdown) {
+				var refName = getRefName();
+				var branch = refName != null ? GitUtils.ref2branch(refName) : null;
+				return new WorkspaceSpecListPanel(id) {
+
+					@Override
+					protected Project getProject() {
+						return ProjectBlobPage.this.getProject();
+					}
+
+					@Override
+					protected String getBranch() {
+						return branch;
+					}
+
+					@Override
+					protected ObjectId getCommitId() {
+						return Preconditions.checkNotNull(ProjectBlobPage.this.getCommit()).copy();
+					}
+
+				};
+			}
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(state.blobIdent.revision != null 
+						&& SecurityUtils.canCreateWorkspaces(getProject())
+						&& !getProject().getHierarchyWorkspaceSpecs().isEmpty());
+			}
+
+		};
+
+		workspacesLink.setOutputMarkupPlaceholderTag(true);
+
+		if (target != null) {
+			replace(workspacesLink);
+			target.add(workspacesLink);
+		} else {
+			add(workspacesLink);
+		}
+	}
+
 	private void newBuildSupportNote(@Nullable AjaxRequestTarget target) {
 		Component buildSupportNote = new WebMarkupContainer("buildSupportNote") {
 
@@ -1065,7 +1134,8 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 		resolvedRevision = getProject().getRevCommit(state.blobIdent.revision, true).copy();
 		
 		newRevisionPicker(target);
-		newCommitStatus(target);
+		newCommitStatusLink(target);
+		newWorkspacesLink(target);
 		target.add(revisionIndexing);
 		newBlobNavigator(target);
 		newBlobOperations(target);
@@ -1260,6 +1330,7 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 			state.requestId = null;
 			newSearchResult(target, null);
 			onResolvedRevisionChange(target);
+			newWorkspacesLink(target);
 			resizeWindow(target);
 		} else if (!Objects.equal(state.blobIdent.path, blobIdent.path)) {
 			state.blobIdent.path = blobIdent.path;
@@ -1546,15 +1617,8 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 	public ObjectId uploadFiles(FileUpload upload, String directory, String commitMessage) {
 		Map<String, BlobContent> newBlobs = new HashMap<>();
 		
-		String parentPath = getDirectory();
-		
-		if (directory != null) { 
-			if (parentPath != null)
-				parentPath += "/" + directory;
-			else
-				parentPath = directory;
-		}
-		
+		String parentPath = directory;
+
 		User user = Preconditions.checkNotNull(SecurityUtils.getAuthUser());
 		BlobIdent blobIdent = getBlobIdent();
 		
@@ -1563,6 +1627,9 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 			String blobPath = FilenameUtils.sanitizeFileName(FileUpload.getFileName(item));
 			if (parentPath != null)
 				blobPath = parentPath + "/" + blobPath;
+			blobPath = GitUtils.normalizePath(blobPath);
+			if (blobPath == null)
+				throw new BlobEditException("Invalid upload path");
 			var blobType = FileExtension.getExtension(blobPath);
 
 			var disallowedFileTypes = getProject().getBranchProtection(blobIdent.revision, user).getDisallowedFileTypes();
@@ -1577,7 +1644,7 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 			else if (getProject().isCommitSignatureRequiredButNoSigningKey(user, blobIdent.revision)) 
 				signRequired = true;
 			
-			BlobContent blobContent = new BlobContent(item.get(), FileMode.REGULAR_FILE.getBits());
+			BlobContent blobContent = new BlobContent(FileUpload.readBytes(item), FileMode.REGULAR_FILE.getBits());
 			newBlobs.put(blobPath, blobContent);
 		}
 
@@ -1672,119 +1739,98 @@ public class ProjectBlobPage extends ProjectPage implements BlobRenderContext,
 		if (project.isCodeManagement() && SecurityUtils.canReadCode(project)) {
 			return new ViewStateAwarePageLink<Void>(componentId, ProjectBlobPage.class, ProjectBlobPage.paramsOf(project));
 		} else {
-			return new ViewStateAwarePageLink<Void>(componentId, ProjectDashboardPage.class, 
-					ProjectDashboardPage.paramsOf(project.getId()));
+			return new ViewStateAwarePageLink<Void>(componentId, ProjectOverviewPage.class, 
+					ProjectOverviewPage.paramsOf(project.getId()));
 		}
 	}
 	
 	@Override
 	public List<ChatTool> getChatTools() {
+		var tools = super.getChatTools();
 		if (getCommit() != null) {
-			var projectId = getProject().getId();		
+			var projectId = getProject().getId();
 			var commitId = getCommit().copy();
-	
-			return List.of(
-				wrapForChat(new GetRootFilesAndFolders() {
-					
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected ObjectId getCommitId() {
-						return commitId;
-					}
-	
-				}), 
-				wrapForChat(new GetFilesAndSubfolders() {
-					
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected ObjectId getCommitId() {
-						return commitId;
-					}
-	
-				}), 
-				wrapForChat(new GetFileContent(false) {
-	
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected ObjectId getCommitId(boolean oldRevision) {
-						return commitId;
-					}
-	
-				}), 
-				wrapForChat(new QuerySymbolDefinitions(false) {
-	
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected ObjectId getCommitId(boolean oldRevision) {
-						return commitId;
-					}
-	
-				}),
-				wrapForChat(new QueryCodeSnippets(false) {
-	
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected ObjectId getCommitId(boolean oldRevision) {
-						return commitId;
-					}
-	
-				}),
-				wrapForChat(new QueryFilePaths() {
-					
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected ObjectId getCommitId() {
-						return commitId;
-					}
-	
-				})
-				/* 
-				wrapForChat(new AddCodeComment(false) {
-				
-					@Override
-					protected Long getProjectId() {
-						return projectId;
-					}
-					
-					@Override
-					protected Long getPullRequestId() {
-						return null;
-					}
-					
-					@Override
-					protected ObjectId getCommitId(boolean oldRevision) {
-						return commitId;
-					}
-				})
-				*/
-			);	
-		} else {
-			return List.of();
+
+			tools.add(wrapForChat(new GetRootFilesAndFolders() {
+
+				@Override
+				protected Long getProjectId() {
+					return projectId;
+				}
+
+				@Override
+				protected ObjectId getCommitId() {
+					return commitId;
+				}
+
+			}));
+			tools.add(wrapForChat(new GetFilesAndSubfolders() {
+
+				@Override
+				protected Long getProjectId() {
+					return projectId;
+				}
+
+				@Override
+				protected ObjectId getCommitId() {
+					return commitId;
+				}
+
+			}));
+			tools.add(wrapForChat(new GetFileContent(false) {
+
+				@Override
+				protected Long getProjectId() {
+					return projectId;
+				}
+
+				@Override
+				protected ObjectId getCommitId(boolean oldRevision) {
+					return commitId;
+				}
+
+			}));
+			tools.add(wrapForChat(new QuerySymbolDefinitions(false) {
+
+				@Override
+				protected Long getProjectId() {
+					return projectId;
+				}
+
+				@Override
+				protected ObjectId getCommitId(boolean oldRevision) {
+					return commitId;
+				}
+
+			}));
+			tools.add(wrapForChat(new QueryCodeSnippets(false) {
+
+				@Override
+				protected Long getProjectId() {
+					return projectId;
+				}
+
+				@Override
+				protected ObjectId getCommitId(boolean oldRevision) {
+					return commitId;
+				}
+
+			}));
+			tools.add(wrapForChat(new QueryFilePaths() {
+
+				@Override
+				protected Long getProjectId() {
+					return projectId;
+				}
+
+				@Override
+				protected ObjectId getCommitId() {
+					return commitId;
+				}
+
+			}));
 		}
+		return tools;
 	}
 
 	@Override

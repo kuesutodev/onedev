@@ -3,29 +3,35 @@ package io.onedev.server.model;
 import static io.onedev.server.model.User.PROP_FULL_NAME;
 import static io.onedev.server.model.User.PROP_NAME;
 import static io.onedev.server.model.User.Type.AI;
-import static io.onedev.server.model.User.Type.SERVICE;
 import static io.onedev.server.security.SecurityUtils.asPrincipals;
 import static io.onedev.server.security.SecurityUtils.asUserPrincipal;
 import static io.onedev.server.security.SecurityUtils.isAdministrator;
 
+import java.io.UnsupportedEncodingException;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.Stack;
 import java.util.stream.Collectors;
 
-import javax.persistence.CascadeType;
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.Index;
-import javax.persistence.Lob;
-import javax.persistence.OneToMany;
-import javax.persistence.Table;
-import javax.validation.constraints.NotEmpty;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
+import jakarta.persistence.Lob;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotEmpty;
 
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.subject.PrincipalCollection;
@@ -38,7 +44,6 @@ import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.common.base.MoreObjects;
 
-import edu.emory.mathcs.backport.java.util.Collections;
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
 import io.onedev.server.annotation.DependsOn;
@@ -53,6 +58,7 @@ import io.onedev.server.model.support.build.NamedBuildQuery;
 import io.onedev.server.model.support.issue.NamedIssueQuery;
 import io.onedev.server.model.support.pack.NamedPackQuery;
 import io.onedev.server.model.support.pullrequest.NamedPullRequestQuery;
+import io.onedev.server.model.support.workspace.NamedWorkspaceQuery;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.EmailAddressService;
 import io.onedev.server.service.SettingService;
@@ -60,6 +66,7 @@ import io.onedev.server.service.UserService;
 import io.onedev.server.util.facade.UserFacade;
 import io.onedev.server.util.watch.QuerySubscriptionSupport;
 import io.onedev.server.util.watch.QueryWatchSupport;
+import io.onedev.server.exception.NotAcceptableException;
 
 @Entity
 @Table(indexes={@Index(columnList=PROP_NAME), @Index(columnList=PROP_FULL_NAME)})
@@ -78,10 +85,6 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	public static final Long ROOT_ID = 1L;
 	
 	public static final String SYSTEM_NAME = "OneDev";
-	
-	public static final String SYSTEM_EMAIL_ADDRESS = "system@onedev";
-
-	public static final String AI_EMAIL_ADDRESS = "ai@onedev";
 	
 	public static final String UNKNOWN_NAME = "unknown";
 	
@@ -122,6 +125,9 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	private String githubUsername;
 			
 	private boolean notifyOwnEvents;
+
+	@Column(name="PRIVATE_EMAILS")
+	private boolean keepEmailAddressesPrivate;
 
 	@Lob
 	@Column(length=65535)
@@ -194,7 +200,10 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 
 	@OneToMany(mappedBy="user", cascade=CascadeType.REMOVE)
 	private Collection<PackQueryPersonalization> packQueryPersonalizations = new ArrayList<>();
-	
+
+	@OneToMany(mappedBy="user", cascade=CascadeType.REMOVE)
+	private Collection<WorkspaceQueryPersonalization> workspaceQueryPersonalizations = new ArrayList<>();
+
     @OneToMany(mappedBy="user", cascade=CascadeType.REMOVE)
     private Collection<PullRequestQueryPersonalization> pullRequestQueryPersonalizations = new ArrayList<>();
     
@@ -270,6 +279,10 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 	private Collection<Chat> userChats = new ArrayList<>();
 
+	@OneToMany(mappedBy="user", cascade=CascadeType.REMOVE)
+	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
+	private Collection<Workspace> workspaces = new ArrayList<>();
+
     @JsonIgnore
 	@Lob
 	@Column(nullable=false, length=65535)
@@ -294,7 +307,12 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	@Lob
 	@Column(nullable=false, length=65535)
 	private ArrayList<NamedPackQuery> packQueries = new ArrayList<>();
-	
+
+	@JsonIgnore
+	@Lob
+	@Column(nullable=false, length=65535)
+	private ArrayList<NamedWorkspaceQuery> workspaceQueries = new ArrayList<>();
+
     @JsonIgnore
 	@Lob
 	@Column(nullable=false, length=65535)
@@ -314,17 +332,16 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	@Lob
 	@Column(nullable=false, length=65535)
 	private LinkedHashSet<String> packQuerySubscriptions = new LinkedHashSet<>();
-	
+
+	@JsonIgnore
+	@Lob
+	@Column(nullable=false, length=65535)
+	private LinkedHashSet<String> workspaceQuerySubscriptions = new LinkedHashSet<>();
+
     private transient Collection<Group> groups;
-    
-    private transient List<EmailAddress> sortedEmailAddresses;
     
     private transient Optional<EmailAddress> primaryEmailAddress;
     
-    private transient Optional<EmailAddress> gitEmailAddress;
-
-    private transient Optional<EmailAddress> publicEmailAddress;
-
 	private transient List<User> entitledAis;
 	
 	public QueryPersonalization<NamedProjectQuery> getProjectQueryPersonalization() {
@@ -559,7 +576,55 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 
 		};
 	}
-	
+
+	public QueryPersonalization<NamedWorkspaceQuery> getWorkspaceQueryPersonalization() {
+		return new QueryPersonalization<>() {
+
+			@Override
+			public Project getProject() {
+				return null;
+			}
+
+			@Override
+			public User getUser() {
+				return User.this;
+			}
+
+			@Override
+			public ArrayList<NamedWorkspaceQuery> getQueries() {
+				return workspaceQueries;
+			}
+
+			@Override
+			public void setQueries(ArrayList<NamedWorkspaceQuery> userQueries) {
+				workspaceQueries = userQueries;
+			}
+
+			@Override
+			public QueryWatchSupport<NamedWorkspaceQuery> getQueryWatchSupport() {
+				return null;
+			}
+
+			@Override
+			public QuerySubscriptionSupport<NamedWorkspaceQuery> getQuerySubscriptionSupport() {
+				return new QuerySubscriptionSupport<>() {
+
+					@Override
+					public LinkedHashSet<String> getQuerySubscriptions() {
+						return workspaceQuerySubscriptions;
+					}
+
+				};
+			}
+
+			@Override
+			public void onUpdated() {
+				OneDev.getInstance(UserService.class).update(User.this, null);
+			}
+
+		};
+	}
+
 	@Override
     public PrincipalCollection getPrincipals() {
 		return asPrincipals(asUserPrincipal(getId()));		
@@ -683,6 +748,14 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 		this.notifyOwnEvents = sendOwnEvents;
 	}
 
+	public boolean isKeepEmailAddressesPrivate() {
+		return keepEmailAddressesPrivate;
+	}
+
+	public void setKeepEmailAddressesPrivate(boolean keepEmailAddressesPrivate) {
+		this.keepEmailAddressesPrivate = keepEmailAddressesPrivate;
+	}
+
 	public AiSetting getAiSetting() {
 		return aiSetting;
 	}
@@ -732,21 +805,12 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	}
 	
 	public PersonIdent asPerson() {
-		if (getType() == SERVICE) {
-			throw new ExplicitException("Service account does not have git identity");
-		} else if (getType() == AI) {
-			return new PersonIdent(getName(), User.AI_EMAIL_ADDRESS);
-		} else if (isUnknown()) {
+		if (isUnknown()) 
 			throw new ExplicitException("Unknown user does not have git identity");
-		} else if (isSystem()) {
-			return new PersonIdent(User.SYSTEM_NAME, User.SYSTEM_EMAIL_ADDRESS);
-		} else {
-			EmailAddress emailAddress = getGitEmailAddress();
-			if (emailAddress != null && emailAddress.isVerified())
-				return new PersonIdent(getDisplayName(), emailAddress.getValue());
-			else
-		        throw new ExplicitException("No verified email for git operations");
-		}
+		else if (isSystem())
+			return new PersonIdent(User.SYSTEM_NAME, getSystemNoreplyEmailAddress());
+		else 
+			return new PersonIdent(getDisplayName(), getGitEmailAddress().getValue());		
 	}
 	
 	public String getDisplayName() {
@@ -808,6 +872,10 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 		this.aiEntitlements = aiEntitlements;
 	}
 
+	public Collection<Workspace> getWorkspaces() {
+		return workspaces;
+	}
+
 	public Collection<IssueAuthorization> getIssueAuthorizations() {
 		return issueAuthorizations;
 	}
@@ -866,6 +934,18 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 
 	public void setEmailAddresses(Collection<EmailAddress> emailAddresses) {
 		this.emailAddresses = emailAddresses;
+	}
+
+	/**
+	 * Returns verified email address values of this user, including the noreply addresses
+	 */
+	public Set<String> getVerifiedEmailAddresses() {
+		var emails = getEmailAddresses().stream()
+				.filter(EmailAddress::isVerified)
+				.map(EmailAddress::getValue)
+				.collect(Collectors.toCollection(HashSet::new));
+		emails.add(newNoreplyEmailAddress().getValue());
+		return emails;
 	}
 
 	public Collection<GpgKey> getGpgKeys() {
@@ -994,6 +1074,14 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 
 	public void setPackQueryPersonalizations(Collection<PackQueryPersonalization> packQueryPersonalizations) {
 		this.packQueryPersonalizations = packQueryPersonalizations;
+	}
+
+	public Collection<WorkspaceQueryPersonalization> getWorkspaceQueryPersonalizations() {
+		return workspaceQueryPersonalizations;
+	}
+
+	public void setWorkspaceQueryPersonalizations(Collection<WorkspaceQueryPersonalization> workspaceQueryPersonalizations) {
+		this.workspaceQueryPersonalizations = workspaceQueryPersonalizations;
 	}
 
 	public Collection<PullRequestQueryPersonalization> getPullRequestQueryPersonalizations() {
@@ -1144,7 +1232,24 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 		}
 		return null;
 	}
-	
+
+	public ArrayList<NamedWorkspaceQuery> getWorkspaceQueries() {
+		return workspaceQueries;
+	}
+
+	public void setWorkspaceQueries(ArrayList<NamedWorkspaceQuery> workspaceQueries) {
+		this.workspaceQueries = workspaceQueries;
+	}
+
+	@Nullable
+	public NamedWorkspaceQuery getWorkspaceQuery(String name) {
+		for (var query: getWorkspaceQueries()) {
+			if (query.getName().equals(name))
+				return query;
+		}
+		return null;
+	}
+
 	public LinkedHashSet<String> getBuildQuerySubscriptions() {
 		return buildQuerySubscriptions;
 	}
@@ -1161,48 +1266,71 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 		this.packQuerySubscriptions = packQuerySubscriptions;
 	}
 
+	public LinkedHashSet<String> getWorkspaceQuerySubscriptions() {
+		return workspaceQuerySubscriptions;
+	}
+
+	public void setWorkspaceQuerySubscriptions(LinkedHashSet<String> workspaceQuerySubscriptions) {
+		this.workspaceQuerySubscriptions = workspaceQuerySubscriptions;
+	}
+
 	public boolean isEnforce2FA() {
 		return OneDev.getInstance(SettingService.class).getSecuritySetting().isEnforce2FA()
 				|| getGroups().stream().anyMatch(it->it.isEnforce2FA());
 	}
 
 	public List<EmailAddress> getSortedEmailAddresses() {
-		if (sortedEmailAddresses == null) {
-			sortedEmailAddresses = new ArrayList<>(getEmailAddresses());
-			Collections.sort(sortedEmailAddresses);
-		}
+		var sortedEmailAddresses = new ArrayList<>(getEmailAddresses());
+		Collections.sort(sortedEmailAddresses);
 		return sortedEmailAddresses;
 	}
 	
 	private EmailAddressService getEmailAddressService() {
 		return OneDev.getInstance(EmailAddressService.class);
 	}
-	
+
 	@Nullable
-	public EmailAddress getPrimaryEmailAddress() {
+	public EmailAddress getPrimaryEmailAddress() {		
 		if (primaryEmailAddress == null)
 			primaryEmailAddress = Optional.ofNullable(getEmailAddressService().findPrimary(this));
 		return primaryEmailAddress.orElse(null);
 	}
 
-	@Nullable
-	public EmailAddress getGitEmailAddress() {
-		if (gitEmailAddress == null)
-			gitEmailAddress = Optional.ofNullable(getEmailAddressService().findGit(this));
-		return gitEmailAddress.orElse(null);
+	public void cachePrimaryEmailAddress(EmailAddress primaryEmailAddress) {
+		this.primaryEmailAddress = Optional.ofNullable(primaryEmailAddress);
 	}
 
-	@Nullable
-	public EmailAddress getPublicEmailAddress() {
-		if (publicEmailAddress == null)
-			publicEmailAddress = Optional.ofNullable(getEmailAddressService().findPublic(this));
-		return publicEmailAddress.orElse(null);
+	public EmailAddress getGitEmailAddress() {
+		if (isKeepEmailAddressesPrivate() || getType() == Type.SERVICE || getType() == Type.AI) {
+			return newNoreplyEmailAddress();
+		} else {
+			var primaryEmailAddress = getPrimaryEmailAddress();
+			if (primaryEmailAddress != null && primaryEmailAddress.isVerified())
+				return primaryEmailAddress;
+			else
+				throw new NotAcceptableException("Primary email address not set or not verified for user: " + getName());
+		}
+	}
+
+	public EmailAddress newNoreplyEmailAddress() {
+		var emailAddress = new EmailAddress();
+		emailAddress.setValue(getName() + "@" + getNoreplyEmailDomain());
+		emailAddress.setOwner(this);
+		emailAddress.setVerificationCode(null);
+		return emailAddress;
+	}
+
+	public static String getNoreplyEmailDomain() {
+		return OneDev.getInstance(SettingService.class).getSystemSetting().getNoreplyEmailDomain();
+	}
+
+	public static String getSystemNoreplyEmailAddress() {
+		return User.SYSTEM_NAME.toLowerCase() + "@" + getNoreplyEmailDomain();
 	}
 
 	public void addEmailAddress(EmailAddress emailAddress) {
 		emailAddress.setOwner(this);
 		emailAddress.setPrimary(getEmailAddresses().stream().noneMatch(it->it.isPrimary()));		
-		emailAddress.setGit(getEmailAddresses().stream().noneMatch(it->it.isGit()));
 		getEmailAddresses().add(emailAddress);
 	}
 	
@@ -1242,6 +1370,37 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 		return entitledAis;
 	}
 
+	@Nullable
+	public static String getLoginName(String noReplyEmailAddress) {
+		var noreplyEmailSuffix = "@" + getNoreplyEmailDomain();
+		if (noReplyEmailAddress.toLowerCase().endsWith(noreplyEmailSuffix.toLowerCase())) 
+			return noReplyEmailAddress.substring(0, noReplyEmailAddress.length() - noreplyEmailSuffix.length());
+		else
+			return null;
+	}
+
+	public static String encodeWorkspaceDataKey(String dataKey) {
+		if (dataKey.equals(".") || dataKey.equals(".."))
+			throw new ExplicitException("Invalid workspace data key: " + dataKey);
+		try {
+			return URLEncoder.encode(dataKey, StandardCharsets.UTF_8.name());
+		} catch (UnsupportedEncodingException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	public static String decodeWorkspaceDataKey(String encodedDataKey) {
+		try {
+			return URLDecoder.decode(encodedDataKey, StandardCharsets.UTF_8.name());
+		} catch (UnsupportedEncodingException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	public static String getWorkspaceDataLockName(Long userId, String dataKey) {
+		return "workspace-data:" + userId + ":" + dataKey;
+	}
+
 	public boolean isEntitledToAi(User ai) {
 		return isAdministrator(asSubject()) 
 				|| ai.getAiSetting().isEntitleToAll() 
@@ -1250,7 +1409,8 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	}
 
 	public UserFacade getFacade() {
-		return new UserFacade(getId(), getName(), getFullName(), getType(), isDisabled(), getAiSetting().isEntitleToAll());
+		return new UserFacade(getId(), getName(), getFullName(), getType(), isDisabled(),
+				getAiSetting().isEntitleToAll(), isKeepEmailAddressesPrivate());
 	}
 	
 }

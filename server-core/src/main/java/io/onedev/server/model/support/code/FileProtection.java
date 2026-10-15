@@ -4,9 +4,9 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.validation.ConstraintValidatorContext;
+import jakarta.validation.ConstraintValidatorContext;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.commons.codeassist.InputSuggestion;
 import io.onedev.server.model.Project;
@@ -46,8 +46,9 @@ public class FileProtection implements Serializable, Validatable {
 	
 	@SuppressWarnings("unused")
 	private static List<InputSuggestion> suggestPaths(String matchWith) {
-		if (Project.get() != null)
-			return SuggestionUtils.suggestBlobs(Project.get(), matchWith);
+		var project = Project.get();
+		if (project != null && !Project.DEFAULT_ID.equals(project.getId()))
+			return SuggestionUtils.suggestBlobs(project, matchWith);
 		else
 			return new ArrayList<>();
 	}

@@ -1,13 +1,15 @@
 package io.onedev.server.buildspecmodel.inputspec.choiceinput;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.ValidationException;
-import javax.validation.Validator;
+import jakarta.validation.ValidationException;
+import jakarta.validation.Validator;
 
-import edu.emory.mathcs.backport.java.util.Collections;
+import org.jspecify.annotations.Nullable;
+
 import io.onedev.server.OneDev;
 import io.onedev.server.buildspecmodel.inputspec.choiceinput.choiceprovider.ChoiceProvider;
 import io.onedev.server.buildspecmodel.inputspec.InputSpec;
@@ -21,9 +23,10 @@ public class ChoiceInput {
 		return possibleValues;
 	}
 
-	public static String getPropertyDef(InputSpec inputSpec, Map<String, Integer> indexes, 
-			ChoiceProvider choiceProvider, DefaultValueProvider defaultValueProvider, 
-			DefaultMultiValueProvider defaultMultiValueProvider) {
+	public static String getPropertyDef(InputSpec inputSpec, 
+			Map<String, Integer> indexes, ChoiceProvider choiceProvider, 
+			@Nullable DefaultValueProvider defaultValueProvider, 
+			@Nullable DefaultMultiValueProvider defaultMultiValueProvider) {
 		int index = indexes.get(inputSpec.getName());
 		StringBuffer buffer = new StringBuffer();
 		inputSpec.appendField(buffer, index, inputSpec.isAllowMultiple()? "List<String>": "String");

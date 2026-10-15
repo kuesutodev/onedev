@@ -3,8 +3,8 @@ package io.onedev.server.model.support.build;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 import io.onedev.commons.codeassist.InputCompletion;
 import io.onedev.commons.codeassist.InputStatus;
@@ -12,6 +12,7 @@ import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.SuggestionProvider;
 import io.onedev.server.buildspec.BuildSpec;
 import io.onedev.server.buildspec.NamedElement;
+import io.onedev.server.web.util.SuggestionUtils;
 
 @Editable
 public class JobProperty implements NamedElement {
@@ -43,7 +44,7 @@ public class JobProperty implements NamedElement {
 		if (buildSpec != null) {
 			List<String> candidates = new ArrayList<>(buildSpec.getPropertyMap().keySet());
 			buildSpec.getProperties().forEach(it->candidates.remove(it.getName()));
-			return BuildSpec.suggestOverrides(candidates, status);
+			return SuggestionUtils.suggestOverrides(candidates, status);
 		}
 		return new ArrayList<>();
 	}

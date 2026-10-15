@@ -3,8 +3,8 @@ package io.onedev.server.buildspec.step;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.validation.Valid;
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.commons.codeassist.InputCompletion;
 import io.onedev.commons.codeassist.InputStatus;
@@ -13,6 +13,7 @@ import io.onedev.server.annotation.SuggestionProvider;
 import io.onedev.server.buildspec.BuildSpec;
 import io.onedev.server.buildspec.NamedElement;
 import io.onedev.server.buildspec.param.spec.ParamSpec;
+import io.onedev.server.web.util.SuggestionUtils;
 
 @Editable
 public class StepTemplate implements NamedElement {
@@ -45,14 +46,13 @@ public class StepTemplate implements NamedElement {
 		if (buildSpec != null) {
 			List<String> candidates = new ArrayList<>(buildSpec.getStepTemplateMap().keySet());
 			buildSpec.getStepTemplates().forEach(it->candidates.remove(it.getName()));
-			return BuildSpec.suggestOverrides(candidates, status);
+			return SuggestionUtils.suggestOverrides(candidates, status);
 		}
 		return new ArrayList<>();
 	}
 	
-	@Editable(order=200, description="Steps will be executed serially on same node, sharing the same <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>")
-	@Valid
-	public List<Step> getSteps() {
+	@Editable(order=200, description="Steps will be executed serially on same node, sharing the same <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>")
+	public List<@Valid Step> getSteps() {
 		return steps;
 	}
 
@@ -61,8 +61,7 @@ public class StepTemplate implements NamedElement {
 	}
 
 	@Editable(order=300, name="Parameter Specs", description="Optionally define parameter specifications of the step template")
-	@Valid
-	public List<ParamSpec> getParamSpecs() {
+	public List<@Valid ParamSpec> getParamSpecs() {
 		return paramSpecs;
 	}
 

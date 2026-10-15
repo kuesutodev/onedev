@@ -5,12 +5,18 @@
 	<parent>
 		<groupId>io.onedev</groupId>
 		<artifactId>server-plugin</artifactId>
-		<version>14.1.9</version>
+		<version>16.9.1</version>
 	</parent>
 	<properties>
 		<moduleClass>io.onedev.server.plugin.sso.evm.EvmModule</moduleClass>
 	</properties>
 	<dependencies>
+		<dependency>
+			<groupId>org.apache.wicket</groupId>
+			<artifactId>wicket-tester</artifactId>
+			<version>${wicket.version}</version>
+			<scope>test</scope>
+		</dependency>
 		<!-- Web3j for Ethereum/EVM signature verification -->
 		<dependency>
 			<groupId>org.web3j</groupId>

@@ -5,8 +5,8 @@ import static io.onedev.server.model.PackBlob.PACKS_DIR;
 
 import java.io.File;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import io.onedev.server.StorageService;
 import io.onedev.server.model.Build;

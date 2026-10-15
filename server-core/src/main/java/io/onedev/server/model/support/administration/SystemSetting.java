@@ -5,21 +5,25 @@ import java.net.MalformedURLException;
 import java.net.URL;
 
 import org.jspecify.annotations.Nullable;
-import javax.validation.ConstraintValidatorContext;
-import javax.validation.Valid;
-import javax.validation.constraints.Min;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.google.common.base.Preconditions;
 
+import io.onedev.commons.utils.PathUtils;
 import io.onedev.server.OneDev;
 import io.onedev.server.ServerConfig;
+import io.onedev.server.SubscriptionService;
 import io.onedev.server.annotation.ClassValidating;
 import io.onedev.server.annotation.DependsOn;
 import io.onedev.server.annotation.Editable;
+import io.onedev.server.annotation.ProjectChoice;
 import io.onedev.server.annotation.ShowCondition;
 import io.onedev.server.git.location.CurlLocation;
 import io.onedev.server.git.location.GitLocation;
@@ -27,7 +31,6 @@ import io.onedev.server.git.location.SystemCurl;
 import io.onedev.server.git.location.SystemGit;
 import io.onedev.server.util.EditContext;
 import io.onedev.server.validation.Validatable;
-import io.onedev.server.web.util.WicketUtils;
 
 @Editable
 @ClassValidating
@@ -46,6 +49,12 @@ public class SystemSetting implements Serializable, Validatable {
 	public static final String PROP_USE_AVATAR_SERVICE = "useAvatarService";
 	
 	public static final String PROP_DISABLE_AUTO_UPDATE_CHECK = "disableAutoUpdateCheck";
+
+	public static final String PROP_DEFAULT_FORK_ROOT = "defaultForkRoot";
+
+	public static final String PROP_NOREPLY_EMAIL_DOMAIN = "noreplyEmailDomain";
+
+	public static final String DEFAULT_NOREPLY_EMAIL_DOMAIN = "noreply.localhost";
 	
 	private String serverUrl;
 	
@@ -64,6 +73,10 @@ public class SystemSetting implements Serializable, Validatable {
 	private boolean useAvatarService;
 	
 	private String avatarServiceUrl = "https://secure.gravatar.com/avatar/";
+	
+	private String defaultForkRoot = "forks";
+
+	private String noreplyEmailDomain = DEFAULT_NOREPLY_EMAIL_DOMAIN;
 	
 	@Editable(name="Server URL", order=90, description="Specify root URL to access this server")
 	@NotEmpty
@@ -172,7 +185,7 @@ public class SystemSetting implements Serializable, Validatable {
 	
 	@SuppressWarnings("unused")
 	private static boolean isDisableDashboardEnabled() {
-		return WicketUtils.isSubscriptionActive();
+		return OneDev.getInstance(SubscriptionService.class).isSubscriptionActive();
 	}
 
 	@Editable(order=500, description="Whether or not to use user avatar from a public service")
@@ -193,6 +206,45 @@ public class SystemSetting implements Serializable, Validatable {
 
 	public void setAvatarServiceUrl(String avatarServiceUrl) {
 		this.avatarServiceUrl = avatarServiceUrl;
+	}
+
+	@Editable(order=700, name="Default Fork Root", placeholder="No default fork root", description="""
+			When forking from the UI, the default target project will be created as 
+			&lt;default fork root&gt;/&lt;account name&gt;/&lt;project name&gt; if specified 
+			(users forking need permission to create child projects under the fork 
+			root), or &lt;account name&gt;/&lt;project name&gt; otherwise (need permission 
+			to create root projects)""")
+	@ProjectChoice
+	@Nullable
+	public String getDefaultForkRoot() {
+		return defaultForkRoot;
+	}
+
+	public void setDefaultForkRoot(String defaultForkRoot) {
+		this.defaultForkRoot = defaultForkRoot;
+	}
+
+	@Editable(order=800, name="Noreply Email Domain", description="""
+			Specify domain of various noreply email addresses for git operations if users want  
+			to keep their own email addresses private""")
+	@NotEmpty
+	@Pattern(regexp = "[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+", message = "Not a valid email domain")
+	public String getNoreplyEmailDomain() {
+		return noreplyEmailDomain;
+	}
+
+	public void setNoreplyEmailDomain(String noreplyEmailDomain) {
+		this.noreplyEmailDomain = noreplyEmailDomain;
+	}
+
+	public void onMoveProject(String oldPath, String newPath) {
+		if (defaultForkRoot != null && PathUtils.isSelfOrAncestor(oldPath, defaultForkRoot))
+			defaultForkRoot = PathUtils.substituteSelfOrAncestor(defaultForkRoot, oldPath, newPath);
+	}
+
+	public void onDeleteProject(String projectPath) {
+		if (defaultForkRoot != null && PathUtils.isSelfOrAncestor(projectPath, defaultForkRoot))
+			defaultForkRoot = null;
 	}
 
 	public String getEffectiveSshRootUrl() {

@@ -4,7 +4,7 @@ import java.time.ZoneId;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSession;
 
 import org.apache.shiro.SecurityUtils;
 import org.apache.wicket.protocol.http.WicketServlet;
@@ -27,6 +27,8 @@ public class WebSession extends org.apache.wicket.protocol.http.WebSession {
 	
 	private volatile Cursor pullRequestCursor; 
 
+	private volatile Cursor workspaceCursor;
+
 	private volatile ZoneId zoneId;
 	
 	private Map<Class<?>, String> redirectUrlsAfterDelete = new ConcurrentHashMap<>(); 
@@ -38,6 +40,8 @@ public class WebSession extends org.apache.wicket.protocol.http.WebSession {
  	private volatile Map<Long, Chat> anonymousChats = new ConcurrentHashMap<>();
 
 	private volatile String chatInput;
+
+	private volatile String ssoLogoutUrl;
 	
 	public WebSession(Request request) {
 		super(request);
@@ -59,13 +63,24 @@ public class WebSession extends org.apache.wicket.protocol.http.WebSession {
 		buildCursor = null;
 		packCursor = null;
 		pullRequestCursor = null;
+		workspaceCursor = null;
 		zoneId = null;
 		redirectUrlsAfterDelete.clear();
 		chatVisible = false;
 		activeChatId = null;
 		anonymousChats.clear();
 		chatInput = null;
+		ssoLogoutUrl = null;
 	}	
+
+	@Nullable
+	public String getSsoLogoutUrl() {
+		return ssoLogoutUrl;
+	}
+
+	public void setSsoLogoutUrl(@Nullable String ssoLogoutUrl) {
+		this.ssoLogoutUrl = ssoLogoutUrl;
+	}
 
 	@Nullable
 	public Cursor getIssueCursor() {
@@ -100,6 +115,15 @@ public class WebSession extends org.apache.wicket.protocol.http.WebSession {
 	
 	public void setPullRequestCursor(@Nullable Cursor pullRequestCursor) {
 		this.pullRequestCursor = pullRequestCursor;
+	}
+
+	@Nullable
+	public Cursor getWorkspaceCursor() {
+		return workspaceCursor;
+	}
+
+	public void setWorkspaceCursor(@Nullable Cursor workspaceCursor) {
+		this.workspaceCursor = workspaceCursor;
 	}
 	
 	@Nullable

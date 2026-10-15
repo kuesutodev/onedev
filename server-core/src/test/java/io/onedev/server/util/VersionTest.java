@@ -1,11 +1,11 @@
 package io.onedev.server.util;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class VersionTest {
 
@@ -31,19 +31,19 @@ public class VersionTest {
 
 		try {
 			version = new Version(-1, 2, 1, "build", 1);
-			fail("Can not detect construction errors.");
+			fail("Cannot detect construction errors.");
 		} catch (Exception e) {
 		}
 
 		try {
 			version = new Version(1, 2, -1, null, 1);
-			fail("Can not detect construction errors.");
+			fail("Cannot detect construction errors.");
 		} catch (Exception e) {
 		}
 
 		try {
 			version = new Version(1, -1, 0, null, -1);
-			fail("Can not detect construction errors.");
+			fail("Cannot detect construction errors.");
 		} catch (Exception e) {
 		}
 	}

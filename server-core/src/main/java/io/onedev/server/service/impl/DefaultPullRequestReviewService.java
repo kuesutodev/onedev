@@ -4,19 +4,19 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.Join;
-import javax.persistence.criteria.Root;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Root;
 
 import org.eclipse.jgit.lib.ObjectId;
 
 import io.onedev.server.event.ListenerRegistry;
 import io.onedev.server.event.project.pullrequest.PullRequestReviewRequested;
 import io.onedev.server.event.project.pullrequest.PullRequestReviewerRemoved;
-import io.onedev.server.exception.PullRequestReviewRejectedException;
+import io.onedev.server.exception.NotAcceptableException;
 import io.onedev.server.model.PullRequest;
 import io.onedev.server.model.PullRequestChange;
 import io.onedev.server.model.PullRequestReview;
@@ -77,7 +77,8 @@ public class DefaultPullRequestReviewService extends BaseEntityService<PullReque
 	public void review(User user, PullRequest request, boolean approved, String note) {
 		PullRequestReview review = request.getReview(user);
 		if (review == null || review.getStatus() == PullRequestReview.Status.EXCLUDED)
-			throw new PullRequestReviewRejectedException("You are not reviewer of this pull request");
+			throw new NotAcceptableException("You are not reviewer of this pull request. Add your option as comment instead");
+
 		if (approved)
 			review.setStatus(PullRequestReview.Status.APPROVED);
 		else

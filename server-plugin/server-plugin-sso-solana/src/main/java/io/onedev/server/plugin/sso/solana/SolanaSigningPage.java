@@ -67,12 +67,7 @@ public class SolanaSigningPage extends SimplePage {
 	private String extractDomain(String url) {
 		try {
 			java.net.URI uri = new java.net.URI(url);
-			String host = uri.getHost();
-			int port = uri.getPort();
-			if (port != -1 && port != 80 && port != 443) {
-				return host + ":" + port;
-			}
-			return host;
+			return uri.getRawAuthority();
 		} catch (Exception e) {
 			return "localhost";
 		}

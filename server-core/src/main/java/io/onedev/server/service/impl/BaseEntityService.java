@@ -10,7 +10,7 @@ import org.hibernate.Session;
 import io.onedev.server.model.AbstractEntity;
 import io.onedev.server.util.ReflectionUtils;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 public abstract class BaseEntityService<T extends AbstractEntity> implements EntityService<T> {
 
@@ -41,8 +41,8 @@ public abstract class BaseEntityService<T extends AbstractEntity> implements Ent
 	}
 
 	@Override
-	public void delete(T iteration) {
-		dao.remove(iteration);
+	public void delete(T entity) {
+		dao.remove(entity);
 	}
 
 	@Override

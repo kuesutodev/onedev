@@ -3,6 +3,7 @@ package io.onedev.server.web.page.project.blob.render.folder;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.onedev.server.OneDev;
+import io.onedev.server.git.LastCommitsOfChildren;
 import io.onedev.server.service.EmailAddressService;
 import io.onedev.server.entityreference.LinkTransformer;
 import io.onedev.server.model.EmailAddress;
@@ -19,7 +20,6 @@ import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.resource.AbstractResource;
 import org.eclipse.jgit.lib.PersonIdent;
-import org.eclipse.jgit.revwalk.LastCommitsOfChildren;
 
 import org.jspecify.annotations.Nullable;
 import java.io.IOException;
@@ -78,6 +78,7 @@ class LastCommitsResource extends AbstractResource {
 					var transformed = transformReferences(value.getSummary(), project, new LinkTransformer(url));
 					info.html = Emojis.getInstance().apply(transformed);
 					info.when = DateUtils.formatAge(value.getCommitDate());
+					info.whenTitle = DateUtils.formatDateTime(value.getCommitDate());
 					
 					PersonIdent author = value.getAuthor();
 					EmailAddress emailAddress = emailAddressService.findByValue(author.getEmailAddress());
@@ -125,6 +126,8 @@ class LastCommitsResource extends AbstractResource {
 		String html;
 		
 		String when;
+
+		String whenTitle;
 		
 		String authorAvatarUrl;
 		

@@ -1,10 +1,7 @@
 package io.onedev.server.web.page.project.builds.detail;
 
-import static io.onedev.server.ai.BuildHelper.getDetail;
-import static io.onedev.server.ai.ToolUtils.convertToJson;
 import static io.onedev.server.ai.ToolUtils.wrapForChat;
 import static io.onedev.server.web.translation.Translation._T;
-import static java.util.concurrent.CompletableFuture.completedFuture;
 
 import java.io.Serializable;
 import java.text.MessageFormat;
@@ -12,16 +9,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
-import javax.inject.Inject;
-import javax.persistence.EntityNotFoundException;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityNotFoundException;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.shiro.authz.UnauthorizedException;
-import org.apache.shiro.subject.Subject;
 import org.apache.wicket.Component;
 import org.apache.wicket.Page;
 import org.apache.wicket.RestartResponseException;
@@ -32,44 +25,35 @@ import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.core.request.handler.IPartialPageRequestHandler;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.JavaScriptHeaderItem;
+import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.markup.html.panel.Fragment;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.flow.RedirectToUrlException;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
-import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.collect.Sets;
 
-import dev.langchain4j.agent.tool.ToolSpecification;
 import io.onedev.server.ai.ChatTool;
-import io.onedev.server.ai.ChatToolAware;
-import io.onedev.server.ai.ToolExecutionResult;
-import io.onedev.server.ai.tools.GetBuildSpecEditInstructions;
-import io.onedev.server.ai.tools.GetFileContent;
-import io.onedev.server.ai.tools.QueryFilePaths;
-import io.onedev.server.buildspec.BuildSpec;
+import io.onedev.server.ai.tools.build.GetBuild;
 import io.onedev.server.buildspec.job.Job;
 import io.onedev.server.buildspec.job.JobDependency;
 import io.onedev.server.buildspec.param.spec.ParamSpec;
 import io.onedev.server.buildspecmodel.inputspec.InputContext;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.event.project.build.BuildUpdated;
-import io.onedev.server.git.BlobIdent;
-import io.onedev.server.git.service.GitService;
+import io.onedev.server.exception.NotAcceptableException;
 import io.onedev.server.job.JobAuthorizationContext;
 import io.onedev.server.job.JobAuthorizationContextAware;
 import io.onedev.server.job.JobContext;
 import io.onedev.server.job.JobService;
-import io.onedev.server.job.log.LogService;
+import io.onedev.server.job.JobTerminalService;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.Build.Status;
 import io.onedev.server.model.Project;
@@ -79,7 +63,7 @@ import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.search.entity.build.BuildQuery;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.BuildService;
-import io.onedev.server.terminal.TerminalService;
+import io.onedev.server.service.SettingService;
 import io.onedev.server.util.ProjectScope;
 import io.onedev.server.web.WebSession;
 import io.onedev.server.web.ajaxlistener.ConfirmClickListener;
@@ -106,21 +90,18 @@ import io.onedev.server.web.page.project.ProjectPage;
 import io.onedev.server.web.page.project.builds.ProjectBuildsPage;
 import io.onedev.server.web.page.project.builds.detail.artifacts.BuildArtifactsPage;
 import io.onedev.server.web.page.project.builds.detail.changes.BuildChangesPage;
-import io.onedev.server.web.page.project.builds.detail.dashboard.BuildDashboardPage;
 import io.onedev.server.web.page.project.builds.detail.issues.FixedIssuesPage;
-import io.onedev.server.web.page.project.builds.detail.log.BuildLogPage;
+import io.onedev.server.web.page.project.builds.detail.log.BuildStepsPage;
 import io.onedev.server.web.page.project.builds.detail.pack.BuildPacksPage;
 import io.onedev.server.web.page.project.builds.detail.pipeline.BuildPipelinePage;
-import io.onedev.server.web.page.project.dashboard.ProjectDashboardPage;
+import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.util.BuildAware;
 import io.onedev.server.web.util.ConfirmClickModifier;
 import io.onedev.server.web.util.Cursor;
 import io.onedev.server.web.util.CursorSupport;
 
 public abstract class BuildDetailPage extends ProjectPage 
-		implements InputContext, BuildAware, JobAuthorizationContextAware, ChatToolAware {
-
-	private static final int MAX_PATCH_SIZE = 1024 * 1024;
+		implements InputContext, BuildAware, JobAuthorizationContextAware {
 
 	public static final String PARAM_BUILD = "build";
 	
@@ -128,16 +109,13 @@ public abstract class BuildDetailPage extends ProjectPage
 	protected BuildService buildService;
 
 	@Inject
+	private SettingService settingService;
+
+	@Inject
 	private JobService jobService;
 
 	@Inject
-	private TerminalService terminalService;
-
-	@Inject
-	private LogService logService;
-
-	@Inject
-	private GitService gitService;
+	private JobTerminalService terminalService;
 
 	@Inject
 	private Set<PackSupport> packSupports;
@@ -183,10 +161,15 @@ public abstract class BuildDetailPage extends ProjectPage
 
 			@Override
 			protected Build load() {
-				Long buildNumber = params.get(PARAM_BUILD).toLong();
+				Long buildNumber;
+				try {
+					buildNumber = Long.valueOf(buildNumberString);
+				} catch (NumberFormatException e) {
+					throw new NotAcceptableException(MessageFormat.format(_T("Invalid build number: {0}"), buildNumberString));
+				}
 				Build build = buildService.find(getProject(), buildNumber);
 				if (build == null)
-					throw new EntityNotFoundException(MessageFormat.format(_T("Unable to find build #{0} in project {1}"), buildNumber, getProject()));
+					throw new EntityNotFoundException(MessageFormat.format(_T("Unable to find build #{0} in project {1}"), String.valueOf(buildNumber), getProject()));
 				else if (!build.getProject().equals(getProject()))
 					throw new RestartResponseException(getPageClass(), paramsOf(build));
 				else
@@ -206,7 +189,7 @@ public abstract class BuildDetailPage extends ProjectPage
 	
 	@Override
 	protected boolean isPermitted() {
-		return SecurityUtils.canAccessBuild(getBuild());
+		return SecurityUtils.canAccessProject(getBuild().getProject());
 	}
 	
 	@Override
@@ -214,10 +197,10 @@ public abstract class BuildDetailPage extends ProjectPage
 		if (project.isCodeManagement()) 
 			return new ViewStateAwarePageLink<Void>(componentId, ProjectBuildsPage.class, ProjectBuildsPage.paramsOf(project, 0));
 		else
-			return new ViewStateAwarePageLink<Void>(componentId, ProjectDashboardPage.class, ProjectDashboardPage.paramsOf(project.getId()));
+			return new ViewStateAwarePageLink<Void>(componentId, ProjectOverviewPage.class, ProjectOverviewPage.paramsOf(project.getId()));
 	}
 
-	private ChangeObserver newBuildObserver(Long buildId) {
+	protected ChangeObserver newBuildObserver(Long buildId) {
 		return new ChangeObserver() {
 			
 			@Override
@@ -234,15 +217,120 @@ public abstract class BuildDetailPage extends ProjectPage
 		};
 	}
 	
+	protected Component newRebuildLink(String componentId) {
+		return new AjaxLink<Void>(componentId) {
+
+			@Override
+			protected void updateAjaxAttributes(AjaxRequestAttributes attributes) {
+				super.updateAjaxAttributes(attributes);
+				attributes.getAjaxCallListeners().add(new ConfirmClickListener(_T("Do you really want to rebuild?")));
+			}
+
+			private void resubmit(Serializable paramBean) {
+				var user = SecurityUtils.getUser();
+				jobService.resubmit(user, getBuild(), _T("Resubmitted manually"));
+				setResponsePage(BuildDefaultPage.class, BuildDefaultPage.paramsOf(getBuild()));
+			}
+
+			@Override
+			public void onClick(AjaxRequestTarget target) {
+				resubmit(getBuild().getParamBean());
+				target.focusComponent(null);
+			}
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(getBuild().isFinished() && getBuild().getJob() != null
+						&& SecurityUtils.canRunJob(getProject(), getBuild().getJobName()));
+			}
+
+		}.setOutputMarkupId(true);
+	}
+
+	protected Component newCreateIssueLink(String componentId) {
+		return new AjaxLink<Void>(componentId) {
+
+			@Override
+			public void onClick(AjaxRequestTarget target) {
+				var prompt = settingService.getAiSetting().getBuildFailureIssuePrompt();
+				getAssistant().show(target, prompt + " Display in " + getSession().getLocale().getDisplayLanguage());
+			}
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(getBuild().isFailed()
+						&& SecurityUtils.canWriteCode(getProject())
+						&& !getAssistant().getEntitledAis().isEmpty());
+			}
+
+		}.setOutputMarkupId(true);
+	}
+
+	protected Component newCancelLink(String componentId) {
+		return new AjaxLink<Void>(componentId) {
+
+			@Override
+			protected void updateAjaxAttributes(AjaxRequestAttributes attributes) {
+				super.updateAjaxAttributes(attributes);
+				attributes.getAjaxCallListeners().add(new ConfirmClickListener(_T("Do you really want to cancel this build?")));
+			}
+
+			@Override
+			public void onClick(AjaxRequestTarget target) {
+				jobService.cancel(getBuild());
+				getSession().success(_T("Cancel request submitted"));
+			}
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(!getBuild().isFinished() && SecurityUtils.canRunJob(getBuild().getProject(), getBuild().getJobName()));
+			}
+
+		}.setOutputMarkupId(true);
+	}
+
+	protected Component newTerminalLink(String componentId) {
+		return new AjaxLink<Void>(componentId) {
+
+			@Override
+			public void onClick(AjaxRequestTarget target) {
+				if (isSubscriptionActive()) {
+					target.appendJavaScript(String.format("onedev.server.buildDetail.openTerminal('%s');",
+							terminalService.getTerminalUrl(getBuild())));
+				} else {
+					new MessageModal(target) {
+
+						@Override
+						protected Component newMessageContent(String componentId) {
+							return new Label(componentId, _T("Interactive web shell access to running jobs is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days")).setEscapeModelStrings(false);
+						}
+					};
+				}
+			}
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+
+				JobContext jobContext = jobService.getJobContext(getBuild().getId());
+				setVisible(jobContext!= null && !getBuild().isFinished() && SecurityUtils.canOpenTerminal(getBuild()));
+			}
+
+		}.setOutputMarkupId(true);
+	}
+
 	@Override
 	protected void onInitialize() {
 		super.onInitialize();
 		
-		add(new Label("summary", new AbstractReadOnlyModel<String>() {
+		add(new Label("caption", new IModel<String>() {
 
 			@Override
 			public String getObject() {
-				return getBuild().getSummary(getProject());
+				return getBuild().getCaption(getProject(), false);
 			}
 			
 		}) {
@@ -256,11 +344,9 @@ public abstract class BuildDetailPage extends ProjectPage
 			
 		});
 		
-		WebMarkupContainer statusContainer = new WebMarkupContainer("status");
-		add(statusContainer);
-		statusContainer.add(newBuildObserver(getBuild().getId()));
-		statusContainer.setOutputMarkupId(true);
-		statusContainer.add(new BuildStatusIcon("statusIcon", new AbstractReadOnlyModel<Status>() {
+		add(new Label("number", "#" + getBuild().getNumber()));
+		
+		add(new BuildStatusIcon("statusIcon", new IModel<Status>() {
 
 			@Override
 			public Status getObject() {
@@ -275,114 +361,24 @@ public abstract class BuildDetailPage extends ProjectPage
 			}
 			
 		});
-		statusContainer.add(new Label("statusLabel", new AbstractReadOnlyModel<String>() {
+		add(new Label("statusLabel", new IModel<String>() {
 
 			@Override
 			public String getObject() {
 				return _T(buildModel.getObject().getStatus().toString());
 			}
 			
-		}));
+		}).add(newBuildObserver(getBuild().getId())));
 		
 		add(new WebMarkupContainer("actions") {
 			@Override
 			protected void onInitialize() {
 				super.onInitialize();
-				add(new AjaxLink<Void>("rebuild") {
+				add(newRebuildLink("rebuild"));
 
-					@Override
-					protected void updateAjaxAttributes(AjaxRequestAttributes attributes) {
-						super.updateAjaxAttributes(attributes);
-						attributes.getAjaxCallListeners().add(new ConfirmClickListener(_T("Do you really want to rebuild?")));
-					}
+				add(newCancelLink("cancel"));
 
-					private void resubmit(Serializable paramBean) {
-						var user = SecurityUtils.getUser();
-						jobService.resubmit(user, getBuild(), _T("Resubmitted manually"));
-						setResponsePage(BuildDashboardPage.class, BuildDashboardPage.paramsOf(getBuild()));
-					}
-
-					@Override
-					public void onClick(AjaxRequestTarget target) {
-						resubmit(getBuild().getParamBean());
-						target.focusComponent(null);
-					}
-
-					@Override
-					protected void onConfigure() {
-						super.onConfigure();
-						setVisible(getBuild().isFinished() && getBuild().getJob() != null
-								&& SecurityUtils.canRunJob(getProject(), getBuild().getJobName()));
-					}
-
-				}.setOutputMarkupId(true));
-
-				add(new AjaxLink<Void>("cancel") {
-
-					@Override
-					protected void updateAjaxAttributes(AjaxRequestAttributes attributes) {
-						super.updateAjaxAttributes(attributes);
-						attributes.getAjaxCallListeners().add(new ConfirmClickListener(_T("Do you really want to cancel this build?")));
-					}
-
-					@Override
-					public void onClick(AjaxRequestTarget target) {
-						jobService.cancel(getBuild());
-						getSession().success(_T("Cancel request submitted"));
-					}
-
-					@Override
-					protected void onConfigure() {
-						super.onConfigure();
-						setVisible(!getBuild().isFinished() && SecurityUtils.canRunJob(getBuild().getProject(), getBuild().getJobName()));
-					}
-
-				}.setOutputMarkupId(true));
-
-				add(new AjaxLink<Void>("terminal") {
-
-					@Override
-					public void onClick(AjaxRequestTarget target) {
-						if (isSubscriptionActive()) {
-							target.appendJavaScript(String.format("onedev.server.buildDetail.openTerminal('%s');",
-									terminalService.getTerminalUrl(getBuild())));
-						} else {
-							new MessageModal(target) {
-
-								@Override
-								protected Component newMessageContent(String componentId) {
-									return new Label(componentId, _T("Interactive web shell access to running jobs is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days")).setEscapeModelStrings(false);
-								}
-							};
-						}
-					}
-
-					@Override
-					protected void onConfigure() {
-						super.onConfigure();
-
-						JobContext jobContext = jobService.getJobContext(getBuild().getId());
-						setVisible(jobContext!= null && !getBuild().isFinished() && SecurityUtils.canOpenTerminal(getBuild()));
-					}
-
-				}.setOutputMarkupId(true));
-
-				add(new AjaxLink<Void>("failureInvestigation") {
-
-					@Override
-					public void onClick(AjaxRequestTarget target) {
-						getAssistant().show(target, "Investigate why this build failed. Display in " + getSession().getLocale().getDisplayLanguage());
-					}
-
-					@Override
-					protected void onConfigure() {
-						super.onConfigure();
-						setVisible(getBuild().isFailed() 
-								&& SecurityUtils.canReadCode(getProject()) 
-								&& !getAssistant().getEntitledAis().isEmpty());
-					}
-
-				});
+				add(newTerminalLink("terminal"));
 
 				add(new DropdownLink("promotions") {
 
@@ -406,13 +402,18 @@ public abstract class BuildDetailPage extends ProjectPage
 								return getBuild().getRequest();
 							}
 
+							@Override
+							protected ObjectId getSeenBranchTip(String branch) {
+								return null;
+							}
+							
 						};
 					}
 
 					@Override
 					protected void onConfigure() {
 						super.onConfigure();
-						setVisible(!promotionsModel.getObject().isEmpty());
+						setVisible(getBuild().isFinished() && !promotionsModel.getObject().isEmpty());
 					}
 
 				});
@@ -478,11 +479,14 @@ public abstract class BuildDetailPage extends ProjectPage
 
 				});
 
+				add(newCreateIssueLink("createIssue"));
+						
 				add(newBuildObserver(getBuild().getId()));
 			}
 		});
-		
+
 		add(new SideInfoLink("moreInfo"));
+		add(new SideInfoLink("moreInfoDock"));
 		
 		add(new WebMarkupContainer("buildSpecNotFound") {
 
@@ -504,7 +508,7 @@ public abstract class BuildDetailPage extends ProjectPage
 			
 		};
 		
-		jobNotFoundContainer.add(new Label("message", new AbstractReadOnlyModel<String>() {
+		jobNotFoundContainer.add(new Label("message", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -527,7 +531,7 @@ public abstract class BuildDetailPage extends ProjectPage
 		
 		add(jobNotFoundContainer);
 		
-		add(new MarkdownViewer("description", new AbstractReadOnlyModel<>() {
+		add(new MarkdownViewer("description", new IModel<>() {
 
 			@Override
 			public String getObject() {
@@ -555,14 +559,13 @@ public abstract class BuildDetailPage extends ProjectPage
 				}
 
 				if (SecurityUtils.canAccessLog(getBuild())) {
-					tabs.add(new BuildTab(Model.of(_T("Log")), BuildLogPage.class, BuildLogPage.paramsOf(getBuild())) {
+					tabs.add(new BuildTab(Model.of(_T("Steps")), BuildStepsPage.class, BuildStepsPage.paramsOf(getBuild())) {
+						private static final long serialVersionUID = 1L;
 
 						@Override
 						protected Component renderOptions(String componentId) {
-							BuildLogPage page = (BuildLogPage) getPage();
-							return page.renderOptions(componentId);
+							return ((BuildStepsPage) getPage()).renderOptions(componentId);
 						}
-
 					});
 				}
 
@@ -703,11 +706,13 @@ public abstract class BuildDetailPage extends ProjectPage
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
 		response.render(JavaScriptHeaderItem.forReference(new BuildDetailResourceReference()));
+		response.render(OnDomReadyHeaderItem.forScript("onedev.server.buildDetail.onDomReady();"));
 	}
 
 	@Override
 	protected void onDetach() {
 		buildModel.detach();
+		promotionsModel.detach();
 		super.onDetach();
 	}
 
@@ -758,159 +763,11 @@ public abstract class BuildDetailPage extends ProjectPage
 	public JobAuthorizationContext getJobAuthorizationContext() {
 		return new JobAuthorizationContext(getProject(), getBuild().getCommitId(), getBuild().getRequest());
 	}
-	
+
 	@Override
 	public List<ChatTool> getChatTools() {
-		var projectId = getProject().getId();
-		var tools = new ArrayList<ChatTool>();
-		tools.add(new ChatTool() {
-
-			@Override
-			public ToolSpecification getSpecification() {
-				return ToolSpecification.builder()
-					.name("getCurrentBuild")
-					.description("Get info of current build in json format")
-					.build();
-			}
-
-			@Override
-			public CompletableFuture<ToolExecutionResult> execute(IPartialPageRequestHandler handler, Subject subject, JsonNode arguments) {
-				return completedFuture(new ToolExecutionResult(convertToJson(getDetail(getProject(), getBuild())), false));
-			}
-			
-		});	
-		if (getBuild().isFailed()) {
-			var previousSuccessfulSimilarBuild = buildService.findPreviousSuccessfulSimilar(getBuild());
-			tools.add(new ChatTool() {
-
-				@Override
-				public ToolSpecification getSpecification() {
-					return ToolSpecification.builder()
-						.name("getBuildFailureInvestigationInstructions")
-						.description("Get instructions to investigate build failure")
-						.build();
-				}
-
-				@Override
-				public CompletableFuture<ToolExecutionResult> execute(IPartialPageRequestHandler handler, Subject subject, JsonNode arguments) {
-					var instructions = """
-						Follow below steps when investigate build failure:
-						- Call 'getCurrentBuild' tool to get detail of current build
-						- Call 'getBuildLog' tool to get the build log
-						- Call 'getBuildSpec' tool to get content of CI/CD spec used to run the build
-						""";
-
-						if (previousSuccessfulSimilarBuild != null) 
-							instructions += "- If necessary, use tool 'getChangesSincePreviousSuccessfulBuild' to understand what has been changed since the previous successful build\n";
-						instructions += "- If necessary, use tools 'queryFilePaths' and 'getFileContent' to search and read files mentioned in build log\n";
-						instructions += "- If necessary, use tool 'getBuildSpecEditInstructions' to get instructions on how to edit CI/CD spec";
-
-					return completedFuture(new ToolExecutionResult(instructions, true));
-				}
-
-			});
-
-			if (previousSuccessfulSimilarBuild != null) {
-				tools.add(new ChatTool() {
-
-					@Override
-					public ToolSpecification getSpecification() {
-						return ToolSpecification.builder()
-							.name("getChangesSincePreviousSuccessfulBuild")
-							.description("Get file changes since previous successful build in json format")
-							.build();
-					}
-
-					@Override
-					public CompletableFuture<ToolExecutionResult> execute(IPartialPageRequestHandler handler, Subject subject, JsonNode arguments) {
-						if (!SecurityUtils.canReadCode(subject, getProject()))
-							throw new UnauthorizedException();
-						var oldCommitId = previousSuccessfulSimilarBuild.getCommitId();
-						var newCommitId = getBuild().getCommitId();
-						var patch = gitService.getPatch(getProject(), oldCommitId, newCommitId);
-						if (patch.length() > MAX_PATCH_SIZE)
-							return completedFuture(new ToolExecutionResult(convertToJson(Map.of("successful", false, "failReason", "Patch is too large")), false));
-						else
-							return completedFuture(new ToolExecutionResult(convertToJson(Map.of("successful", true, "patch", patch)), false));	
-					}
-					
-				});
-			}
-		}			
-		if (getBuild().isFinished()) {
-			tools.add(new ChatTool() {
-
-				private static final int MAX_LOG_ENTRIES = 2000;
-
-				@Override
-				public ToolSpecification getSpecification() {				
-					return ToolSpecification.builder()
-						.name("getBuildLog")
-						.description("Get log of finished build. Will truncate to show recent lines if it is too long")
-						.build();
-				}
-	
-				@Override
-				public CompletableFuture<ToolExecutionResult> execute(IPartialPageRequestHandler handler, Subject subject, JsonNode arguments) {
-					if (!SecurityUtils.canAccessLog(subject, getBuild()))
-						throw new UnauthorizedException();
-					var snippet = logService.readLogSnippetReversely(
-							getBuild().getProject().getId(), getBuild().getNumber(), MAX_LOG_ENTRIES);
-					var builder = new StringBuilder();
-					for (var entry : snippet.entries) {
-						builder.append(entry.render()).append("\n");
-					}
-					return completedFuture(new ToolExecutionResult(builder.toString(), false));
-				}
-				
-			});	
-		}
-		tools.add(new ChatTool() {
-
-			@Override
-			public ToolSpecification getSpecification() {
-				return ToolSpecification.builder()
-					.name("getBuildSpec")
-					.description("Get content of CI/CD spec used to run the build")
-					.build();
-			}
-
-			@Override
-			public CompletableFuture<ToolExecutionResult> execute(IPartialPageRequestHandler handler, Subject subject, JsonNode arguments) {
-				if (!SecurityUtils.canReadCode(subject, getProject()))
-					throw new UnauthorizedException();
-				var blobIdent = new BlobIdent(getBuild().getCommitId().name(), BuildSpec.BLOB_PATH, FileMode.REGULAR_FILE.getBits());
-				return completedFuture(new ToolExecutionResult(getProject().getBlob(blobIdent, true).getText().getContent(), false));
-			}
-
-		});
-		tools.add(wrapForChat(new GetBuildSpecEditInstructions(false)));
-		tools.add(wrapForChat(new QueryFilePaths() {
-			
-			@Override
-			protected Long getProjectId() {
-				return projectId;
-			}
-			
-			@Override
-			protected ObjectId getCommitId() {
-				return getBuild().getCommitId();
-			}
-
-		}));
-		tools.add(wrapForChat(new GetFileContent(false) {
-
-			@Override
-			protected Long getProjectId() {
-				return projectId;
-			}
-			
-			@Override
-			protected ObjectId getCommitId(boolean oldRevision) {
-				return getBuild().getCommitId();
-			}
-
-		}));
+		var tools = super.getChatTools();
+		tools.add(wrapForChat(new GetBuild(getBuild().getId())));
 		return tools;
 	}
 

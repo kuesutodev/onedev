@@ -91,7 +91,7 @@ public class DatabaseBackupPage extends AdministrationPage {
 							databaseManager.exportData(tempDir);
 							ZipUtils.zip(tempDir, attributes.getResponse().getOutputStream());
 						} finally {
-							FileUtils.deleteDir(tempDir);
+							FileUtils.deletePath(tempDir);
 						}
 					}				
 				});
@@ -130,7 +130,7 @@ public class DatabaseBackupPage extends AdministrationPage {
 					getSession().success(_T("Instance restore has been started. The server will enter maintenance mode and may become unavailable temporarily. Follow progress in " + logFile.getAbsolutePath()));
 					setResponsePage(DatabaseBackupPage.class);
 				} catch (Exception e) {
-					FileUtils.deleteFile(uploadedArchive);
+					FileUtils.deletePath(uploadedArchive);
 					throw new RuntimeException(e);
 				}
 			}
@@ -161,7 +161,7 @@ public class DatabaseBackupPage extends AdministrationPage {
 							OneDev.getInstance(InstanceArchiveManager.class).exportArchive(tempFile, repositoryMode);
 							Files.copy(tempFile.toPath(), attributes.getResponse().getOutputStream());
 						} finally {
-							FileUtils.deleteFile(tempFile);
+							FileUtils.deletePath(tempFile);
 						}
 					}
 				});

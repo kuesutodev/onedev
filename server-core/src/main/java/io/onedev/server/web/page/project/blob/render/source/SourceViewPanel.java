@@ -1,5 +1,7 @@
 package io.onedev.server.web.page.project.blob.render.source;
 
+import java.util.Date;
+
 import static io.onedev.server.web.translation.Translation._T;
 import static java.util.concurrent.CompletableFuture.completedFuture;
 import static org.apache.wicket.ajax.attributes.CallbackParameter.explicit;
@@ -15,8 +17,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-import javax.inject.Inject;
-import javax.servlet.http.Cookie;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.Cookie;
 
 import org.apache.shiro.subject.Subject;
 import org.apache.wicket.Component;
@@ -44,7 +46,6 @@ import org.apache.wicket.markup.html.form.CheckBox;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.panel.Fragment;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
@@ -78,13 +79,13 @@ import io.onedev.server.ai.ChatTool;
 import io.onedev.server.ai.ChatToolAware;
 import io.onedev.server.ai.ToolExecutionResult;
 import io.onedev.server.ai.ToolUtils;
-import io.onedev.server.ai.tools.GetHighlightedText;
+import io.onedev.server.ai.tools.code.GetHighlightedText;
 import io.onedev.server.attachment.ProjectAttachmentSupport;
 import io.onedev.server.codequality.BlobTarget;
 import io.onedev.server.codequality.CodeProblem;
-import io.onedev.server.codequality.CodeProblemContribution;
+import io.onedev.server.codequality.CoverageStats;
 import io.onedev.server.codequality.CoverageStatus;
-import io.onedev.server.codequality.LineCoverageContribution;
+import io.onedev.server.codequality.ProblemReport;
 import io.onedev.server.git.BlameBlock;
 import io.onedev.server.git.Blob;
 import io.onedev.server.git.BlobIdent;
@@ -104,6 +105,7 @@ import io.onedev.server.service.BuildService;
 import io.onedev.server.service.CodeCommentReplyService;
 import io.onedev.server.service.CodeCommentService;
 import io.onedev.server.service.CodeCommentStatusChangeService;
+import io.onedev.server.service.SettingService;
 import io.onedev.server.util.DateUtils;
 import io.onedev.server.util.Similarities;
 import io.onedev.server.util.diff.DiffUtils;
@@ -170,12 +172,6 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 	private CodeSearchService searchService;
 
 	@Inject
-	private Set<CodeProblemContribution> codeProblemContributions;
-
-	@Inject
-	private Set<LineCoverageContribution> lineCoverageContributions;
-
-	@Inject
 	private GitService gitService;
 
 	@Inject
@@ -183,6 +179,9 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 
 	@Inject
 	private CodeCommentStatusChangeService codeCommentStatusChangeService;
+
+	@Inject
+	private SettingService settingService;
 	
 	private final List<Symbol> symbols = new ArrayList<>();
 	
@@ -200,13 +199,10 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 			Map<Integer, CoverageStatus> coverages = new HashMap<>();
 			var lines = context.getProject().getBlob(context.getBlobIdent(), true).getText().getLines();
 			for (var build: buildService.query(project, commitId, null, null, null, null, new HashMap<>())) {
-				for (var contribution: codeProblemContributions) 
-					problems.addAll(contribution.getCodeProblems(build, path, context.getProblemReport()));
-				for (var contribution: lineCoverageContributions) { 
-					contribution.getLineCoverages(build, path, context.getCoverageReport()).forEach((key, value)->{
-						coverages.merge(key, value, CoverageStatus::mergeWith);
-					});
-				}
+				problems.addAll(ProblemReport.getCodeProblems(build, path, context.getProblemReport()));
+				CoverageStats.getLineCoverages(build, path, context.getCoverageReport()).forEach((key, value)->{
+					coverages.merge(key, value, CoverageStatus::mergeWith);
+				});
 			}
 			
 			return new AnnotationInfo(
@@ -248,7 +244,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 				try {
 					symbols.addAll(extractor.extract(null, StringUtils.removeBOM(blob.getText().getContent())));
 				} catch (Exception e) {
-					logger.trace("Can not extract symbols from blob: " + context.getBlobIdent(), e);
+					logger.trace("Cannot extract symbols from blob: " + context.getBlobIdent(), e);
 				}
 			}
 		}
@@ -412,7 +408,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 			protected void onInitialize() {
 				super.onInitialize();
 				
-				add(AttributeAppender.replace("data-tippy-content", new AbstractReadOnlyModel<String>() {
+				add(AttributeAppender.replace("data-tippy-content", new IModel<String>() {
 
 					@Override
 					public String getObject() {
@@ -522,9 +518,9 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 					range = getRange(params, "param1", "param2", "param3", "param4");					
 					context.onPosition(target, BlobRenderer.getSourcePosition(range));
 					var page = (LayoutPage) getPage();
-					page.getAssistant().show(target, 
-						"Help me understand highlighted text. Display explanation in %s"
-						.formatted(getSession().getLocale().getDisplayLanguage()));
+					var prompt = settingService.getAiSetting().getCodeExplanationPrompt();
+					page.getAssistant().show(target,
+							prompt + " Display in " + getSession().getLocale().getDisplayLanguage());
 					target.appendJavaScript(String.format("onedev.server.sourceView.mark(%s, false);", convertToJson(range)));
 					break;
 				case "addComment":
@@ -617,14 +613,14 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 					form.add(new AjaxButton("save") {
 
 						@Override
-						protected void onError(AjaxRequestTarget target, Form<?> form) {
-							super.onError(target, form);
+						protected void onError(AjaxRequestTarget target) {
+							super.onError(target);
 							target.add(feedback);
 						}
 
 						@Override
-						protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-							super.onSubmit(target, form);
+						protected void onSubmit(AjaxRequestTarget target) {
+							super.onSubmit(target);
 							
 							String content = contentInput.getModelObject();
 							if (content.length() > CodeComment.MAX_CONTENT_LEN) {
@@ -1016,7 +1012,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 			for (BlameBlock blame: gitService.blame(
 					context.getProject(), context.getCommit().copy(), context.getBlobIdent().path, null)) {
 				BlameInfo blameInfo = new BlameInfo();
-				blameInfo.commitDate = DateUtils.formatDate(blame.getCommit().getCommitter().getWhen());
+				blameInfo.commitDate = DateUtils.formatDate(Date.from(blame.getCommit().getCommitter().getWhenAsInstant()));
 				blameInfo.authorName = HtmlEscape.escapeHtml5(blame.getCommit().getAuthor().getName());
 				blameInfo.hash = blame.getCommit().getHash();
 				blameInfo.abbreviatedHash = GitUtils.abbreviateSHA(blame.getCommit().getHash(), 7);

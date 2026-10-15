@@ -5,17 +5,17 @@ import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.TaskLogger;
 import io.onedev.server.codequality.CoverageStatus;
 import io.onedev.server.model.Build;
-import io.onedev.server.plugin.report.coverage.FileCoverage;
+import io.onedev.server.codequality.FileCoverage;
 import org.apache.commons.io.IOUtils;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class PublishCoberturaReportStepTest {
 
@@ -122,7 +122,7 @@ public class PublishCoberturaReportStepTest {
 			}
 			assertEquals(CoverageStatus.NOT_COVERED, result.getStatuses().get("/example/src/requests/help.py").get(49));
 		} finally {
-			FileUtils.deleteDir(inputDir);
+			FileUtils.deletePath(inputDir);
 		}
     }
 

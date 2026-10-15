@@ -2,6 +2,9 @@ server-product/docker/build/
 server-product/docker/onedev-*/
 target/
 bin/
+# Prepared wrapper launchers are release inputs, not IDE output directories.
+!server-product/wrapper/distribution/**/bin/
+!server-product/wrapper/distribution/**/bin/**
 **/.classpath
 **/.gitignore
 **/.settings
@@ -21,3 +24,7 @@ pom.xml.versionsBackup
 *.bak
 *~.nib
 *.DS_Store
+
+e2e-test/node_modules/
+e2e-test/playwright-report/
+e2e-test/test-results/

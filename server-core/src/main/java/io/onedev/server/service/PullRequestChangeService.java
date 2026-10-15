@@ -21,10 +21,14 @@ public interface PullRequestChangeService extends EntityService<PullRequestChang
 	
 	void changeTitle(User user, PullRequest request, String title);
 
+	void changeWorkInProgress(User user, PullRequest request, boolean workInProgress);
+
 	void changeDescription(User user, PullRequest request, @Nullable String description);
 	
 	void changeTargetBranch(User user, PullRequest request, String targetBranch);
 	
 	List<PullRequestChange> query(User submitter, Date fromDate, Date toDate);
+
+	List<PullRequestChange> queryAfter(Long projectId, Long afterChangeId, int count);
 
 }

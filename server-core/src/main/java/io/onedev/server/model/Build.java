@@ -1,5 +1,7 @@
 package io.onedev.server.model;
 
+import static io.onedev.k8shelper.JobHelper.FINALIZATION;
+import static io.onedev.k8shelper.JobHelper.INITIALIZATION;
 import static io.onedev.server.model.AbstractEntity.PROP_NUMBER;
 import static io.onedev.server.model.Build.PROP_COMMIT_HASH;
 import static io.onedev.server.model.Build.PROP_FINISH_DATE;
@@ -37,28 +39,28 @@ import java.util.Set;
 import java.util.Stack;
 import java.util.UUID;
 
-import javax.persistence.AttributeOverride;
-import javax.persistence.AttributeOverrides;
-import javax.persistence.CascadeType;
-import javax.persistence.Column;
-import javax.persistence.Embedded;
-import javax.persistence.Entity;
-import javax.persistence.FetchType;
-import javax.persistence.Index;
-import javax.persistence.JoinColumn;
-import javax.persistence.Lob;
-import javax.persistence.ManyToOne;
-import javax.persistence.OneToMany;
-import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.hibernate.annotations.DynamicUpdate;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.Restrictions;
+import io.onedev.server.persistence.dao.Criterion;
+import io.onedev.server.persistence.dao.Restrictions;
 import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -68,6 +70,7 @@ import com.google.common.collect.Sets;
 
 import io.onedev.commons.bootstrap.SecretMasker;
 import io.onedev.commons.utils.ExplicitException;
+import io.onedev.k8shelper.JobHelper;
 import io.onedev.server.OneDev;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Markdown;
@@ -77,6 +80,8 @@ import io.onedev.server.buildspec.job.Job;
 import io.onedev.server.buildspec.param.ParamCombination;
 import io.onedev.server.buildspec.param.ParamUtils;
 import io.onedev.server.buildspec.param.spec.ParamSpec;
+import io.onedev.server.buildspec.step.CompositeStep;
+import io.onedev.server.buildspec.step.UseTemplateStep;
 import io.onedev.server.buildspecmodel.inputspec.Input;
 import io.onedev.server.buildspecmodel.inputspec.SecretInput;
 import io.onedev.server.cluster.ClusterService;
@@ -85,6 +90,8 @@ import io.onedev.server.entityreference.EntityReference;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.GitService;
 import io.onedev.server.job.JobAuthorizationContext;
+import io.onedev.server.logging.build.BuildLogContext;
+import io.onedev.server.model.support.build.StepExecution;
 import io.onedev.server.model.support.BuildMetric;
 import io.onedev.server.model.support.LabelSupport;
 import io.onedev.server.model.support.ProjectBelonging;
@@ -94,7 +101,7 @@ import io.onedev.server.search.entity.SortField;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.AccessTokenService;
 import io.onedev.server.service.BuildService;
-import io.onedev.server.util.ComponentContext;
+import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.artifact.ArtifactInfo;
 import io.onedev.server.util.artifact.DirectoryInfo;
 import io.onedev.server.util.criteria.Criteria;
@@ -103,12 +110,11 @@ import io.onedev.server.web.editable.BeanDescriptor;
 import io.onedev.server.web.editable.PropertyDescriptor;
 import io.onedev.server.web.util.BuildAware;
 import io.onedev.server.web.util.TextUtils;
-import io.onedev.server.web.util.WicketUtils;
 
 @Entity
 @Table(
-		indexes={@Index(columnList="o_project_id"), @Index(columnList="o_submitter_id"), 
-				@Index(columnList="o_canceller_id"), @Index(columnList="o_request_id"),  
+		indexes={@Index(columnList="project_id"), @Index(columnList="submitter_id"),
+				@Index(columnList="canceller_id"), @Index(columnList="request_id"),
 				@Index(columnList= PROP_COMMIT_HASH), 
 				@Index(columnList=PROP_NUMBER), @Index(columnList= PROP_JOB_NAME), 
 				@Index(columnList=PROP_STATUS), @Index(columnList=PROP_REF_NAME),  
@@ -116,8 +122,8 @@ import io.onedev.server.web.util.WicketUtils;
 				@Index(columnList=PROP_RUNNING_DATE), @Index(columnList=PROP_FINISH_DATE), 
 				@Index(columnList=PROP_FINISH_MONTH), @Index(columnList=PROP_FINISH_WEEK),
 				@Index(columnList=PROP_FINISH_DAY), @Index(columnList=PROP_VERSION), 
-				@Index(columnList="o_numberScope_id"), @Index(columnList="o_project_id, " + PROP_COMMIT_HASH)},
-		uniqueConstraints={@UniqueConstraint(columnNames={"o_numberScope_id", PROP_NUMBER})}
+				@Index(columnList="numberScope_id"), @Index(columnList="project_id, " + PROP_COMMIT_HASH)},
+		uniqueConstraints={@UniqueConstraint(columnNames={"numberScope_id", PROP_NUMBER})}
 )
 @DynamicUpdate
 public class Build extends ProjectBelonging 
@@ -127,7 +133,7 @@ public class Build extends ProjectBelonging
 	
 	public static final String ARTIFACTS_DIR = "artifacts";
 
-	public static final String LOG_FILE = "build.log";
+	public static final String LOG_DIR = "log";
 
 	public static final int MAX_DESCRIPTION_LEN = 12000;
 	
@@ -210,6 +216,8 @@ public class Build extends ProjectBelonging
 	public static final String PROP_ISSUE = "issue";
 	
 	public static final String NAME_LOG = "Log";
+
+	public static final String NAME_AI_PULL_REQUEST = "AI Pull Request";
 	
 	public static final Set<String> ALL_FIELDS = Sets.newHashSet(
 			NAME_PROJECT, NAME_NUMBER, NAME_JOB, NAME_LABEL, NAME_STATUS, NAME_SUBMITTER, 
@@ -226,6 +234,7 @@ public class Build extends ProjectBelonging
 			NAME_JOB, NAME_BRANCH, NAME_PULL_REQUEST, BuildMetric.NAME_REPORT);
 	
 	public static final Map<String, SortField<Build>> SORT_FIELDS = new LinkedHashMap<>();
+
 	static {
 		SORT_FIELDS.put(NAME_JOB, new SortField<>(PROP_JOB_NAME));
 		SORT_FIELDS.put(NAME_STATUS, new SortField<>(PROP_STATUS));
@@ -239,31 +248,6 @@ public class Build extends ProjectBelonging
 	}
 	
 	private static ThreadLocal<Stack<Build>> stack = ThreadLocal.withInitial(Stack::new);
-
-	public static File getLogFile(Long projectId, Long buildNumber) {
-		File buildDir = OneDev.getInstance(BuildService.class).getBuildDir(projectId, buildNumber);
-		return new File(buildDir, LOG_FILE);
-	}
-	
-	public static String getProjectRelativeDirPath(Long buildNumber) {
-		return BUILDS_DIR + "/" + getRelativeDirPath(buildNumber);		
-	}
-	
-	public static String getRelativeDirPath(Long buildNumber) {
-		return String.format("s%03d", buildNumber%1000) + "/" + buildNumber;
-	}
-	
-	public File getLogFile() {
-		return getLogFile(getProject().getId(), getNumber());
-	}
-	
-	public static String getLogLockName(Long projectId, Long buildNumber) {
-		return "build-log: " + projectId + ":" + buildNumber;
-	}
-	
-	public String getLogLockName() {
-		return getLogLockName(getProject().getId(), getNumber());
-	}
 
 	public enum Status {
 		// Most significant status comes first, refer to getOverallStatus
@@ -373,10 +357,10 @@ public class Build extends ProjectBelonging
 	
 	@JsonIgnore
 	@Column(nullable=false)
-	private String jobToken;
+	private String token;
 	
 	@Column
-	private String workspacePath;
+	private String workDirPath;
 	
 	@Lob
 	@Column(nullable=false)
@@ -403,6 +387,11 @@ public class Build extends ProjectBelonging
 	@Column(nullable=false)
 	private Status status; 
 	
+	@Lob
+	private LinkedHashMap<String, StepExecution> stepExecutions = new LinkedHashMap<>();
+
+	private boolean finalization;
+
 	private boolean paused;
 	
 	@Column(nullable=false)
@@ -529,21 +518,21 @@ public class Build extends ProjectBelonging
 		this.jobName = jobName;
 	}
 
-	public String getJobToken() {
-		return jobToken;
+	public String getToken() {
+		return token;
 	}
 
-	public void setJobToken(String jobToken) {
-		this.jobToken = jobToken;
+	public void setToken(String token) {
+		this.token = token;
 	}
 
 	@Nullable
-	public String getWorkspacePath() {
-		return workspacePath;
+	public String getWorkDirPath() {
+		return workDirPath;
 	}
 
-	public void setWorkspacePath(String workspacePath) {
-		this.workspacePath = workspacePath;
+	public void setWorkDirPath(String workDirPath) {
+		this.workDirPath = workDirPath;
 	}
 
 	public Collection<String> getCheckoutPaths() {
@@ -829,6 +818,66 @@ public class Build extends ProjectBelonging
 		this.issue = issue;
 	}
 
+	public boolean isFinalization() {
+		return finalization;
+	}
+
+	public void setFinalization(boolean finalization) {
+		this.finalization = finalization;
+	}
+
+	public String getCurrentLogStage() {
+		if (finalization)
+			return FINALIZATION;
+		var stage = INITIALIZATION;
+		for (var step : getStepExecutions().keySet())
+			stage = step;
+		return stage;
+	}
+
+	public List<String> getLogStages() {
+		var stages = new ArrayList<String>();
+		stages.add(INITIALIZATION);
+		stages.addAll(getStepExecutions().keySet());
+		if (finalization)
+			stages.add(FINALIZATION);
+		return stages;
+	}
+
+	public Map<String, StepExecution> getStepExecutions() {
+		return stepExecutions;
+	}
+
+	/** Resolve a log stage's title, including step names from this build's recorded spec. */
+	public String getLogStageName(String stage) {
+		if (stage.equals(INITIALIZATION))
+			return "Initialization";
+		if (stage.equals(FINALIZATION))
+			return "Finalization";
+		if (!stage.startsWith("step-") || getJob() == null)
+			return stage;
+		var position = JobHelper.parseStepPosition(stage.substring(5));
+		var steps = getJob().getSteps();
+		var names = new ArrayList<String>();
+		boolean repeated = false;
+		for (int depth = 0; depth < position.size(); depth++) {
+			int index = position.get(depth);
+			if (steps.isEmpty() || index < 0 || (!repeated && index >= steps.size()))
+				return stage;
+			// Template parameter combinations repeat the template's action list.
+			var step = steps.get(index % steps.size());
+			int repeat = index / steps.size() + 1;
+			names.add(step.getName() + (repeat > 1 ? " (" + repeat + ")" : ""));
+			if (depth < position.size() - 1) {
+				if (!(step instanceof CompositeStep compositeStep))
+					return stage;
+				steps = compositeStep.getSteps(getSpec());
+				repeated = step instanceof UseTemplateStep;
+			}
+		}
+		return String.join(" -> ", names);
+	}
+
 	public Map<String, List<String>> getParamMap() {
 		if (paramMap == null) {
 			paramMap = new HashMap<>();
@@ -921,7 +970,7 @@ public class Build extends ProjectBelonging
 	
 	public Collection<String> getMaskSecrets() {
 		Collection<String> maskSecrets = new HashSet<>();
-		maskSecrets.add(getJobToken());
+		maskSecrets.add(getToken());
 		maskSecrets.add(OneDev.getInstance(ClusterService.class).getCredential());
 
 		for (JobSecret secret: getProject().getHierarchyJobSecrets()) 
@@ -993,11 +1042,11 @@ public class Build extends ProjectBelonging
 		return streamPreviousCache.get(status);
 	}
 	
-	private GitService getGitService() {
+	private static GitService getGitService() {
 		return OneDev.getInstance(GitService.class);
 	}
 	
-	private BuildService getBuildService() {
+	private static BuildService getBuildService() {
 		return OneDev.getInstance(BuildService.class);
 	}
 	
@@ -1024,7 +1073,7 @@ public class Build extends ProjectBelonging
 	}
 	
 	public static String getDetailChangeObservable(Long buildId) {
-		return Build.class.getName() + ":" + buildId;
+		return "build:" + buildId;
 	}
 	
 	public static String getCommitStatusChangeObservable(Long projectId, String commitHash) {
@@ -1085,9 +1134,9 @@ public class Build extends ProjectBelonging
 		if (!stack.get().isEmpty()) { 
 			return stack.get().peek();
 		} else {
-			ComponentContext componentContext = ComponentContext.get();
-			if (componentContext != null) {
-				BuildAware buildAware = WicketUtils.findInnermost(componentContext.getComponent(), BuildAware.class);
+			var hierarchicalContext = HierarchicalContext.get();
+			if (hierarchicalContext != null) {
+				BuildAware buildAware = hierarchicalContext.findData(BuildAware.class);
 				if (buildAware != null) 
 					return buildAware.getBuild();
 			}
@@ -1123,8 +1172,8 @@ public class Build extends ProjectBelonging
 	
 	@Nullable
 	public String getBlobPath(String filePath) {
-		if (FilenameUtils.getPrefix(filePath).length() == 0 && workspacePath != null)
-			filePath = workspacePath + "/" + filePath;
+		if (FilenameUtils.getPrefix(filePath).length() == 0 && workDirPath != null)
+			filePath = workDirPath + "/" + filePath;
 		filePath = filePath.replace('\\', '/');
 		filePath = Paths.get(filePath).normalize().toString();
 		filePath = filePath.replace('\\', '/');
@@ -1140,11 +1189,42 @@ public class Build extends ProjectBelonging
 		return null;
 	}
 	
-	public String getSummary(@Nullable Project currentProject) {
-		var summary = getJobName();
+	public String getCaption(@Nullable Project currentProject, boolean withReference) {
+		var caption = getJobName();
 		if (getVersion() != null)
-			summary += ": " + getVersion();
-		return summary + " (" + getReference().toString(currentProject) + ")";
+			caption += ": " + getVersion();
+		if (withReference)
+			caption += " (" + getReference().toString(currentProject) + ")";
+		return caption;
 	}
 	
+	public BuildLogContext getLogContext() {
+		return new BuildLogContext(this);
+	}
+
+	public static File getLogDir(Long projectId, Long buildNumber) {
+		File buildDir = getBuildService().getBuildDir(projectId, buildNumber);
+		return new File(buildDir, LOG_DIR);
+	}
+	
+	public static String getProjectRelativeDirPath(Long buildNumber) {
+		return BUILDS_DIR + "/" + getRelativeDirPath(buildNumber);		
+	}
+	
+	public static String getRelativeDirPath(Long buildNumber) {
+		return String.format("s%03d", buildNumber%1000) + "/" + buildNumber;
+	}
+	
+	public File getLogDir() {
+		return getLogDir(getProject().getId(), getNumber());
+	}
+	
+	public static String getLogLockName(Long projectId, Long buildNumber) {
+		return "build-log: " + projectId + ":" + buildNumber;
+	}
+	
+	public String getLogLockName() {
+		return getLogLockName(getProject().getId(), getNumber());
+	}
+
 }

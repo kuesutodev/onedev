@@ -12,10 +12,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
-import org.apache.commons.lang.SerializationUtils;
+import org.apache.commons.lang3.SerializationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -270,7 +270,7 @@ public class DefaultIssueInfoService extends AbstractEnvironmentService
 			public Void call() {
 				try {
 					event.getIssueIds().forEach(it -> remove(sourceProjectId, it));
-				} catch (Exception e) {
+				} catch (Throwable e) {
 					logger.error("Error removing issue info", e);
 				}
 				return null;

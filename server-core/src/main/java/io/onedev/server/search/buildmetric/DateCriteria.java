@@ -2,14 +2,14 @@ package io.onedev.server.search.buildmetric;
 
 import java.util.Date;
 
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.Join;
-import javax.persistence.criteria.Path;
-import javax.persistence.criteria.Predicate;
-import javax.persistence.criteria.Root;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 
 import io.onedev.server.model.Build;
-import io.onedev.server.search.entity.EntityQuery;
+import io.onedev.server.util.QueryUtils;
 
 public class DateCriteria extends BuildMetricCriteria {
 
@@ -22,7 +22,7 @@ public class DateCriteria extends BuildMetricCriteria {
 	private final String value;
 	
 	public DateCriteria(String value, int operator) {
-		date = EntityQuery.getDateValue(value);
+		date = QueryUtils.getDateValue(value);
 		this.operator = operator;
 		this.value = value;
 	}

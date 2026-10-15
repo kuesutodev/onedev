@@ -21,7 +21,6 @@ import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.cycle.RequestCycle;
@@ -35,6 +34,7 @@ import io.onedev.server.model.support.EntityReaction;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.web.ajaxlistener.ConfirmClickListener;
 import io.onedev.server.web.ajaxlistener.ConfirmLeaveListener;
+import io.onedev.server.web.component.link.copytoclipboard.CopyToClipboardLink;
 import io.onedev.server.web.component.markdown.ContentQuoted;
 import io.onedev.server.web.component.markdown.ContentVersionSupport;
 import io.onedev.server.web.component.markdown.MarkdownViewer;
@@ -72,7 +72,7 @@ public abstract class CommentPanel extends Panel {
 
 			@Override
 			public void setObject(String object) {
-				onSaveComment(RequestCycle.get().find(AjaxRequestTarget.class), object);
+				onSaveComment(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null), object);
 			}
 
 		}, getContentVersionSupport()) {
@@ -85,7 +85,7 @@ public abstract class CommentPanel extends Panel {
 			
 		});
 			
-		viewer.add(new Label("noContent", new AbstractReadOnlyModel<String>() {
+		viewer.add(new Label("noContent", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -146,7 +146,7 @@ public abstract class CommentPanel extends Panel {
 				form.add(new AjaxButton("save") {
 
 					@Override
-					protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
+					protected void onSubmit(AjaxRequestTarget target) {
 						try {
 							if (lastVersion != getVersion()) 
 								throw new StaleStateException("");
@@ -164,8 +164,8 @@ public abstract class CommentPanel extends Panel {
 					}
 					
 					@Override
-					protected void onError(AjaxRequestTarget target, Form<?> form) {
-						super.onError(target, form);
+					protected void onError(AjaxRequestTarget target) {
+						super.onError(target);
 						target.add(feedback);
 					}
 					
@@ -213,6 +213,23 @@ public abstract class CommentPanel extends Panel {
 				setVisible(isQuoteEnabled() && SecurityUtils.getAuthUser() != null && getComment() != null);
 			}
 			
+		});
+
+		viewer.add(new CopyToClipboardLink("copy", new IModel<String>() {
+
+			@Override
+			public String getObject() {
+				return getComment();
+			}
+
+		}, _T("Copy Markdown")) {
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(isCopyEnabled() && StringUtils.isNotBlank(getComment()));
+			}
+
 		});
 		
 		viewer.add(new AjaxLink<Void>("delete") {
@@ -307,6 +324,10 @@ public abstract class CommentPanel extends Panel {
 	protected abstract ReactionSupport getReactionSupport();
 	
 	protected boolean isQuoteEnabled() {
+		return true;
+	}
+
+	protected boolean isCopyEnabled() {
 		return true;
 	}
 

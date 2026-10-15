@@ -14,36 +14,35 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.persistence.Id;
-import javax.validation.Valid;
-import javax.validation.Validator;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
-import javax.ws.rs.Consumes;
-import javax.ws.rs.DELETE;
-import javax.ws.rs.GET;
-import javax.ws.rs.NotAcceptableException;
-import javax.ws.rs.NotFoundException;
-import javax.ws.rs.POST;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
-import javax.ws.rs.Produces;
-import javax.ws.rs.QueryParam;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.persistence.Id;
+import jakarta.validation.Valid;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotAcceptableException;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.subject.Subject;
-import org.hibernate.criterion.Restrictions;
+import io.onedev.server.persistence.dao.Restrictions;
 import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.data.migration.VersionedXmlDoc;
-import io.onedev.server.git.GitContribution;
 import io.onedev.server.git.GitContributor;
 import io.onedev.server.model.BaseAuthorization;
 import io.onedev.server.model.GroupAuthorization;
@@ -51,7 +50,7 @@ import io.onedev.server.model.Iteration;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.ProjectLabel;
 import io.onedev.server.model.UserAuthorization;
-import io.onedev.server.model.support.CodeAnalysisSetting;
+import io.onedev.server.model.support.CodeIndexingSetting;
 import io.onedev.server.model.support.NamedCodeCommentQuery;
 import io.onedev.server.model.support.NamedCommitQuery;
 import io.onedev.server.model.support.WebHook;
@@ -62,7 +61,10 @@ import io.onedev.server.model.support.code.TagProtection;
 import io.onedev.server.model.support.issue.ProjectIssueSetting;
 import io.onedev.server.model.support.pack.ProjectPackSetting;
 import io.onedev.server.model.support.pullrequest.ProjectPullRequestSetting;
+import io.onedev.server.model.support.wiki.WikiSetting;
+import io.onedev.server.model.support.workspace.ProjectWorkspaceSetting;
 import io.onedev.server.persistence.dao.EntityCriteria;
+import io.onedev.server.rest.RestProjectUtils;
 import io.onedev.server.rest.annotation.Api;
 import io.onedev.server.rest.annotation.EntityCreate;
 import io.onedev.server.rest.resource.support.RestConstants;
@@ -104,7 +106,7 @@ public class ProjectResource {
 	@Path("/{projectId}")
     @GET
     public ProjectData getProject(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canAccessProject(project))
 			throw new UnauthorizedException();
      	return ProjectData.from(project);
@@ -116,6 +118,7 @@ public class ProjectResource {
 	public Long getProjectId(@PathParam("path") String path) {
 		var project = projectService.findByPath(path);
 		if (project != null) {
+			RestProjectUtils.checkProjectId(project.getId());
 			if (!SecurityUtils.canAccessProject(project))
 				throw new NotFoundException("Project not found or inaccessible: " + path);
 			return project.getId();
@@ -128,7 +131,7 @@ public class ProjectResource {
 	@Path("/{projectId}/clone-url")
     @GET
     public CloneUrl getCloneURL(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canAccessProject(project))
 			throw new UnauthorizedException();
 
@@ -143,7 +146,7 @@ public class ProjectResource {
 	@Path("/{projectId}/setting")
     @GET
     public ProjectSetting getSetting(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canManageProject(project)) 
 			throw new UnauthorizedException();
 		return ProjectSetting.from(project);
@@ -152,18 +155,18 @@ public class ProjectResource {
 	@Api(order=300)
 	@Path("/{projectId}/forks")
     @GET
-    public Collection<Project> getForks(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+    public Collection<ProjectData> getForks(@PathParam("projectId") Long projectId) {
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canAccessProject(project)) 
 			throw new UnauthorizedException();
-    	return project.getForks();
+    	return project.getForks().stream().map(ProjectData::from).collect(Collectors.toList());
     }
 
 	@Api(order=350, description = "A base authorization corresponds to a default role. It can be added/removed via <a href='/~help/api/io.onedev.server.rest.resource.BaseAuthorizationResource'>base authorizations resource</a>")
 	@Path("/{projectId}/base-authorizations")
     @GET
     public Collection<BaseAuthorization> getBaseAuthorizations(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canManageProject(project)) 
 			throw new UnauthorizedException();
     	return project.getBaseAuthorizations();
@@ -173,7 +176,7 @@ public class ProjectResource {
 	@Path("/{projectId}/group-authorizations")
     @GET
     public Collection<GroupAuthorization> getGroupAuthorizations(@PathParam("projectId") Long projectId) {
-		var project = projectService.load(projectId);
+		var project = RestProjectUtils.loadProject(projectService, projectId);
 		if (!SecurityUtils.canManageProject(project))
 			throw new UnauthorizedException();
     	return project.getGroupAuthorizations();
@@ -183,7 +186,7 @@ public class ProjectResource {
 	@Path("/{projectId}/user-authorizations")
     @GET
     public Collection<UserAuthorization> getUserAuthorizations(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canManageProject(project)) 
 			throw new UnauthorizedException();
     	return project.getUserAuthorizations();
@@ -193,7 +196,7 @@ public class ProjectResource {
 	@Path("/{projectId}/labels")
 	@GET
 	public Collection<ProjectLabel> getLabels(@PathParam("projectId") Long projectId) {
-		Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
 		if (!SecurityUtils.canAccessProject(project))
 			throw new UnauthorizedException();
 		return project.getLabels();
@@ -210,12 +213,7 @@ public class ProjectResource {
 		if (!SecurityUtils.isAdministrator(subject) && count > RestConstants.MAX_PAGE_SIZE)
     		throw new NotAcceptableException("Count should not be greater than " + RestConstants.MAX_PAGE_SIZE);
 
-    	ProjectQuery parsedQuery;
-		try {
-			parsedQuery = ProjectQuery.parse(query);
-		} catch (Exception e) {
-			throw new NotAcceptableException("Error parsing query", e);
-		}
+		var parsedQuery = ProjectQuery.parse(query);
     	
     	return projectService.query(subject, parsedQuery, false, offset, count).stream()
     			.map(ProjectData::from)
@@ -232,7 +230,7 @@ public class ProjectResource {
 										   @QueryParam("dueAfter") @Api(exampleProvider="getDateExample", description="ISO 8601 date") String dueAfter,
 										   @QueryParam("closed") Boolean closed, @QueryParam("offset") @Api(example="0") int offset,
 										   @QueryParam("count") @Api(example="100") int count) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canAccessProject(project)) 
 			throw new UnauthorizedException();
 
@@ -261,11 +259,10 @@ public class ProjectResource {
 	@Path("/{projectId}/top-contributors")
 	@GET
     public List<GitContributor> getTopContributors(@PathParam("projectId") Long projectId, 
-    		@QueryParam("type") @NotNull GitContribution.Type type, 
     		@QueryParam("sinceDate") @NotEmpty @Api(description="Since date of format <i>yyyy-MM-dd</i>") String since, 
     		@QueryParam("untilDate") @NotEmpty @Api(description="Until date of format <i>yyyy-MM-dd</i>") String until, 
     		@QueryParam("count") int count) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canAccessProject(project)) 
 			throw new UnauthorizedException();
     	
@@ -275,7 +272,7 @@ public class ProjectResource {
     	int sinceDay = (int) LocalDate.parse(since).toEpochDay();
     	int untilDay = (int) LocalDate.parse(until).toEpochDay();
     	
-    	return commitInfoService.getTopContributors(project.getId(), count, type, sinceDay, untilDay);
+    	return commitInfoService.getTopContributors(project.getId(), count, sinceDay, untilDay);
     }
 	
 	@SuppressWarnings("unused")
@@ -295,12 +292,14 @@ public class ProjectResource {
 		checkProjectCreationPermission(subject, project.getParent());
 	
 		if (project.getParent() != null && project.isSelfOrAncestorOf(project.getParent())) 
-			throw new ExplicitException("Can not use current or descendant project as parent");
+			throw new NotAcceptableException("Cannot use current or descendant project as parent");
 		
 		checkProjectNameDuplication(project);		
 
 		if (project.getForkedFrom() != null) {
 			var forkedFrom = project.getForkedFrom();
+			if (!SecurityUtils.canReadCode(subject, forkedFrom))
+				throw new UnauthorizedException("Not authorized to read code of project '" + forkedFrom.getPath() + "'");
 			project.getBuildSetting().setBuildPreservations(forkedFrom.getBuildSetting().getBuildPreservations());
 			project.getBuildSetting().setCachePreserveDays(forkedFrom.getBuildSetting().getCachePreserveDays());
 			project.getBuildSetting().setJobProperties(forkedFrom.getBuildSetting().getJobProperties());
@@ -309,6 +308,7 @@ public class ProjectResource {
 			project.getBuildSetting().setNamedQueries(forkedFrom.getBuildSetting().getNamedQueries());
 			project.setPackSetting(forkedFrom.getPackSetting());
 			project.setPullRequestSetting(forkedFrom.getPullRequestSetting());
+			project.setWorkspaceSetting(forkedFrom.getWorkspaceSetting());
 			project.setNamedCommitQueries(forkedFrom.getNamedCommitQueries());
 			project.setIssueSetting(forkedFrom.getIssueSetting());
 			project.setNamedCodeCommentQueries(forkedFrom.getNamedCodeCommentQueries());
@@ -327,29 +327,30 @@ public class ProjectResource {
 	@Path("/{projectId}")
 	@POST
 	public Response updateProject(@PathParam("projectId") Long projectId, @NotNull @Valid ProjectData data) {
-		Project project = projectService.load(projectId);		
-		var oldAuditContent = VersionedXmlDoc.fromBean(ProjectData.from(project)).toXML();
-		data.populate(project, projectService);
-		
-		Project parent = data.getParentId() != null? projectService.load(data.getParentId()) : null;
-		Long oldParentId = Project.idOf(project.getParent());
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
 
 		var subject = SecurityUtils.getSubject();
-		if (!Objects.equals(oldParentId, Project.idOf(parent))) 
+		if (!SecurityUtils.canManageProject(subject, project))
+			throw new UnauthorizedException();
+
+		Long oldParentId = Project.idOf(project.getParent());
+		var oldAuditContent = VersionedXmlDoc.fromBean(ProjectData.from(project)).toXML();
+
+		data.populate(project, projectService);
+
+		Project parent = data.getParentId() != null? RestProjectUtils.loadProject(projectService, data.getParentId()) : null;
+
+		if (!Objects.equals(oldParentId, Project.idOf(parent)))
 			checkProjectCreationPermission(subject, parent);
 
 		if (parent != null && project.isSelfOrAncestorOf(parent))
-			throw new ExplicitException("Can not use current or descendant project as parent");
+			throw new ExplicitException("Cannot use current or descendant project as parent");
 
 		checkProjectNameDuplication(project);
 
-		if (!SecurityUtils.canManageProject(subject, project)) {
-			throw new UnauthorizedException();
-		} else {
-			projectService.update(project);
-			auditService.audit(project, "changed project via RESTful API", oldAuditContent, 
-					VersionedXmlDoc.fromBean(ProjectData.from(project)).toXML());
-		}
+		projectService.update(project);
+		auditService.audit(project, "changed project via RESTful API", oldAuditContent,
+				VersionedXmlDoc.fromBean(ProjectData.from(project)).toXML());
 
 		return Response.ok().build();
 	}
@@ -378,17 +379,20 @@ public class ProjectResource {
 	@Path("/{projectId}/setting")
     @POST
     public Response updateSetting(@PathParam("projectId") Long projectId, @NotNull ProjectSetting setting) {
-		for (var boardSpec: setting.getIssueSetting().getBoardSpecs())
-			boardSpec.populateEditColumns();
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
+		if (!SecurityUtils.canManageProject(project))
+			throw new UnauthorizedException();
+		var boardSpecs = setting.getIssueSetting().getBoardSpecs();
+		if (boardSpecs != null) {
+			for (var boardSpec: boardSpecs)
+				boardSpec.populateEditColumns();
+		}
 		var violations = validator.validate(setting);
 		if (!violations.isEmpty()) {
 			var violation = violations.iterator().next();
 			throw new ExplicitException(violation.getPropertyPath() + ": " + violation.getMessage());
 		}
 
-    	Project project = projectService.load(projectId);
-    	if (!SecurityUtils.canManageProject(project)) 
-			throw new UnauthorizedException();
 		var oldAuditContent = VersionedXmlDoc.fromBean(ProjectSetting.from(project)).toXML();
 		setting.populate(project);
 		projectService.update(project);
@@ -401,7 +405,7 @@ public class ProjectResource {
 	@Path("/{projectId}")
     @DELETE
     public Response deleteProject(@PathParam("projectId") Long projectId) {
-    	Project project = projectService.load(projectId);
+		Project project = RestProjectUtils.loadProject(projectService, projectId);
     	if (!SecurityUtils.canManageProject(project))
 			throw new UnauthorizedException();
     	projectService.delete(project);
@@ -474,6 +478,9 @@ public class ProjectResource {
 
 		@Api(order = 600)
 		private boolean codeManagement = true;
+
+		@Api(order = 625)
+		private boolean wikiManagement;
 	
 		@Api(order = 650)
 		private boolean packManagement = true;
@@ -491,7 +498,7 @@ public class ProjectResource {
 		private GitPackConfig gitPackConfig;
 
 		@Api(order = 900)
-		private CodeAnalysisSetting codeAnalysisSetting;
+		private CodeIndexingSetting codeIndexingSetting;
 		
 		public Long getId() {
 			return id;
@@ -558,6 +565,14 @@ public class ProjectResource {
 			this.createDate = createDate;
 		}
 
+		public boolean isWikiManagement() {
+			return wikiManagement;
+		}
+
+		public void setWikiManagement(boolean wikiManagement) {
+			this.wikiManagement = wikiManagement;
+		}
+
 		public boolean isCodeManagement() {
 			return codeManagement;
 		}
@@ -608,33 +623,36 @@ public class ProjectResource {
 		}
 
 		@NotNull
-		public CodeAnalysisSetting getCodeAnalysisSetting() {
-			return codeAnalysisSetting;
+		public CodeIndexingSetting getCodeIndexingSetting() {
+			return codeIndexingSetting;
 		}
 
-		public void setCodeAnalysisSetting(CodeAnalysisSetting codeAnalysisSetting) {
-			this.codeAnalysisSetting = codeAnalysisSetting;
+		public void setCodeIndexingSetting(CodeIndexingSetting codeIndexingSetting) {
+			this.codeIndexingSetting = codeIndexingSetting;
 		}
 
 		public void populate(Project project, ProjectService projectService) {
+			RestProjectUtils.checkProjectId(parentId);
+			RestProjectUtils.checkProjectId(forkedFromId);
 			if (parentId != null)
-				project.setParent(projectService.load(getParentId()));
+				project.setParent(RestProjectUtils.loadProject(projectService, getParentId()));
 			else
 				project.setParent(null);
 			if (forkedFromId != null)
-				project.setForkedFrom(projectService.load(getForkedFromId()));
+				project.setForkedFrom(RestProjectUtils.loadProject(projectService, getForkedFromId()));
 			else
 				project.setForkedFrom(null);
 			project.setName(getName());
 			project.setKey(getKey());
 			project.setDescription(getDescription());
 			project.setCodeManagement(isCodeManagement());
+			project.setWikiManagement(isWikiManagement());
 			project.setPackManagement(isPackManagement());
 			project.setIssueManagement(isIssueManagement());
 			project.setTimeTracking(isTimeTracking());
 			project.setServiceDeskEmailAddress(getServiceDeskEmailAddress());
 			project.setGitPackConfig(getGitPackConfig());
-			project.setCodeAnalysisSetting(getCodeAnalysisSetting());
+			project.setCodeIndexingSetting(getCodeIndexingSetting());
 		}
 
 		public static ProjectData from(Project project) {
@@ -648,12 +666,13 @@ public class ProjectResource {
 			data.setDescription(project.getDescription());
 			data.setCreateDate(project.getCreateDate());
 			data.setCodeManagement(project.isCodeManagement());
+			data.setWikiManagement(project.isWikiManagement());
 			data.setPackManagement(project.isPackManagement());
 			data.setIssueManagement(project.isIssueManagement());
 			data.setTimeTracking(project.isTimeTracking());
 			data.setServiceDeskEmailAddress(project.getServiceDeskEmailAddress());
 			data.setGitPackConfig(project.getGitPackConfig());
-			data.setCodeAnalysisSetting(project.getCodeAnalysisSetting());
+			data.setCodeIndexingSetting(project.getCodeIndexingSetting());
 
 			return data;
 		}
@@ -669,12 +688,16 @@ public class ProjectResource {
 		private ArrayList<TagProtection> tagProtections = new ArrayList<>();
 		
 		private ProjectIssueSetting issueSetting = new ProjectIssueSetting();
+
+		private WikiSetting wikiSetting = new WikiSetting();
 		
 		private ProjectBuildSetting buildSetting = new ProjectBuildSetting();
 		
 		private ProjectPackSetting packSetting = new ProjectPackSetting();
 		
 		private ProjectPullRequestSetting pullRequestSetting = new ProjectPullRequestSetting();
+
+		private ProjectWorkspaceSetting workspaceSetting = new ProjectWorkspaceSetting();
 		
 		private ArrayList<NamedCommitQuery> namedCommitQueries = new ArrayList<>();
 		
@@ -684,8 +707,7 @@ public class ProjectResource {
 		
 		private ArrayList<ContributedProjectSetting> contributedSettings = new ArrayList<>();
 
-		@Valid
-		public ArrayList<BranchProtection> getBranchProtections() {
+		public ArrayList<@Valid BranchProtection> getBranchProtections() {
 			return branchProtections;
 		}
 
@@ -693,13 +715,22 @@ public class ProjectResource {
 			this.branchProtections = branchProtections;
 		}
 
-		@Valid
-		public ArrayList<TagProtection> getTagProtections() {
+		public ArrayList<@Valid TagProtection> getTagProtections() {
 			return tagProtections;
 		}
 
 		public void setTagProtections(ArrayList<TagProtection> tagProtections) {
 			this.tagProtections = tagProtections;
+		}
+
+		@Valid
+		@NotNull
+		public WikiSetting getWikiSetting() {
+			return wikiSetting;
+		}
+
+		public void setWikiSetting(WikiSetting wikiSetting) {
+			this.wikiSetting = wikiSetting;
 		}
 
 		@Valid
@@ -739,7 +770,15 @@ public class ProjectResource {
 		}
 
 		@Valid
-		public ArrayList<NamedCommitQuery> getNamedCommitQueries() {
+		public ProjectWorkspaceSetting getWorkspaceSetting() {
+			return workspaceSetting;
+		}
+
+		public void setWorkspaceSetting(ProjectWorkspaceSetting workspaceSetting) {
+			this.workspaceSetting = workspaceSetting;
+		}
+
+		public ArrayList<@Valid NamedCommitQuery> getNamedCommitQueries() {
 			return namedCommitQueries;
 		}
 
@@ -747,8 +786,7 @@ public class ProjectResource {
 			this.namedCommitQueries = namedCommitQueries;
 		}
 
-		@Valid
-		public ArrayList<NamedCodeCommentQuery> getNamedCodeCommentQueries() {
+		public ArrayList<@Valid NamedCodeCommentQuery> getNamedCodeCommentQueries() {
 			return namedCodeCommentQueries;
 		}
 
@@ -756,8 +794,7 @@ public class ProjectResource {
 			this.namedCodeCommentQueries = namedCodeCommentQueries;
 		}
 
-		@Valid
-		public ArrayList<WebHook> getWebHooks() {
+		public ArrayList<@Valid WebHook> getWebHooks() {
 			return webHooks;
 		}
 
@@ -765,8 +802,7 @@ public class ProjectResource {
 			this.webHooks = webHooks;
 		}
 
-		@Valid
-		public ArrayList<ContributedProjectSetting> getContributedSettings() {
+		public ArrayList<@Valid ContributedProjectSetting> getContributedSettings() {
 			return contributedSettings;
 		}
 
@@ -780,9 +816,11 @@ public class ProjectResource {
 			project.setBuildSetting(getBuildSetting());
 			project.setPackSetting(getPackSetting());
 			project.setIssueSetting(getIssueSetting());
+			project.setWikiSetting(getWikiSetting());
 			project.setNamedCodeCommentQueries(getNamedCodeCommentQueries());
 			project.setNamedCommitQueries(getNamedCommitQueries());
 			project.setPullRequestSetting(getPullRequestSetting());
+			project.setWorkspaceSetting(getWorkspaceSetting());
 			project.setWebHooks(getWebHooks());
 			var contributedSettings = new LinkedHashMap<String, ContributedProjectSetting>();
 			for (var contributedSetting: getContributedSettings())
@@ -790,19 +828,24 @@ public class ProjectResource {
 			project.setContributedSettings(contributedSettings);
 		}
 
+		protected void populateFrom(Project project) {
+			setBranchProtections(project.getBranchProtections());
+			setTagProtections(project.getTagProtections());
+			setBuildSetting(project.getBuildSetting());
+			setPackSetting(project.getPackSetting());
+			setIssueSetting(project.getIssueSetting());
+			setWikiSetting(project.getWikiSetting());
+			setNamedCodeCommentQueries(project.getNamedCodeCommentQueries());
+			setNamedCommitQueries(project.getNamedCommitQueries());
+			setPullRequestSetting(project.getPullRequestSetting());
+			setWorkspaceSetting(project.getWorkspaceSetting());
+			setWebHooks(project.getWebHooks());
+			getContributedSettings().addAll(project.getContributedSettings().values());
+		}
+
 		public static ProjectSetting from(Project project) {
 			ProjectSetting setting = new ProjectSetting();
-			setting.setBranchProtections(project.getBranchProtections());
-			setting.setTagProtections(project.getTagProtections());
-			setting.setBuildSetting(project.getBuildSetting());
-			setting.setPackSetting(project.getPackSetting());
-			setting.setIssueSetting(project.getIssueSetting());
-			setting.setNamedCodeCommentQueries(project.getNamedCodeCommentQueries());
-			setting.setNamedCommitQueries(project.getNamedCommitQueries());
-			setting.setPullRequestSetting(project.getPullRequestSetting());
-			setting.setWebHooks(project.getWebHooks());
-			setting.getContributedSettings().addAll(project.getContributedSettings().values());
-
+			setting.populateFrom(project);
 			return setting;
 		}
 

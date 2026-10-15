@@ -1,7 +1,41 @@
 package io.onedev.server.commandhandler;
 
+import static io.onedev.server.persistence.PersistenceUtils.callWithLock;
+import static io.onedev.server.persistence.PersistenceUtils.newSiteLibClassLoader;
+import static io.onedev.server.persistence.PersistenceUtils.openConnection;
+import static java.lang.Integer.parseInt;
+import static java.lang.String.valueOf;
+import static java.lang.System.lineSeparator;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.apache.commons.io.FileUtils.writeStringToFile;
+import static org.hibernate.cfg.AvailableSettings.DIALECT;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Properties;
+import java.util.concurrent.Callable;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import jakarta.inject.Singleton;
+
+import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.SystemUtils;
+import org.apache.commons.lang3.math.NumberUtils;
+import org.joda.time.DateTime;
+import org.joda.time.format.DateTimeFormat;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.google.common.base.Joiner;
 import com.google.common.base.Splitter;
+
 import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.commons.loader.AbstractPlugin;
 import io.onedev.commons.utils.ExplicitException;
@@ -12,33 +46,12 @@ import io.onedev.commons.utils.command.LineConsumer;
 import io.onedev.server.OneDev;
 import io.onedev.server.data.migration.DataMigrator;
 import io.onedev.server.data.migration.MigrationHelper;
+import io.onedev.server.exception.ExceptionUtils;
+import io.onedev.server.jetty.MaintenanceProbeServer;
+import io.onedev.server.model.Project;
 import io.onedev.server.persistence.HibernateConfig;
 import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.exception.ExceptionUtils;
-import org.apache.commons.lang3.SystemUtils;
-import org.apache.commons.lang3.math.NumberUtils;
-import org.joda.time.DateTime;
-import org.joda.time.format.DateTimeFormat;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import javax.inject.Singleton;
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.Charset;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Properties;
-import java.util.concurrent.Callable;
-
-import static io.onedev.server.persistence.PersistenceUtils.*;
-import static java.lang.Integer.parseInt;
-import static java.lang.String.valueOf;
-import static java.lang.System.lineSeparator;
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.apache.commons.io.FileUtils.writeStringToFile;
-import static org.hibernate.cfg.AvailableSettings.DIALECT;
+import io.onedev.server.util.SiteSyncUtils;
 
 @Singleton
 public class Upgrade extends AbstractPlugin {
@@ -254,7 +267,7 @@ public class Upgrade extends AbstractPlugin {
 							File destDir = new File(upgradeDir, "site/lib");
 							FileUtils.createDir(destDir);
 							FileUtils.copyFileToDirectory(file, destDir);
-							FileUtils.deleteFile(file);
+							FileUtils.deletePath(file);
 						} catch (IOException e) {
 							throw new RuntimeException(e);
 						}
@@ -276,7 +289,7 @@ public class Upgrade extends AbstractPlugin {
 					File hibernatePropsFile = new File(upgradeDir, "conf/hibernate.properties");
 					String hibernateProps = FileUtils.readFileToString(hibernatePropsFile, UTF_8);
 					if (hibernateProps.contains("sampledb")) {
-						hibernateProps = StringUtils.replace(hibernateProps, "sampledb", "internaldb");
+						hibernateProps = Strings.CS.replace(hibernateProps, "sampledb", "internaldb");
 						writeStringToFile(hibernatePropsFile, hibernateProps, UTF_8);
 					}
 				} catch (IOException e) {
@@ -350,7 +363,7 @@ public class Upgrade extends AbstractPlugin {
 									if (ret == 0) {
 										dbChanged = true;
 										if (isHSQL) {
-											FileUtils.deleteDir(new File(upgradeDir, "internaldb"), 3);
+											FileUtils.deletePath(new File(upgradeDir, "internaldb"), 3);
 										} else {
 											logger.info("Cleaning database with old program...");
 
@@ -450,7 +463,7 @@ public class Upgrade extends AbstractPlugin {
 										FileUtils.createDir(new File(upgradeDir, "site/assets/root"));
 
 									restoreExecutables(upgradeDir);
-									FileUtils.deleteDir(programBackup);
+									FileUtils.deletePath(programBackup);
 
 									logger.info("Old program files restored");
 									programRestored = true;
@@ -499,7 +512,7 @@ public class Upgrade extends AbstractPlugin {
 								throw new ExplicitException(errorMessage.toString());
 							} else {
 								logger.info("Successfully upgraded {}", upgradeDir.getAbsolutePath());
-								FileUtils.deleteDir(programBackup);
+								FileUtils.deletePath(programBackup);
 							}
 							return null;
 						}
@@ -507,6 +520,7 @@ public class Upgrade extends AbstractPlugin {
 					
 					var maintenanceFile = OneDev.getMaintenanceFile(upgradeDir);
 					FileUtils.touchFile(maintenanceFile);
+					MaintenanceProbeServer.start(upgradeDir);
 					try {
 						var hibernateConfig = new HibernateConfig(upgradeDir);
 						if (!hibernateConfig.isHSQLDialect()) {
@@ -518,7 +532,7 @@ public class Upgrade extends AbstractPlugin {
 							callable.call();
 						}
 					} finally {
-						FileUtils.deleteFile(maintenanceFile);
+						FileUtils.deletePath(maintenanceFile);
 					}
 					System.exit(0);
 				} catch (Exception e) {
@@ -573,22 +587,19 @@ public class Upgrade extends AbstractPlugin {
 				for (var destChildFile: destFile.listFiles()) {
 					var srcChildFile = new File(srcFile, destChildFile.getName());
 					if (!srcChildFile.exists()) {
-						if (destChildFile.isFile())
-							FileUtils.deleteFile(destChildFile);
-						else 
-							FileUtils.deleteDir(destChildFile);
+						FileUtils.deletePath(destChildFile);
 					}
 				}
 			} else {
 				if (destFile.isFile())
-					FileUtils.deleteFile(destFile);
+					FileUtils.deletePath(destFile);
 				FileUtils.createDir(destFile);
 			}
 			for (var srcChildFile: srcFile.listFiles())
 				restoreProgramFiles(srcChildFile, new File(destFile, srcChildFile.getName()));
 		} else try {
 			if (destFile.isDirectory())
-				FileUtils.deleteDir(destFile);
+				FileUtils.deletePath(destFile);
 			if (destFile.exists()) {
 				if (destFile.canWrite())
 					FileUtils.copyFile(srcFile, destFile);
@@ -629,7 +640,7 @@ public class Upgrade extends AbstractPlugin {
 								}
 							}
 							if (runAsUserLine != null) 
-								serverScript = StringUtils.replace(serverScript, runAsUserLine, siteRunAsUserLine);
+								serverScript = Strings.CS.replace(serverScript, runAsUserLine, siteRunAsUserLine);
 						}
 						
 						String siteFilesToSourceLine = null;
@@ -648,7 +659,7 @@ public class Upgrade extends AbstractPlugin {
 								}
 							}
 							if (filesToSourceLine != null) 
-								serverScript = StringUtils.replace(serverScript, filesToSourceLine, siteFilesToSourceLine);
+								serverScript = Strings.CS.replace(serverScript, filesToSourceLine, siteFilesToSourceLine);
 						}
 					}
 					if (serverScript != null)
@@ -662,23 +673,23 @@ public class Upgrade extends AbstractPlugin {
 		}
 
 		if (new File(upgradeDir, "bin/apply_db_constraints.bat").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/apply_db_constraints.bat"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/apply_db_constraints.bat"));
 		if (new File(upgradeDir, "bin/apply_db_constraints.sh").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/apply_db_constraints.sh"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/apply_db_constraints.sh"));
 		if (new File(upgradeDir, "bin/backup.bat").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/backup.bat"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/backup.bat"));
 		if (new File(upgradeDir, "bin/backup.sh").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/backup.sh"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/backup.sh"));
 		if (new File(upgradeDir, "bin/restore.bat").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/restore.bat"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/restore.bat"));
 		if (new File(upgradeDir, "bin/restore.sh").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/restore.sh"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/restore.sh"));
 		if (new File(upgradeDir, "bin/reset_admin_password.bat").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/reset_admin_password.bat"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/reset_admin_password.bat"));
 		if (new File(upgradeDir, "bin/reset_admin_password.sh").exists())
-			FileUtils.deleteFile(new File(upgradeDir, "bin/reset_admin_password.sh"));
+			FileUtils.deletePath(new File(upgradeDir, "bin/reset_admin_password.sh"));
 		
-		FileUtils.deleteDir(new File(upgradeDir, "status"));
+		FileUtils.deletePath(new File(upgradeDir, "status"));
 		
 		cleanAndCopy(Bootstrap.getBootDir(), new File(upgradeDir, "boot"));
 		cleanAndCopy(new File(Bootstrap.installDir, "agent"), new File(upgradeDir, "agent"));
@@ -700,7 +711,7 @@ public class Upgrade extends AbstractPlugin {
 				FileUtils.copyFile(
 						new File(upgradeDir, "site/robots.txt"), 
 						new File(upgradeDir, "site/assets/robots.txt"));
-				FileUtils.deleteFile(new File(upgradeDir, "site/robots.txt"));
+				FileUtils.deletePath(new File(upgradeDir, "site/robots.txt"));
 			} catch (IOException e) {
 				throw new RuntimeException(e);
 			}
@@ -710,7 +721,7 @@ public class Upgrade extends AbstractPlugin {
 				FileUtils.copyFile(
 						new File(upgradeDir, "site/logo.png"), 
 						new File(upgradeDir, "site/assets/logo.png"));
-				FileUtils.deleteFile(new File(upgradeDir, "site/logo.png"));
+				FileUtils.deletePath(new File(upgradeDir, "site/logo.png"));
 			} catch (IOException e) {
 				throw new RuntimeException(e);
 			}
@@ -720,7 +731,7 @@ public class Upgrade extends AbstractPlugin {
 				FileUtils.copyDirectory(
 						new File(upgradeDir, "site/avatars"), 
 						new File(upgradeDir, "site/assets/avatars"));
-				FileUtils.deleteDir(new File(upgradeDir, "site/avatars"));
+				FileUtils.deletePath(new File(upgradeDir, "site/avatars"));
 			} catch (IOException e) {
 				throw new RuntimeException(e);
 			}
@@ -757,7 +768,7 @@ public class Upgrade extends AbstractPlugin {
 					FileUtils.copyFile(
 							new File(upgradeDir, "site/assets/robots.txt"), 
 							new File(assetsRootDir, "robots.txt"));
-					FileUtils.deleteFile(new File(upgradeDir, "site/assets/robots.txt"));
+					FileUtils.deletePath(new File(upgradeDir, "site/assets/robots.txt"));
 				} catch (IOException e) {
 					throw new RuntimeException(e);
 				}
@@ -771,7 +782,7 @@ public class Upgrade extends AbstractPlugin {
 				}
 			}
 			
-			FileUtils.deleteDir(assetsRootDir);
+			FileUtils.deletePath(assetsRootDir);
 			
 			File usersDir = new File(upgradeDir, "site/users");
 			if (usersDir.exists()) {
@@ -781,7 +792,7 @@ public class Upgrade extends AbstractPlugin {
 					if (oldVisitInfoDir.exists() && projectDir.exists()) {
 						File newVisitInfoDir = new File(projectDir, "info/visit");
 						FileUtils.createDir(newVisitInfoDir.getParentFile());
-						FileUtils.deleteDir(newVisitInfoDir);
+						FileUtils.deletePath(newVisitInfoDir);
 						try {
 							FileUtils.moveDirectory(oldVisitInfoDir, newVisitInfoDir);
 						} catch (IOException e) {
@@ -789,9 +800,9 @@ public class Upgrade extends AbstractPlugin {
 						}
 					}
 				}
-				FileUtils.deleteDir(usersDir);
+				FileUtils.deletePath(usersDir);
 			}
-			FileUtils.deleteDir(new File(upgradeDir, "site/info"));
+			FileUtils.deletePath(new File(upgradeDir, "site/info"));
 		}
 
 		var directoryVersion = ".onedev-directory-version";
@@ -825,7 +836,7 @@ public class Upgrade extends AbstractPlugin {
 								} catch (IOException e) {
 									throw new RuntimeException(e);
 								}
-								FileUtils.deleteDir(buildDir);
+								FileUtils.deletePath(buildDir);
 							}
 						}
 					}
@@ -919,22 +930,75 @@ public class Upgrade extends AbstractPlugin {
 				throw new RuntimeException(e);
 			}
 		}
+
+		if (oldAppDataVersion < 226) {
+			logger.info("Removing obsolete workspace user data...");
+			var usersDir = new File(upgradeDir, "site/users");
+			if (usersDir.exists()) {
+				for (var userDir : usersDir.listFiles()) {
+					if (userDir.isDirectory()) {
+						var workspaceDataDir = new File(userDir, "workspace-data");
+						if (workspaceDataDir.exists())
+							FileUtils.deletePath(workspaceDataDir);
+					}
+				}
+			}
+		}
 		
+		if (oldAppDataVersion <= 245) {
+			logger.info("Removing obsolete workspace logs...");
+			var projectsDir = new File(upgradeDir, "site/projects");
+			if (projectsDir.exists()) {
+				for (var projectDir : projectsDir.listFiles()) {
+					if (projectDir.isDirectory()) {
+						var workspaceLogsDir = new File(projectDir, "workspace-logs");
+						if (workspaceLogsDir.exists())
+							FileUtils.deletePath(workspaceLogsDir);
+					}
+				}
+			}
+		}
+
+		if (oldAppDataVersion < 250) {
+			logger.info("Moving published sites into the public site directory...");
+			var projectsDir = new File(upgradeDir, "site/projects");
+			if (projectsDir.exists()) {
+				for (var projectDir : projectsDir.listFiles()) {
+					var legacyDir = new File(projectDir, "site");
+					var files = legacyDir.listFiles(file -> !SiteSyncUtils.isVersionFile(file));
+					if (files != null && files.length != 0) {
+						var sitesDir = new File(projectDir, Project.SITES_DIR);
+						FileUtils.createDir(sitesDir);
+						try {
+							var versionFile = new File(legacyDir, SiteSyncUtils.FILE_VERSION);
+							if (versionFile.exists())
+								Files.copy(versionFile.toPath(), new File(sitesDir, SiteSyncUtils.FILE_VERSION).toPath(),
+										StandardCopyOption.REPLACE_EXISTING);
+							FileUtils.moveDirectory(legacyDir, new File(sitesDir, Project.PUBLIC_SITE));
+						} catch (IOException e) {
+							throw new RuntimeException(e);
+						}
+					}
+				}
+			}
+		}
+
 		try {
 			File wrapperConfFile = new File(upgradeDir, "conf/wrapper.conf");
 			String wrapperConf = FileUtils.readFileToString(wrapperConfFile, UTF_8);
-			wrapperConf = StringUtils.replace(wrapperConf, "com.gitplex.commons.bootstrap.Bootstrap", 
+			wrapperConf = migrateWrapperConf(wrapperConf);
+			wrapperConf = Strings.CS.replace(wrapperConf, "com.gitplex.commons.bootstrap.Bootstrap", 
 					"io.onedev.commons.launcher.bootstrap.Bootstrap");
-			wrapperConf = StringUtils.replace(wrapperConf, "com.gitplex.launcher.bootstrap.Bootstrap", 
+			wrapperConf = Strings.CS.replace(wrapperConf, "com.gitplex.launcher.bootstrap.Bootstrap", 
 					"io.onedev.commons.launcher.bootstrap.Bootstrap");
-			wrapperConf = StringUtils.replace(wrapperConf, "com.turbodev.launcher.bootstrap.Bootstrap", 
+			wrapperConf = Strings.CS.replace(wrapperConf, "com.turbodev.launcher.bootstrap.Bootstrap", 
 					"io.onedev.commons.launcher.bootstrap.Bootstrap");
-			wrapperConf = StringUtils.replace(wrapperConf, "io.onedev.launcher.bootstrap.Bootstrap", 
+			wrapperConf = Strings.CS.replace(wrapperConf, "io.onedev.launcher.bootstrap.Bootstrap", 
 					"io.onedev.commons.launcher.bootstrap.Bootstrap");
-			wrapperConf = StringUtils.replace(wrapperConf, "io.onedev.commons.launcher.bootstrap.Bootstrap", 
+			wrapperConf = Strings.CS.replace(wrapperConf, "io.onedev.commons.launcher.bootstrap.Bootstrap", 
 					"io.onedev.commons.bootstrap.Bootstrap");
-			wrapperConf = StringUtils.replace(wrapperConf, "wrapper.pidfile=../status/onedev.pid", "");
-			wrapperConf = StringUtils.replace(wrapperConf, "-XX:+IgnoreUnrecognizedVMOptions", 
+			wrapperConf = Strings.CS.replace(wrapperConf, "wrapper.pidfile=../status/onedev.pid", "");
+			wrapperConf = Strings.CS.replace(wrapperConf, "-XX:+IgnoreUnrecognizedVMOptions", 
 					"--add-opens=java.base/sun.nio.ch=ALL-UNNAMED");
 			if (!wrapperConf.contains("java.base/jdk.internal.ref=ALL-UNNAMED")) {
 				wrapperConf += ""
@@ -985,46 +1049,54 @@ public class Upgrade extends AbstractPlugin {
 			
 			File hibernatePropsFile = new File(upgradeDir, "conf/hibernate.properties");
 			String hibernateProps = FileUtils.readFileToString(hibernatePropsFile, UTF_8);
-			hibernateProps = StringUtils.replace(hibernateProps, "hibernate.hikari.autoCommit=false", 
+			hibernateProps = Strings.CS.replace(hibernateProps, "hibernate.hikari.autoCommit=false", 
 					"hibernate.hikari.autoCommit=true");
-			hibernateProps = StringUtils.replace(hibernateProps, "GitPlex", "OneDev");
-			hibernateProps = StringUtils.replace(hibernateProps, "TurboDev", "OneDev");
+			hibernateProps = Strings.CS.replace(hibernateProps, "javax.persistence.validation.mode",
+					"jakarta.persistence.validation.mode");
+			hibernateProps = Strings.CS.replace(hibernateProps, "GitPlex", "OneDev");
+			hibernateProps = Strings.CS.replace(hibernateProps, "TurboDev", "OneDev");
+			// Query plan caching is disabled in code, so these settings are obsolete.
+			hibernateProps = hibernateProps.replaceAll(
+					"(?m)^[ \\t]*hibernate\\.query\\.(?:plan_cache_enabled|plan_cache_max_size|plan_parameter_metadata_max_size)"
+							+ "(?:[ \\t:=][^\\r\\n]*)?(?:\\r\\n|[\\r\\n]|$)", "");
 
 			if (!hibernateProps.contains("hsqldb.lob_file_scale")) {
-				hibernateProps = StringUtils.replace(hibernateProps, "internaldb/onedev;", 
+				hibernateProps = Strings.CS.replace(hibernateProps, "internaldb/onedev;", 
 						"internaldb/onedev;hsqldb.lob_file_scale=4;");
 			}
 			if (!hibernateProps.contains("hsqldb.lob_compressed")) {
-				hibernateProps = StringUtils.replace(hibernateProps, "internaldb/onedev;",
+				hibernateProps = Strings.CS.replace(hibernateProps, "internaldb/onedev;",
 						"internaldb/onedev;hsqldb.lob_compressed=true;");
 			}
 			if (!hibernateProps.contains("hsqldb.tx")) {
-				hibernateProps = StringUtils.replace(hibernateProps, "internaldb/onedev;",
+				hibernateProps = Strings.CS.replace(hibernateProps, "internaldb/onedev;",
 						"internaldb/onedev;hsqldb.tx=mvcc;");
 			}
 			
 			if (!hibernateProps.contains("hibernate.connection.autocommit=true")) {
-				hibernateProps = StringUtils.replace(hibernateProps, 
+				hibernateProps = Strings.CS.replace(hibernateProps, 
 						"hibernate.connection.provider_class=org.hibernate.hikaricp.internal.HikariCPConnectionProvider", 
 						"hibernate.connection.provider_class=org.hibernate.hikaricp.internal.HikariCPConnectionProvider\r\n"
 						+ "hibernate.connection.autocommit=true");
 			}
 			
-			hibernateProps = StringUtils.replace(hibernateProps, "hibernate.connection.autocommit=true", "");
-			hibernateProps = StringUtils.replace(hibernateProps, "hibernate.hikari.leakDetectionThreshold=1800000", "");
-			hibernateProps = StringUtils.replace(hibernateProps, "org.hibernate.cache.ehcache.EhCacheRegionFactory", 
+			hibernateProps = Strings.CS.replace(hibernateProps, "hibernate.connection.autocommit=true", "");
+			hibernateProps = Strings.CS.replace(hibernateProps, "hibernate.hikari.leakDetectionThreshold=1800000", "");
+			hibernateProps = Strings.CS.replace(hibernateProps, "org.hibernate.cache.ehcache.EhCacheRegionFactory", 
 					"com.hazelcast.hibernate.HazelcastLocalCacheRegionFactory");
-			hibernateProps = StringUtils.replace(hibernateProps, "org.hibernate.cache.jcache.JCacheRegionFactory", 
+			hibernateProps = Strings.CS.replace(hibernateProps, "org.hibernate.cache.jcache.JCacheRegionFactory", 
 					"com.hazelcast.hibernate.HazelcastLocalCacheRegionFactory");
+			hibernateProps = Strings.CS.replace(hibernateProps, "com.hazelcast.hibernate.HazelcastLocalCacheRegionFactory",
+					"io.onedev.server.persistence.HazelcastLocalCacheRegionFactory");
 			if (!hibernateProps.contains("hibernate.cache.auto_evict_collection_cache=true")) {
 				hibernateProps += "hibernate.cache.auto_evict_collection_cache=true\r\n";
 				hibernateProps += "hibernate.javax.cache.provider=org.ehcache.jsr107.EhcacheCachingProvider\r\n"; 
 				hibernateProps += "hibernate.javax.cache.missing_cache_strategy=create\r\n";
 			}
-			hibernateProps = StringUtils.replace(hibernateProps, 
+			hibernateProps = Strings.CS.replace(hibernateProps, 
 					"hibernate.javax.cache.provider=org.ehcache.jsr107.EhcacheCachingProvider", 
 					"");
-			hibernateProps = StringUtils.replace(hibernateProps, 
+			hibernateProps = Strings.CS.replace(hibernateProps, 
 					"hibernate.javax.cache.missing_cache_strategy=create", 
 					"");
 			
@@ -1041,52 +1113,53 @@ public class Upgrade extends AbstractPlugin {
 				serverProps += String.format("%n%nssh_port: 6611%n");
 				writeStringToFile(serverPropsFile, serverProps, UTF_8);
 			}
-
-			File logbackConfigFile = new File(upgradeDir, "conf/logback.xml");
-			String logbackConfig = FileUtils.readFileToString(logbackConfigFile, UTF_8);
-			if (!logbackConfig.contains("AggregatedServiceLoader") 
-					|| !logbackConfig.contains("com.hazelcast.cp.CPSubsystem")) { 
-				FileUtils.copyFile(new File(Bootstrap.getConfDir(), "logback.xml"), logbackConfigFile);
-			}
 			
 			File sampleKeystoreFile = new File(upgradeDir, "conf/sample.keystore");
 			if (sampleKeystoreFile.exists())
-				FileUtils.deleteFile(sampleKeystoreFile);
+				FileUtils.deletePath(sampleKeystoreFile);
 			
-			logbackConfigFile = new File(upgradeDir, "conf/logback.xml");
-			logbackConfig = FileUtils.readFileToString(logbackConfigFile, UTF_8);
-			logbackConfig = StringUtils.replace(logbackConfig, 
+			var logbackConfigFile = new File(upgradeDir, "conf/logback.xml");
+			var logbackConfig = FileUtils.readFileToString(logbackConfigFile, UTF_8);
+			logbackConfig = Strings.CS.replace(logbackConfig, 
 					"<triggeringPolicy class=\"ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy\"/>", 
 					"<triggeringPolicy class=\"ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy\"><maxFileSize>1MB</maxFileSize></triggeringPolicy>");
-			logbackConfig = StringUtils.replace(logbackConfig, "gitplex", "turbodev");
-			logbackConfig = StringUtils.replace(logbackConfig, "com.turbodev", "io.onedev");
-			logbackConfig = StringUtils.replace(logbackConfig, "turbodev", "onedev");
+			logbackConfig = Strings.CS.replace(logbackConfig, "gitplex", "turbodev");
+			logbackConfig = Strings.CS.replace(logbackConfig, "com.turbodev", "io.onedev");
+			logbackConfig = Strings.CS.replace(logbackConfig, "turbodev", "onedev");
 			
 			if (!logbackConfig.contains("MaskingPatternLayout")) {
-				logbackConfig = StringUtils.replace(logbackConfig, 
+				logbackConfig = Strings.CS.replace(logbackConfig, 
 						"ch.qos.logback.classic.encoder.PatternLayoutEncoder",
 						"ch.qos.logback.core.encoder.LayoutWrappingEncoder");
-				logbackConfig = StringUtils.replace(logbackConfig, 
+				logbackConfig = Strings.CS.replace(logbackConfig, 
 						"<pattern>", 
 						"<layout class=\"io.onedev.commons.bootstrap.MaskingPatternLayout\">\n				<pattern>");
-				logbackConfig = StringUtils.replace(logbackConfig, 
+				logbackConfig = Strings.CS.replace(logbackConfig, 
 						"</pattern>", 
 						"</pattern>\n			</layout>");
 			}
+			if (!logbackConfig.contains("<charset>UTF-8</charset>")) {
+				logbackConfig = logbackConfig.replaceFirst(
+						"<file>\\$\\{logback\\.logFile\\}</file>\\s*<encoder class=\"ch\\.qos\\.logback\\.core\\.encoder\\.LayoutWrappingEncoder\">",
+						Matcher.quoteReplacement("<file>${logback.logFile}</file>\n\t\t<encoder class=\"ch.qos.logback.core.encoder.LayoutWrappingEncoder\">\n\t\t\t<charset>UTF-8</charset>"));
+			}
 			
+			if (!logbackConfig.contains("io.onedev.server.persistence.HazelcastLocalCacheRegionFactory")) {
+				logbackConfig = Strings.CS.replace(logbackConfig, "<logger name=\"com.hazelcast\" level=\"ERROR\"/>",
+						"<logger name=\"com.hazelcast\" level=\"ERROR\"/>\n\t<logger name=\"io.onedev.server.persistence.HazelcastLocalCacheRegionFactory\" level=\"WARN\"/>");
+			}
+
 			writeStringToFile(logbackConfigFile, logbackConfig, UTF_8);
 			
-			FileUtils.copyFile(new File(Bootstrap.installDir, "conf/wrapper-license.conf"), 
-					new File(upgradeDir, "conf/wrapper-license.conf"));
 			FileUtils.copyFile(new File(Bootstrap.installDir, "readme.txt"), new File(upgradeDir, "readme.txt"));
 			FileUtils.copyFile(new File(Bootstrap.installDir, "license.txt"), new File(upgradeDir, "license.txt"));
 			FileUtils.copyFile(new File(Bootstrap.installDir, RELEASE_PROPS_FILE), new File(upgradeDir, RELEASE_PROPS_FILE));
 
 			FileUtils.createDir(new File(Bootstrap.installDir, INCOMPATIBILITIES_FILE).getParentFile());
 			if (new File(upgradeDir, INCOMPATIBILITIES_SINCE_UPGRADED_VERSION_FILE).exists())
-				FileUtils.deleteFile(new File(upgradeDir, INCOMPATIBILITIES_SINCE_UPGRADED_VERSION_FILE));
+				FileUtils.deletePath(new File(upgradeDir, INCOMPATIBILITIES_SINCE_UPGRADED_VERSION_FILE));
 			if (new File(upgradeDir, CHECKED_INCOMPATIBILITIES_SINCE_UPGRADED_VERSION_FILE).exists())
-				FileUtils.deleteFile(new File(upgradeDir, CHECKED_INCOMPATIBILITIES_SINCE_UPGRADED_VERSION_FILE));
+				FileUtils.deletePath(new File(upgradeDir, CHECKED_INCOMPATIBILITIES_SINCE_UPGRADED_VERSION_FILE));
 			List<String> incompatibilities = FileUtils.readLines(
 					new File(Bootstrap.installDir, INCOMPATIBILITIES_FILE), UTF_8);
 			if (new File(upgradeDir, INCOMPATIBILITIES_FILE).exists()) {
@@ -1125,6 +1198,27 @@ public class Upgrade extends AbstractPlugin {
 		restoreExecutables(upgradeDir);
 	}
 	
+	static String migrateWrapperConf(String wrapperConf) {
+		var mainClassPattern = Pattern.compile(
+				"(?m)^(\\h*wrapper\\.java\\.mainclass\\h*=\\h*)([\\w.]+\\.WrapperSimpleApp)(\\h*(?:#.*)?)$");
+		var mainClassMatcher = mainClassPattern.matcher(wrapperConf);
+		String mainClass = null;
+		while (mainClassMatcher.find())
+			mainClass = mainClassMatcher.group(2);
+		if (mainClass != null && !mainClass.equals("io.onedev.wrapper.WrapperSimpleApp")
+				&& !Pattern.compile("(?m)^\\h*wrapper\\.launchd\\.label\\h*=").matcher(wrapperConf).find()) {
+			// JSW installations (16.8.8 and earlier) keep their existing launchd plist.
+			// Detect the old bridge before replacing it so subsequent upgrades are idempotent.
+			var nameMatcher = Pattern.compile("(?m)^\\h*wrapper\\.name\\h*=([^\\r\\n#]*)").matcher(wrapperConf);
+			String name = null;
+			while (nameMatcher.find())
+				name = nameMatcher.group(1).trim();
+			if (name != null && !name.isEmpty())
+				wrapperConf += lineSeparator() + "wrapper.launchd.label=org.tanukisoftware.wrapper." + name;
+		}
+		return mainClassPattern.matcher(wrapperConf).replaceAll("$1io.onedev.wrapper.WrapperSimpleApp$3");
+	}
+
 	protected void cleanAndCopy(File srcDir, File destDir) {
 		try {
 			FileUtils.cleanDir(destDir);

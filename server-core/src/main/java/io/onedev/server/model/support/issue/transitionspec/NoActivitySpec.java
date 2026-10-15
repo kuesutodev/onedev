@@ -4,7 +4,7 @@ import static io.onedev.server.web.translation.Translation._T;
 
 import java.text.MessageFormat;
 
-import javax.validation.constraints.Min;
+import jakarta.validation.constraints.Min;
 
 import io.onedev.server.annotation.Editable;
 
@@ -27,7 +27,7 @@ public class NoActivitySpec extends AutoSpec {
 	
 	@Override
 	public String getTriggerDescription() {
-		return MessageFormat.format(_T("no activity for {0} days"), days); 
+		return MessageFormat.format(_T("no activity for {0} days"), String.valueOf(days)); 
 	}
 	
 }

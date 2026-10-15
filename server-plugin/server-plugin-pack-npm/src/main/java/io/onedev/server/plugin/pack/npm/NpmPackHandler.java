@@ -1,42 +1,5 @@
 package io.onedev.server.plugin.pack.npm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.onedev.commons.utils.LockUtils;
-import io.onedev.commons.utils.StringUtils;
-import io.onedev.server.pack.PackHandler;
-import io.onedev.server.service.BuildService;
-import io.onedev.server.service.PackBlobService;
-import io.onedev.server.service.PackService;
-import io.onedev.server.service.ProjectService;
-import io.onedev.server.service.UrlService;
-import io.onedev.server.exception.DataTooLargeException;
-import io.onedev.server.model.Build;
-import io.onedev.server.model.Pack;
-import io.onedev.server.model.PackBlob;
-import io.onedev.server.model.Project;
-import io.onedev.server.persistence.SessionService;
-import io.onedev.server.persistence.TransactionService;
-import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.util.Digest;
-
-import org.apache.commons.codec.DecoderException;
-import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.codec.binary.Hex;
-import org.apache.shiro.authz.UnauthorizedException;
-
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.core.HttpHeaders;
-import javax.ws.rs.core.MediaType;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.time.ZoneId;
-import java.util.*;
-
 import static com.google.common.collect.Lists.newArrayList;
 import static io.onedev.server.plugin.pack.npm.NpmPackSupport.TYPE;
 import static io.onedev.server.util.IOUtils.copyWithMaxSize;
@@ -44,9 +7,59 @@ import static io.onedev.server.util.UrlUtils.decodePath;
 import static io.onedev.server.util.UrlUtils.encodePath;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME;
-import static javax.servlet.http.HttpServletResponse.*;
+import static jakarta.servlet.http.HttpServletResponse.SC_BAD_REQUEST;
+import static jakarta.servlet.http.HttpServletResponse.SC_CONFLICT;
+import static jakarta.servlet.http.HttpServletResponse.SC_CREATED;
+import static jakarta.servlet.http.HttpServletResponse.SC_METHOD_NOT_ALLOWED;
+import static jakarta.servlet.http.HttpServletResponse.SC_NOT_ACCEPTABLE;
+import static jakarta.servlet.http.HttpServletResponse.SC_NOT_FOUND;
+import static jakarta.servlet.http.HttpServletResponse.SC_OK;
 import static org.apache.commons.codec.binary.Base64.encodeBase64String;
-import static org.apache.commons.lang3.StringUtils.*;
+import static org.apache.commons.lang3.StringUtils.substringAfter;
+import static org.apache.commons.lang3.StringUtils.substringAfterLast;
+import static org.apache.commons.lang3.StringUtils.substringBefore;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MediaType;
+
+import org.apache.commons.codec.DecoderException;
+import org.apache.commons.codec.binary.Base64;
+import org.apache.commons.codec.binary.Hex;
+import org.apache.shiro.authz.UnauthorizedException;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.onedev.commons.utils.LockUtils;
+import io.onedev.commons.utils.StringUtils;
+import io.onedev.server.model.Build;
+import io.onedev.server.model.Pack;
+import io.onedev.server.model.PackBlob;
+import io.onedev.server.model.Project;
+import io.onedev.server.pack.PackHandler;
+import io.onedev.server.persistence.SessionService;
+import io.onedev.server.persistence.TransactionService;
+import io.onedev.server.security.SecurityUtils;
+import io.onedev.server.service.BuildService;
+import io.onedev.server.service.PackBlobService;
+import io.onedev.server.service.PackService;
+import io.onedev.server.service.ProjectService;
+import io.onedev.server.service.UrlService;
+import io.onedev.server.util.Digest;
 
 @Singleton
 public class NpmPackHandler implements PackHandler {
@@ -98,7 +111,7 @@ public class NpmPackHandler implements PackHandler {
 	private String getLockName(Long projectId, String name) {
 		return "update-pack:" + projectId + ":" + TYPE + ":" + name;
 	}
-	
+
 	private ObjectNode readJson(byte[] jsonBytes) {
 		try {
 			return (ObjectNode) objectMapper.readTree(jsonBytes);
@@ -177,9 +190,9 @@ public class NpmPackHandler implements PackHandler {
 								if (isPut) {
 									var baos = new ByteArrayOutputStream();
 									try (var is = request.getInputStream()) {
-										copyWithMaxSize(is, baos, MAX_TAG_BODY_LEN);
-									} catch (DataTooLargeException e) {
-										throw new ClientException(SC_REQUEST_ENTITY_TOO_LARGE, "Tag body is too large");
+										var copied = copyWithMaxSize(is, baos, MAX_TAG_BODY_LEN);
+										if (copied == -1)
+											throw new ClientException(SC_NOT_ACCEPTABLE, "Tag body exceeds maximum size: " + MAX_TAG_BODY_LEN);
 									} catch (IOException e) {
 										throw new RuntimeException(e);
 									}
@@ -188,8 +201,7 @@ public class NpmPackHandler implements PackHandler {
 										var project = projectService.load(projectId);
 										var pack = packService.findByNameAndVersion(project, TYPE, packageName, version);
 										if (pack != null) {
-											var packData = (NpmData) pack.getData();
-											packData.getDistTags().add(tag);
+											((NpmData) pack.getData()).setDistTag(tag, new Date());
 										} else {
 											throw new ClientException(SC_NOT_FOUND);
 										}
@@ -200,7 +212,7 @@ public class NpmPackHandler implements PackHandler {
 										var project = projectService.load(projectId);
 										for (var pack: packService.queryByName(project, TYPE, packageName, null)) {
 											var packData = (NpmData) pack.getData();
-											packData.getDistTags().remove(tag);
+											packData.removeDistTag(tag);
 										}
 									});
 									response.setStatus(SC_OK);
@@ -332,14 +344,16 @@ public class NpmPackHandler implements PackHandler {
 					});
 					try (var is = request.getInputStream()) {
 						var baos = new ByteArrayOutputStream();
-						copyWithMaxSize(is, baos, MAX_UPLOAD_METADATA_LEN);
+						var copied = copyWithMaxSize(is, baos, MAX_UPLOAD_METADATA_LEN);
+						if (copied == -1)
+							throw new ClientException(SC_NOT_ACCEPTABLE, "Package metadata exceeds maximum size: " + MAX_UPLOAD_METADATA_LEN);
 
 						var packageMetadata = readJson(baos.toByteArray());
 
 						var distTags = new HashMap<String, String>();
 						var distTagsNode = packageMetadata.get("dist-tags");
 						if (distTagsNode != null) {
-							for (var it = distTagsNode.fields(); it.hasNext(); ) {
+							for (var it = distTagsNode.properties().iterator(); it.hasNext(); ) {
 								var field = it.next();
 								distTags.put(field.getKey(), field.getValue().asText());
 							}
@@ -348,7 +362,7 @@ public class NpmPackHandler implements PackHandler {
 						var attachments = new HashMap<String, byte[]>();
 						var attachmentsNode = packageMetadata.get("_attachments");
 						if (attachmentsNode != null) {
-							for (var it = attachmentsNode.fields(); it.hasNext(); ) {
+							for (var it = attachmentsNode.properties().iterator(); it.hasNext(); ) {
 								var field = it.next();
 								var fileName = field.getKey();
 								var fileContent = Base64.decodeBase64(field.getValue().get("data").asText());
@@ -369,7 +383,7 @@ public class NpmPackHandler implements PackHandler {
 						byte[] packageMetadataBytes = writeJson(packageMetadata);
 
 						if (versionsNode != null) {
-							for (var it = versionsNode.fields(); it.hasNext(); ) {
+							for (var it = versionsNode.properties().iterator(); it.hasNext(); ) {
 								var field = it.next();
 								var version = field.getKey();
 								var versionMetadata = (ObjectNode) field.getValue();
@@ -435,6 +449,8 @@ public class NpmPackHandler implements PackHandler {
 												var sha256Hash = packBlobService.load(packBlobId).getSha256Hash();
 												pack.setData(new NpmData(packageMetadataBytes, versionMetadataBytes, distTagsOfVersion, fileName, sha256Hash));
 												packService.createOrUpdate(pack, newArrayList(packBlobService.load(packBlobId)), true);
+												for (var tag : distTagsOfVersion)
+													((NpmData) pack.getData()).setDistTag(tag, pack.getPublishDate());
 												response.setStatus(SC_CREATED);
 											}
 										}
@@ -442,8 +458,6 @@ public class NpmPackHandler implements PackHandler {
 								});
 							}
 						}
-					} catch (DataTooLargeException e) {
-						throw new ClientException(SC_REQUEST_ENTITY_TOO_LARGE, "Package metadata is too large");
 					} catch (IOException e) {
 						throw new RuntimeException(e);
 					}

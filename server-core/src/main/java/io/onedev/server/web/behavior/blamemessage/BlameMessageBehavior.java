@@ -1,5 +1,7 @@
 package io.onedev.server.web.behavior.blamemessage;
 
+import java.util.Date;
+
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import static org.apache.wicket.ajax.attributes.CallbackParameter.explicit;
@@ -26,16 +28,24 @@ public abstract class BlameMessageBehavior extends AbstractPostAjaxBehavior {
 		String commitHash = params.getParameterValue("commit").toString();
 		RevCommit commit = getProject().getRevCommit(commitHash, true);
 		String authoring;
+		String authoringTitle;
 		if (commit.getAuthorIdent() != null) {
 			authoring = commit.getAuthorIdent().getName();
-			if (commit.getCommitterIdent() != null)
-				authoring += " " + DateUtils.formatAge(commit.getCommitterIdent().getWhen());
+			if (commit.getCommitterIdent() != null) {
+				authoring += " " + DateUtils.formatAge(Date.from(commit.getCommitterIdent().getWhenAsInstant()));
+				authoringTitle = "'" + JavaScriptEscape.escapeJavaScript(
+						DateUtils.formatDateTime(Date.from(commit.getCommitterIdent().getWhenAsInstant()))) + "'";
+			} else {
+				authoringTitle = "undefined";
+			}
 			authoring = "'" + JavaScriptEscape.escapeJavaScript(authoring) + "'";
 		} else {
 			authoring = "undefined";
+			authoringTitle = "undefined";
 		}
 		String message = JavaScriptEscape.escapeJavaScript(commit.getFullMessage());
-		String script = String.format("onedev.server.blameMessage.show('%s', %s, '%s');", tooltipId, authoring, message); 
+		String script = String.format("onedev.server.blameMessage.show('%s', %s, %s, '%s');",
+				tooltipId, authoring, authoringTitle, message);
 		target.appendJavaScript(script);
 	}
 

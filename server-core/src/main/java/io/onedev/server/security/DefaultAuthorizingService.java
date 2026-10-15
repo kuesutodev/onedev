@@ -10,8 +10,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.AuthenticationInfo;
@@ -27,15 +27,15 @@ import com.google.common.collect.Lists;
 
 import io.onedev.commons.loader.ManagedSerializedForm;
 import io.onedev.server.model.Group;
-import io.onedev.server.model.IssueAuthorization;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.UserAuthorization;
 import io.onedev.server.persistence.SessionService;
 import io.onedev.server.security.permission.BasePermission;
-import io.onedev.server.security.permission.ConfidentialIssuePermission;
+import io.onedev.server.security.permission.ConfidentialIssuesPermission;
 import io.onedev.server.security.permission.ProjectPermission;
 import io.onedev.server.security.permission.SystemAdministration;
 import io.onedev.server.security.permission.UserAdministration;
+import io.onedev.server.service.IssueAuthorizationService;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.util.Pair;
 import io.onedev.server.util.facade.UserFacade;
@@ -48,6 +48,9 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
     
     @Inject
     private SettingService settingService;
+
+	@Inject
+	private IssueAuthorizationService issueAuthorizationService;
     
     private final MetaDataKey<Map<String, AuthorizationInfo>> AUTHORIZATION_INFOS = new MetaDataKey<>() {};    
 	
@@ -79,21 +82,20 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 
 					for (UserAuthorization authorization : user.getProjectAuthorizations())
 						permissions.add(new ProjectPermission(authorization.getProject(), authorization.getRole()));
-					for (IssueAuthorization authorization : user.getIssueAuthorizations()) {
-						permissions.add(new ProjectPermission(
-								authorization.getIssue().getProject(),
-								new ConfidentialIssuePermission(authorization.getIssue())));
-					}
+
+					permissions.add(new ConfidentialIssuesPermission(issueAuthorizationService.getAuthorizedIssueIds(user)));
 				}
 			}
 			
 			var accessToken = SecurityUtils.getAccessToken(principal);
 			if (accessToken != null) {
-				var owner = accessToken.getOwner();
-				for (var authorization: accessToken.getAuthorizations()) {
-					var project = authorization.getProject();
-					if (SecurityUtils.canManageProject(owner.asSubject(), project)) 
-						permissions.add(new ProjectPermission(project, authorization.getRole()));
+				try (var ignored = AuthorizationInfoCache.open()) {
+					var ownerSubject = accessToken.getOwner().asSubject();
+					for (var authorization: accessToken.getAuthorizations()) {
+						var project = authorization.getProject();
+						if (SecurityUtils.canManageProject(ownerSubject, project))
+							permissions.add(new ProjectPermission(project, authorization.getRole()));
+					}
 				}
 			}
 			
@@ -106,7 +108,7 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 						do {
 							if (project.isPermittedByLoginUser(privilege))
 								return true;
-							project = project.getParent();
+							project = project.getSettingsParent();
 						} while (project != null);
 					}
 					return false;
@@ -148,14 +150,20 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 	public AuthorizationInfo doGetAuthorizationInfo(PrincipalCollection principals) {
 		String principal = (String) principals.getPrimaryPrincipal();
 		RequestCycle requestCycle = RequestCycle.get();
+		Map<String, AuthorizationInfo> authorizationInfos;
 		if (requestCycle != null) {
-			Map<String, AuthorizationInfo> authorizationInfos = requestCycle.getMetaData(AUTHORIZATION_INFOS);
+			authorizationInfos = requestCycle.getMetaData(AUTHORIZATION_INFOS);
 			if (authorizationInfos == null) {
 				authorizationInfos = new HashMap<>();
 				requestCycle.setMetaData(AUTHORIZATION_INFOS, authorizationInfos);
 			}
+		} else {
+			authorizationInfos = AuthorizationInfoCache.get();
+		}
+		if (authorizationInfos != null) {
 			AuthorizationInfo authorizationInfo = authorizationInfos.get(principal);
 			if (authorizationInfo == null) {
+				// Token authorization may populate its owner's entry while this entry is built.
 				authorizationInfo = newAuthorizationInfo(principal);
 				authorizationInfos.put(principal, authorizationInfo);
 			}

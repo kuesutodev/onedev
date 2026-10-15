@@ -7,8 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
@@ -111,7 +111,7 @@ public abstract class SyncRepository extends ServerSideStep {
 	}
 	
 	@Editable(order=1000, description="Whether or not use force option to overwrite changes in case ref updating "
-			+ "can not be fast-forwarded")
+			+ "cannot be fast-forwarded")
 	public boolean isForce() {
 		return force;
 	}
@@ -152,6 +152,9 @@ public abstract class SyncRepository extends ServerSideStep {
 		return remoteUrlWithCredentials;
 	}
 	
+	/**
+	 * This method adds proxy arguments to provided git command line
+	 */
 	protected static void configureProxy(Commandline git, @Nullable String proxy) {
 		if (proxy != null)
 			git.addArgs("-c", "http.proxy=" + proxy, "-c", "https.proxy=" + proxy);

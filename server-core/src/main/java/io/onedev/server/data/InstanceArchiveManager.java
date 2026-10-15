@@ -13,8 +13,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Properties;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +26,7 @@ import io.onedev.commons.utils.ExplicitException;
 import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.ZipUtils;
 import io.onedev.server.OneDev;
-import io.onedev.server.git.CommandUtils;
+import io.onedev.server.git.GitUtils;
 import io.onedev.commons.utils.command.LineConsumer;
 
 @Singleton
@@ -69,6 +69,7 @@ public class InstanceArchiveManager {
 			var assetsDir = new File(siteDir, ASSETS_DIR);
 			var libDir = new File(siteDir, LIB_DIR);
 
+			FileUtils.createDir(dbDir);
 			dataService.exportData(dbDir);
 			copyProjects(new File(Bootstrap.getSiteDir(), PROJECTS_DIR), projectsDir, repositoryMode);
 			copyIfExists(OneDev.getAssetsDir(), assetsDir);
@@ -79,7 +80,7 @@ public class InstanceArchiveManager {
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		} finally {
-			FileUtils.deleteDir(tempDir);
+			FileUtils.deletePath(tempDir);
 		}
 	}
 
@@ -94,7 +95,7 @@ public class InstanceArchiveManager {
 			restoreSite(new File(tempDir, SITE_DIR));
 			return manifest;
 		} finally {
-			FileUtils.deleteDir(tempDir);
+			FileUtils.deletePath(tempDir);
 		}
 	}
 
@@ -107,7 +108,7 @@ public class InstanceArchiveManager {
 			validateChecksums(tempDir, manifest);
 			return manifest;
 		} finally {
-			FileUtils.deleteDir(tempDir);
+			FileUtils.deletePath(tempDir);
 		}
 	}
 
@@ -145,9 +146,9 @@ public class InstanceArchiveManager {
 			throw new ExplicitException("Archive does not contain site data");
 
 		var siteDir = Bootstrap.getSiteDir();
-		FileUtils.deleteDir(new File(siteDir, PROJECTS_DIR));
-		FileUtils.deleteDir(new File(siteDir, ASSETS_DIR));
-		FileUtils.deleteDir(new File(siteDir, LIB_DIR));
+		FileUtils.deletePath(new File(siteDir, PROJECTS_DIR));
+		FileUtils.deletePath(new File(siteDir, ASSETS_DIR));
+		FileUtils.deletePath(new File(siteDir, LIB_DIR));
 		try {
 			copyIfExists(new File(archivedSiteDir, PROJECTS_DIR), new File(siteDir, PROJECTS_DIR));
 			copyIfExists(new File(archivedSiteDir, ASSETS_DIR), new File(siteDir, ASSETS_DIR));
@@ -267,7 +268,7 @@ public class InstanceArchiveManager {
 			return;
 		}
 
-		FileUtils.deleteDir(targetProjectsDir);
+		FileUtils.deletePath(targetProjectsDir);
 		FileUtils.createDir(targetProjectsDir);
 		if (!sourceProjectsDir.exists())
 			return;
@@ -307,9 +308,9 @@ public class InstanceArchiveManager {
 			return;
 		}
 
-		FileUtils.deleteDir(targetGitDir);
+		FileUtils.deletePath(targetGitDir);
 		FileUtils.createDir(targetGitDir.getParentFile());
-		var git = CommandUtils.newGit().workingDir(targetGitDir.getParentFile());
+		var git = GitUtils.newGit().workingDir(targetGitDir.getParentFile());
 		git.addArgs("clone", "--bare", "--depth", "1", "--no-single-branch", "--no-local",
 				sourceGitDir.toURI().toString(), targetGitDir.getName());
 		git.execute(new LineConsumer() {
@@ -349,7 +350,7 @@ public class InstanceArchiveManager {
 	}
 
 	private void copyIfExists(File source, File target) throws IOException {
-		FileUtils.deleteDir(target);
+		FileUtils.deletePath(target);
 		if (source.exists()) {
 			copyPath(source, target);
 		} else {

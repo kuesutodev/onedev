@@ -4,30 +4,30 @@ import java.io.File;
 import java.util.EnumSet;
 import java.util.Set;
 
-import javax.inject.Inject;
-import javax.servlet.DispatcherType;
-import javax.servlet.http.HttpSessionEvent;
-import javax.servlet.http.HttpSessionListener;
+import jakarta.inject.Inject;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpSessionEvent;
+import jakarta.servlet.http.HttpSessionListener;
 
 import org.apache.shiro.web.env.EnvironmentLoader;
 import org.apache.shiro.web.env.EnvironmentLoaderListener;
 import org.apache.shiro.web.servlet.ShiroFilter;
 import org.apache.wicket.protocol.http.WicketServlet;
-import org.eclipse.jetty.servlet.FilterHolder;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
+import org.eclipse.jetty.ee11.servlet.FilterHolder;
+import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.glassfish.jersey.servlet.ServletContainer;
 
 import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.server.OneDev;
 import io.onedev.server.agent.ServerSocketServlet;
+import io.onedev.server.assets.ClasspathAssetServlet;
+import io.onedev.server.assets.FileAssetServlet;
 import io.onedev.server.git.GitFilter;
 import io.onedev.server.git.GitLfsFilter;
 import io.onedev.server.git.GoGetFilter;
 import io.onedev.server.git.hook.GitPostReceiveCallback;
 import io.onedev.server.git.hook.GitPreReceiveCallback;
-import io.onedev.server.jetty.ClasspathAssetServlet;
-import io.onedev.server.jetty.FileAssetServlet;
 import io.onedev.server.jetty.ServletConfigurator;
 import io.onedev.server.security.CorsFilter;
 import io.onedev.server.security.DefaultWebEnvironment;
@@ -59,7 +59,7 @@ public class ProductServletConfigurator implements ServletConfigurator {
 	
 	@Inject
     private GitPostReceiveCallback postReceiveServlet;
-	
+
 	@Inject
 	private WicketServlet wicketServlet;
 
@@ -89,7 +89,7 @@ public class ProductServletConfigurator implements ServletConfigurator {
 		
 		context.addServlet(new ServletHolder(preReceiveServlet), GitPreReceiveCallback.PATH + "/*");
         context.addServlet(new ServletHolder(postReceiveServlet), GitPostReceiveCallback.PATH + "/*");
-        
+
 		/*
 		 * Add wicket servlet as the default servlet which will serve all requests failed to 
 		 * match a path pattern
@@ -130,6 +130,7 @@ public class ProductServletConfigurator implements ServletConfigurator {
 		boolean hasCustomDarkLogo = false;
 		boolean hasSiteMapTxt = false;
 		boolean hasSiteMapXml = false;
+		boolean hasPrefetch = false;
 		for (File file: assetsDir.listFiles()) {
 			if (file.isFile()) {
 				context.addServlet(new ServletHolder(new FileAssetServlet(assetsDir)), "/" + file.getName());
@@ -141,6 +142,8 @@ public class ProductServletConfigurator implements ServletConfigurator {
 					hasSiteMapXml = true;
 				else if (file.getName().equals("sitemap.txt"))
 					hasSiteMapTxt = true;
+				else if (file.getName().equals("prefetch.json"))
+					hasPrefetch = true;
 			} else {
 				context.addServlet(new ServletHolder(new FileAssetServlet(file)), "/" + file.getName() + "/*");
 			}
@@ -153,6 +156,10 @@ public class ProductServletConfigurator implements ServletConfigurator {
 			context.addServlet(new ServletHolder(new FileAssetServlet(assetsDir)), "/sitemap.txt");
 		if (!hasSiteMapXml)
 			context.addServlet(new ServletHolder(new FileAssetServlet(assetsDir)), "/sitemap.xml");
+		// Keep background speculation-rule requests out of Wicket's login interception
+		// even when site/assets/prefetch.json is missing.
+		if (!hasPrefetch)
+			context.addServlet(new ServletHolder(new ClasspathAssetServlet(ProductServletConfigurator.class)), "/prefetch.json");
 		
 		var incompatibilitiesDir = new File(Bootstrap.installDir, "incompatibilities");
 		for (var file: incompatibilitiesDir.listFiles())

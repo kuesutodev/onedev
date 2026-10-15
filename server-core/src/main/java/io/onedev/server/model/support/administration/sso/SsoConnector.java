@@ -8,6 +8,7 @@ import io.onedev.server.OneDev;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.web.page.security.SsoProcessPage;
+import org.jspecify.annotations.Nullable;
 
 @Editable
 public abstract class SsoConnector implements Serializable {
@@ -20,6 +21,14 @@ public abstract class SsoConnector implements Serializable {
 
 	public boolean isPasswordAuthenticationDisabled() {
 		return false;
+	}
+
+	/** Offline recovery hook for the fork's wallet-only password policy. */
+	public void enablePasswordAuthentication() {
+	}
+
+	/** Fork connector validation, including service/API writes which do not use the Wicket editor. */
+	public void validateConfiguration() {
 	}
 
 	public abstract String getButtonImageUrl();
@@ -37,5 +46,10 @@ public abstract class SsoConnector implements Serializable {
 	public abstract SsoAuthenticated handleAuthResponse(String providerName);
 	
 	public abstract String buildAuthUrl(String providerName);
+
+	@Nullable
+	public String buildLogoutUrl(String providerName) {
+		return null;
+	}
 
 }

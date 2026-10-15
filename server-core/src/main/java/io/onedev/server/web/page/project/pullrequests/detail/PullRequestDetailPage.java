@@ -2,6 +2,7 @@ package io.onedev.server.web.page.project.pullrequests.detail;
 
 import static io.onedev.server.ai.ToolUtils.wrapForChat;
 import static io.onedev.server.entityreference.ReferenceUtils.transformReferences;
+import static io.onedev.server.model.PullRequestReview.Status.PENDING;
 import static io.onedev.server.model.support.pullrequest.MergeStrategy.CREATE_MERGE_COMMIT;
 import static io.onedev.server.model.support.pullrequest.MergeStrategy.CREATE_MERGE_COMMIT_IF_NECESSARY;
 import static io.onedev.server.model.support.pullrequest.MergeStrategy.REBASE_SOURCE_BRANCH_COMMITS;
@@ -20,13 +21,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
-
-import javax.inject.Inject;
-import javax.persistence.EntityNotFoundException;
-import javax.validation.ValidationException;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.wicket.Component;
 import org.apache.wicket.Page;
 import org.apache.wicket.RestartResponseException;
@@ -55,12 +52,11 @@ import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.panel.Fragment;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.model.PropertyModel;
-import org.apache.wicket.request.cycle.AbstractRequestCycleListener;
+import org.apache.wicket.request.cycle.IRequestCycleListener;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.flow.RedirectToUrlException;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
@@ -70,12 +66,15 @@ import org.jetbrains.annotations.Nullable;
 import com.google.common.collect.Sets;
 
 import io.onedev.server.ai.ChatTool;
-import io.onedev.server.ai.ChatToolAware;
+import io.onedev.server.ai.ToolUtils;
+import io.onedev.server.ai.tools.pullrequest.GetPullRequest;
+import io.onedev.server.ai.tools.pullrequest.GetPullRequestComments;
 import io.onedev.server.attachment.AttachmentSupport;
 import io.onedev.server.attachment.ProjectAttachmentSupport;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.entityreference.EntityReference;
 import io.onedev.server.entityreference.LinkTransformer;
+import io.onedev.server.exception.NotAcceptableException;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.GitService;
 import io.onedev.server.git.service.RefFacade;
@@ -143,18 +142,20 @@ import io.onedev.server.web.component.pullrequest.build.PullRequestJobsPanel;
 import io.onedev.server.web.component.pullrequest.review.ReviewListPanel;
 import io.onedev.server.web.component.sideinfo.SideInfoLink;
 import io.onedev.server.web.component.sideinfo.SideInfoPanel;
+import io.onedev.server.web.component.svg.SpriteImage;
 import io.onedev.server.web.component.tabbable.PageTab;
 import io.onedev.server.web.component.tabbable.PageTabHead;
 import io.onedev.server.web.component.tabbable.Tab;
 import io.onedev.server.web.component.tabbable.Tabbable;
 import io.onedev.server.web.component.user.ident.Mode;
 import io.onedev.server.web.component.user.ident.UserIdentPanel;
+import io.onedev.server.web.component.workspace.speclist.WorkspaceSpecListPanel;
 import io.onedev.server.web.editable.InplacePropertyEditLink;
 import io.onedev.server.web.page.base.BasePage;
 import io.onedev.server.web.page.project.ProjectPage;
 import io.onedev.server.web.page.project.commits.CommitDetailPage;
 import io.onedev.server.web.page.project.compare.RevisionComparePage;
-import io.onedev.server.web.page.project.dashboard.ProjectDashboardPage;
+import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.page.project.pullrequests.InvalidPullRequestPage;
 import io.onedev.server.web.page.project.pullrequests.ProjectPullRequestsPage;
 import io.onedev.server.web.page.project.pullrequests.create.NewPullRequestPage;
@@ -171,9 +172,12 @@ import io.onedev.server.web.util.PullRequestAware;
 import io.onedev.server.web.util.TextUtils;
 import io.onedev.server.web.util.editbean.CommitMessageBean;
 import io.onedev.server.web.util.editbean.LabelsBean;
+import io.onedev.server.workspace.WorkspaceService;
 import io.onedev.server.xodus.VisitInfoService;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityNotFoundException;
 
-public abstract class PullRequestDetailPage extends ProjectPage implements PullRequestAware, ChatToolAware {
+public abstract class PullRequestDetailPage extends ProjectPage implements PullRequestAware {
 
 	public static final String PARAM_REQUEST = "request";
 
@@ -217,6 +221,9 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 	private UserService userService;
 
 	@Inject
+	private WorkspaceService workspaceService;
+
+	@Inject
 	private SettingService settingService;
 
 	@Inject
@@ -242,7 +249,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 				try {
 					requestNumber = Long.valueOf(requestNumberString);
 				} catch (NumberFormatException e) {
-					throw new ValidationException(MessageFormat.format(_T("Invalid pull request number: {0}"), requestNumberString));
+					throw new NotAcceptableException(MessageFormat.format(_T("Invalid pull request number: {0}"), requestNumberString));
 				}
 
 				PullRequest request = pullRequestService.find(getProject(), requestNumber);
@@ -277,8 +284,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 				PullRequest request = getPullRequest();
 				var transformed = transformReferences(request.getTitle(), request.getTargetProject(),
 						new LinkTransformer(null));
-				transformed = Emojis.getInstance().apply(transformed);
-				return transformed + " (" + getPullRequest().getReference().toString(getProject()) + ")";
+				return Emojis.getInstance().apply(transformed);				
 			}
 
 		}) {
@@ -290,6 +296,24 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 			}
 
 		}.setEscapeModelStrings(false));
+
+		requestHead.add(new WebMarkupContainer("workInProgress") {
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(getPullRequest().isWorkInProgress());
+			}
+
+		}.setOutputMarkupPlaceholderTag(true).add(new ChangeObserver() {
+
+			@Override
+			public Collection<String> findObservables() {
+				return Sets.newHashSet(PullRequest.getChangeObservable(getPullRequest().getId()));
+			}
+
+		}));
+		requestHead.add(new Label("number", "#" + getPullRequest().getNumber()));
 
 		requestHead.add(new AjaxLink<Void>("edit") {
 
@@ -360,8 +384,8 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 		form.add(new AjaxButton("save") {
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				super.onSubmit(target);
 
 				var user = SecurityUtils.getUser();
 				pullRequestChangeService.changeTitle(user, getPullRequest(), title);
@@ -373,8 +397,8 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 			}
 
 			@Override
-			protected void onError(AjaxRequestTarget target, Form<?> form) {
-				super.onError(target, form);
+			protected void onError(AjaxRequestTarget target) {
+				super.onError(target);
 				target.add(requestHead);
 			}
 
@@ -425,7 +449,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 		summaryContainer.setOutputMarkupId(true);
 		add(summaryContainer);
 
-		summaryContainer.add(new Label("checkError", new AbstractReadOnlyModel<String>() {
+		summaryContainer.add(new Label("checkError", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -769,7 +793,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 			}
 		}.setEscapeModelStrings(false));
 
-		summaryContainer.add(new Label("requiredJobsMessage", new AbstractReadOnlyModel<String>() {
+		summaryContainer.add(new Label("requiredJobsMessage", new IModel<String>() {
 			@Override
 			public String getObject() {
 				if (getPullRequest().getBuildRequirement().isStrictMode())
@@ -822,10 +846,17 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 					@Override
 					protected void onConfigure() {
+						super.onConfigure();
 						setVisible(buildSpec != null 
 								&& buildSpec.getJobMap().containsKey(jobName) 
 								&& (SecurityUtils.canRunJob(getProject(), jobName) || SecurityUtils.canModifyPullRequest(getPullRequest())));
 					}
+
+					@Override
+					protected ObjectId getSeenBranchTip(String branch) {
+						return null;
+					}
+
 				});	
 			}
 
@@ -915,8 +946,16 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 					@Override
 					protected String load() {
 						Date updateDate = getPullRequest().getCodeCommentsUpdateDate();
-						if (updateDate != null && !getPullRequest().isCodeCommentsVisitedAfter(updateDate))
+						boolean unviewed = updateDate != null
+								&& !getPullRequest().isCodeCommentsVisitedAfter(updateDate);
+						boolean unresolved = getPullRequest().getCodeComments().stream()
+								.anyMatch(it -> !it.isResolved());
+						if (unviewed && unresolved)
+							return "new unresolved";
+						else if (unviewed)
 							return "new";
+						else if (unresolved)
+							return "unresolved";
 						else
 							return "";
 					}
@@ -932,13 +971,33 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 				});
 				link.setOutputMarkupId(true);
 				fragment.add(link);
+				link.add(new SpriteImage("indicator", "dot")
+						.add(AttributeAppender.replace("data-tippy-content", new LoadableDetachableModel<String>() {
+
+					@Override
+					protected String load() {
+						Date updateDate = getPullRequest().getCodeCommentsUpdateDate();
+						boolean unviewed = updateDate != null
+								&& !getPullRequest().isCodeCommentsVisitedAfter(updateDate);
+						boolean unresolved = getPullRequest().getCodeComments().stream()
+								.anyMatch(it -> !it.isResolved());
+						if (unviewed && unresolved)
+							return _T("Unresolved comments with unviewed activity");
+						else if (unresolved)
+							return _T("Unresolved comments");
+						else
+							return _T("Unviewed code comment activity");
+					}
+
+				})));
 				return fragment;
 			}
 		});
 
 		add(new Tabbable("requestTabs", tabs).setOutputMarkupId(true));
+		add(new SideInfoLink("moreInfoDock"));
 
-		RequestCycle.get().getListeners().add(new AbstractRequestCycleListener() {
+		RequestCycle.get().getListeners().add(new IRequestCycleListener() {
 
 			@Override
 			public void onEndRequest(RequestCycle cycle) {
@@ -969,6 +1028,41 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 				};
 
+				var workInProgress = new AtomicBoolean();
+				var workInProgressInput = new CheckBox("workInProgress", new IModel<Boolean>() {
+
+					@Override
+					public Boolean getObject() {
+						return getPullRequest().isWorkInProgress();
+					}
+
+					@Override
+					public void setObject(Boolean object) {
+						workInProgress.set(object);
+					}
+
+				}) {
+
+					@Override
+					protected void onConfigure() {
+						super.onConfigure();
+						setVisible(SecurityUtils.canModifyPullRequest(getPullRequest()));
+					}
+
+				};
+				workInProgressInput.add(new AjaxFormComponentUpdatingBehavior("change") {
+
+					@Override
+					protected void onUpdate(AjaxRequestTarget target) {
+						var request = getPullRequest();
+						if (!SecurityUtils.canModifyPullRequest(request))
+							throw new UnauthorizedException();
+						pullRequestChangeService.changeWorkInProgress(SecurityUtils.getUser(), request, workInProgress.get());
+						notifyPullRequestChange(target);
+					}
+
+				});
+				fragment.add(workInProgressInput);
 				fragment.add(new UserIdentPanel("submitter", getPullRequest().getSubmitter(), Mode.NAME));
 				fragment.add(new BranchLink("targetBranch", getPullRequest().getTarget()));
 
@@ -1039,6 +1133,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 						}
 
 					});
+					fragment.add(new WebMarkupContainer("sourceWorkspaces").setVisible(false));
 				}
 
 				fragment.add(newMergeStrategyContainer());
@@ -1060,24 +1155,15 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 					}
 
 				});
-				fragment.add(new WebMarkupContainer("hiddenJobsNote") {
+				fragment.add(newWorkspacesLink());
+				fragment.add(new Label("workspaceCount", new IModel<Integer>() {
 
 					@Override
-					protected void onConfigure() {
-						super.onConfigure();
-
-						boolean hasHiddenJobs = false;
-						for (String jobName: getPullRequest().getCurrentBuilds().stream()
-								.map(it->it.getJobName()).collect(Collectors.toSet())) {
-							if (!SecurityUtils.canAccessJob(getProject(), jobName)) {
-								hasHiddenJobs = true;
-								break;
-							}
-						}
-						setVisible(hasHiddenJobs);
+					public Integer getObject() {
+						return getPullRequest().getWorkspaces().size();
 					}
 
-				});
+				}));
 				fragment.add(new PullRequestJobsPanel("jobs") {
 
 					@Override
@@ -1092,15 +1178,14 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 					protected void onConfigure() {
 						super.onConfigure();
 
-						boolean hasVisibleRequiredJobs = false;
+						boolean hasRequiredJobs = false;
 						for (Build build: getPullRequest().getCurrentBuilds()) {
-							if (getPullRequest().getBuildRequirement().getRequiredJobs().contains(build.getJobName())
-									&& SecurityUtils.canAccessJob(getProject(), build.getJobName())) {
-								hasVisibleRequiredJobs = true;
+							if (getPullRequest().getBuildRequirement().getRequiredJobs().contains(build.getJobName())) {
+								hasRequiredJobs = true;
 								break;
 							}
 						}
-						setVisible(hasVisibleRequiredJobs);
+						setVisible(hasRequiredJobs);
 					}
 
 				});
@@ -1249,6 +1334,14 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 					actions.add(new Link<Void>("delete") {
 
 						@Override
+						protected void onInitialize() {
+							super.onInitialize();
+							if (getPullRequest().getWorkspaces().size() == 0) {
+								add(new ConfirmClickModifier(_T("Do you really want to delete this pull request?")));
+							}
+						}
+
+						@Override
 						public void onClick() {
 							PullRequest request = getPullRequest();
 							pullRequestService.delete(request);
@@ -1264,7 +1357,23 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 								setResponsePage(ProjectPullRequestsPage.class, ProjectPullRequestsPage.paramsOf(getProject()));
 						}
 
-					}.add(new ConfirmClickModifier(_T("Do you really want to delete this pull request?"))));
+						@Override
+						protected void onConfigure() {
+							super.onConfigure();
+							setEnabled(getPullRequest().getWorkspaces().size() == 0);
+						}
+
+						@Override
+						protected void onComponentTag(ComponentTag tag) {
+							super.onComponentTag(tag);
+							configure();
+							if (!isEnabled()) {
+								tag.append("class", "disabled", " ");
+								tag.put("data-tippy-content", _T("Cannot delete pull request as it has workspaces"));
+							}
+						}
+
+					});
 				} else {
 					actions.add(new WebMarkupContainer("synchronize"));
 					actions.add(new WebMarkupContainer("delete"));
@@ -1378,7 +1487,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 		});
 		mergeStrategyContainer.add(editor);
 
-		mergeStrategyContainer.add(new Label("viewer", new AbstractReadOnlyModel<String>() {
+		mergeStrategyContainer.add(new Label("viewer", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -1396,7 +1505,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 		});
 
-		mergeStrategyContainer.add(new Label("help", new AbstractReadOnlyModel<String>() {
+		mergeStrategyContainer.add(new Label("help", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -1590,7 +1699,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 		});
 		autoMergeContainer.add(toggleCheck);
 
-		autoMergeContainer.add(new Label("badge", new AbstractReadOnlyModel<String>() {
+		autoMergeContainer.add(new Label("badge", new IModel<String>() {
 			@Override
 			public String getObject() {
 				return getPullRequest().getAutoMerge().isEnabled()? "ON": "OFF";
@@ -1612,7 +1721,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 	private WebMarkupContainer newStatusBarContainer() {
 		WebMarkupContainer statusBarContainer = new WebMarkupContainer("statusBar");
 
-		statusBarContainer.add(new Label("status", new AbstractReadOnlyModel<String>() {
+		statusBarContainer.add(new Label("status", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -1634,7 +1743,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 				});
 
-				add(AttributeAppender.append("class", new AbstractReadOnlyModel<String>() {
+				add(AttributeAppender.append("class", new IModel<String>() {
 
 					@Override
 					public String getObject() {
@@ -1659,7 +1768,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 			protected Component newContent(String id, FloatingPanel dropdown) {
 				Fragment fragment = new Fragment(id, "cloneFrag", PullRequestDetailPage.this);
 				fragment.add(new Label("headRef", getPullRequest().getHeadRef()));
-				fragment.add(new Label("mergeRef", new AbstractReadOnlyModel<String>() {
+				fragment.add(new Label("mergeRef", new IModel<String>() {
 
 					@Override
 					public String getObject() {
@@ -1689,13 +1798,63 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 		return statusBarContainer;
 	}
 
+	private Component newWorkspacesLink() {
+		return new DropdownLink("workspaces") {
+
+			@Override
+			protected Component newContent(String id, FloatingPanel dropdown) {
+				return new WorkspaceSpecListPanel(id) {
+
+					@Override
+					protected Project getProject() {
+						return getPullRequest().getProject();
+					}
+
+					@Override
+					protected String getBranch() {
+						if (getPullRequest().getSourceProject() != null) {
+							return getPullRequest().getSourceBranch();
+						} else {
+							return null;
+						}
+					}
+
+					@Override
+					protected ObjectId getCommitId() {
+						return getPullRequest().getLatestUpdate().getHeadCommit().copy();
+					}
+
+					@Override
+					protected PullRequest getPullRequest() {
+						return PullRequestDetailPage.this.getPullRequest();
+					}
+
+					@Override
+					protected boolean isOnInfoVisible() {
+						return false;
+					}
+
+				};
+			}
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				var request = getPullRequest();
+				setVisible(!request.getProject().getHierarchyWorkspaceSpecs().isEmpty()
+						&& SecurityUtils.canCreateWorkspaces(request.getProject()));
+			}
+
+		};
+	}
+
 	private WebMarkupContainer newDescriptionContainer() {
 		PullRequest request = getPullRequest();
 
 		var descriptionContainer = new WebMarkupContainer("description");
 		descriptionContainer.add(new UserIdentPanel("submitter", request.getSubmitter(), Mode.AVATAR_AND_NAME));
 		descriptionContainer.add(new Label("submitDate", DateUtils.formatAge(request.getSubmitDate()))
-			.add(new AttributeAppender("title", DateUtils.formatDateTime(request.getSubmitDate()))));
+			.add(new AttributeAppender("data-tippy-content", DateUtils.formatDateTime(request.getSubmitDate()))));
 		
 		descriptionContainer.add(new CommentPanel("content") {
 
@@ -2001,7 +2160,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 				PullRequest request = getPullRequest();
 				if (request.isOpen()) {
 					PullRequestReview review = request.getReview(SecurityUtils.getAuthUser());
-					return review != null && review.getStatus() == Status.PENDING;
+					return review != null && review.getStatus() == PENDING;
 				} else {
 					return false;
 				}
@@ -2025,7 +2184,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							Session.get().success(_T("Approved"));
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2044,7 +2203,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 				PullRequest request = getPullRequest();
 				if (request.isOpen()) {
 					PullRequestReview review = request.getReview(SecurityUtils.getAuthUser());
-					return review != null && review.getStatus() == Status.PENDING;
+					return review != null && review.getStatus() == PENDING;
 				} else {
 					return false;
 				}
@@ -2068,7 +2227,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							Session.get().success(_T("Requested For changes"));
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2114,7 +2273,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							notifyPullRequestChange(target);
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2146,7 +2305,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							notifyPullRequestChange(target);
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2183,7 +2342,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							notifyPullRequestChange(target);
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2198,6 +2357,13 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 		operationsContainer.add(new ModalLink("deleteSourceBranch") {
 
+			@Override
+			protected void disableLink(ComponentTag tag) {
+				super.disableLink(tag);
+				tag.append("class", "disabled", " ");
+				tag.put("data-tippy-content", _T("Cannot delete source branch as it has workspaces"));
+			}
+
 			private boolean canOperate() {
 				PullRequest request = getPullRequest();
 				return request.checkDeleteSourceBranchCondition() == null
@@ -2208,7 +2374,12 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(canOperate());
+				if (canOperate()) {
+					setVisible(true);
+					setEnabled(workspaceService.count(getPullRequest().getSourceProject(), getPullRequest().getSourceBranch()) == 0); 
+				} else {
+					setVisible(false);
+				}
 			}
 
 			@Override
@@ -2223,7 +2394,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							Session.get().success(_T("Deleted source branch"));
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2263,7 +2434,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 							Session.get().success(_T("Restored source branch"));
 							return null;
 						} else {
-							return _T("Can not perform this operation now");
+							return _T("Cannot perform this operation now");
 						}
 					}
 
@@ -2380,7 +2551,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 	@Override
 	protected String getPageTitle() {
-		return getPullRequest().getTitle() + " (" + getPullRequest().getReference().toString(getProject()) + ")";
+		return getPullRequest().getReference().toString(getProject()) + ": " + getPullRequest().getTitle();
 	}
 
 	@Override
@@ -2388,7 +2559,7 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 		if (project.isCodeManagement() && SecurityUtils.canReadCode(project))
 			return new ViewStateAwarePageLink<Void>(componentId, ProjectPullRequestsPage.class, ProjectPullRequestsPage.paramsOf(project, 0));
 		else
-			return new ViewStateAwarePageLink<Void>(componentId, ProjectDashboardPage.class, ProjectDashboardPage.paramsOf(project.getId()));
+			return new ViewStateAwarePageLink<Void>(componentId, ProjectOverviewPage.class, ProjectOverviewPage.paramsOf(project.getId()));
 	}
 
 	private void notifyPullRequestChange(AjaxRequestTarget target) {
@@ -2398,7 +2569,17 @@ public abstract class PullRequestDetailPage extends ProjectPage implements PullR
 
 	@Override
 	public List<ChatTool> getChatTools() {
-		return wrapForChat(getPullRequest().getTools(false));
+		var tools = super.getChatTools();
+		var pullRequest = getPullRequest();
+		var requestId = pullRequest.getId();
+		tools.add(wrapForChat(new GetPullRequest(requestId)));
+		tools.add(wrapForChat(new GetPullRequestComments(requestId)));
+
+		var projectId = pullRequest.getProject().getId();
+		var oldCommitId = ObjectId.fromString(pullRequest.getBaseCommitHash());
+		var newCommitId = ObjectId.fromString(pullRequest.getLatestUpdate().getHeadCommitHash());
+		tools.addAll(wrapForChat(ToolUtils.getDiffTools(projectId, oldCommitId, newCommitId, requestId)));
+		return tools;
 	}
 
 }

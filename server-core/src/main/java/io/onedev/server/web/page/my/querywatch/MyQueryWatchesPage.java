@@ -1,12 +1,12 @@
 package io.onedev.server.web.page.my.querywatch;
 
-import static io.onedev.server.model.User.Type.ORDINARY;
+import static io.onedev.server.model.User.Type.SERVICE;
 import static io.onedev.server.web.translation.Translation._T;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.markup.html.basic.Label;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import org.apache.wicket.model.IModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
 import io.onedev.server.model.User;
@@ -21,7 +21,7 @@ public class MyQueryWatchesPage extends MyPage {
 
     public MyQueryWatchesPage(PageParameters params) {
         super(params);
-        if (getUser().getType() != ORDINARY || getUser().isDisabled())
+        if (getUser().getType() == SERVICE || getUser().isDisabled())
             throw new IllegalStateException();
         tabName = params.get(PARAM_TAB).toString(QueryWatchesPanel.TAB_ISSUE);
     }
@@ -30,7 +30,7 @@ public class MyQueryWatchesPage extends MyPage {
     protected void onInitialize() {
         super.onInitialize();
         
-        add(new QueryWatchesPanel("content", new AbstractReadOnlyModel<>() {
+        add(new QueryWatchesPanel("content", new IModel<>() {
 
             @Override
             public User getObject() {

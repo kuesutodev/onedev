@@ -1,17 +1,17 @@
 package io.onedev.server.search.entity.agent;
 
 import org.jspecify.annotations.Nullable;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Join;
-import javax.persistence.criteria.JoinType;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
 
 import io.onedev.server.model.Agent;
 import io.onedev.server.model.Build;
-import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.util.ProjectScope;
+import io.onedev.server.util.QueryUtils;
 import io.onedev.server.util.criteria.Criteria;
 
 public class RanBuildCriteria extends Criteria<Agent> {
@@ -23,7 +23,7 @@ public class RanBuildCriteria extends Criteria<Agent> {
 	private final String value;
 	
 	public RanBuildCriteria(String value) {
-		build = EntityQuery.getBuild(null, value);
+		build = QueryUtils.getBuild(null, value);
 		this.value = value;
 	}
 

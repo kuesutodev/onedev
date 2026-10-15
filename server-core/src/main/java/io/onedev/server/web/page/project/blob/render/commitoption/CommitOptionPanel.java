@@ -3,6 +3,9 @@ package io.onedev.server.web.page.project.blob.render.commitoption;
 import static io.onedev.server.web.translation.Translation._T;
 
 import java.text.MessageFormat;
+
+import io.onedev.server.web.util.DefaultCommitMessage;
+import io.onedev.server.web.util.DefaultCommitMessage.Operation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -59,6 +62,7 @@ import io.onedev.server.web.ajaxlistener.TrackViewStateListener;
 import io.onedev.server.web.component.diff.text.PlainTextDiffPanel;
 import io.onedev.server.web.component.link.ViewStateAwareAjaxLink;
 import io.onedev.server.web.editable.BeanContext;
+import io.onedev.server.web.page.base.BasePage;
 import io.onedev.server.web.page.project.blob.RevisionResolved;
 import io.onedev.server.web.page.project.blob.navigator.BlobNameChanging;
 import io.onedev.server.web.page.project.blob.render.BlobRenderContext;
@@ -99,38 +103,22 @@ public class CommitOptionPanel extends Panel {
 	
 	public String getDefaultCommitMessage() {
 		String oldPath = getOldPath();
-		String oldName;
-		if (oldPath != null && oldPath.contains("/"))
-			oldName = StringUtils.substringAfterLast(oldPath, "/");
+		String newPath = newContentProvider != null ? context.getNewPath() : null;
+		Operation operation;
+		if (newContentProvider == null)
+			operation = Operation.DELETE;
+		else if (oldPath == null)
+			operation = Operation.ADD;
+		else if (oldPath.equals(newPath))
+			operation = Operation.EDIT;
 		else
-			oldName = oldPath;
-		
-		String commitMessage;
-		if (newContentProvider == null) { 
-			commitMessage = "Delete " + oldName;
-		} else {
-			String newPath = context.getNewPath();
-
-			String newName;
-			if (newPath != null && newPath.contains("/"))
-				newName = StringUtils.substringAfterLast(newPath, "/");
-			else
-				newName = newPath;
-			
-			if (oldPath == null) {
-				if (newName != null)
-					commitMessage = MessageFormat.format(_T("Add {0}"), newName);
-				else
-					commitMessage = _T("Add new file");
-			} else if (oldPath.equals(newPath)) {
-				commitMessage = MessageFormat.format(_T("Edit {0}"), oldName);
-			} else {
-				commitMessage = MessageFormat.format(_T("Rename {0}"), oldName);
-			}
-		}
-		if (context.getProject().getBranchProtection(context.getBlobIdent().revision, SecurityUtils.getUser()).getCommitMessageChecker() instanceof ConventionalCommitChecker)
-			commitMessage = "chore: " + commitMessage;
-		return commitMessage;
+			operation = Operation.RENAME;
+		String path = operation == Operation.ADD ? newPath : oldPath;
+		String name = path != null && path.contains("/") ? StringUtils.substringAfterLast(path, "/") : path;
+		boolean conventional = context.getProject()
+				.getBranchProtection(context.getBlobIdent().revision, SecurityUtils.getUser())
+				.getCommitMessageChecker() instanceof ConventionalCommitChecker;
+		return DefaultCommitMessage.generate(operation, name, _T("Add new file"), conventional);
 	}
 	
 	private GitService getGitService() {
@@ -207,8 +195,9 @@ public class CommitOptionPanel extends Panel {
 		AjaxButton saveButton = new AjaxButton("save") {
 
 			@Override
-			protected void onError(AjaxRequestTarget target, Form<?> form) {
-				super.onError(target, form);
+			protected void onError(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+				super.onError(target);
 				target.add(form);
 			}
 
@@ -229,8 +218,8 @@ public class CommitOptionPanel extends Panel {
 			}
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				super.onSubmit(target);
 				
 				if (save(target)) {
 					String script = String.format(""
@@ -394,6 +383,7 @@ public class CommitOptionPanel extends Panel {
 				}
 			}
 			if (newCommitId != null) {
+				removeBlobAutosaveKeys();
 				context.onCommitted(target, newCommitId);
 				target.appendJavaScript("$(window).resize();");
 				return true;
@@ -465,6 +455,17 @@ public class CommitOptionPanel extends Panel {
 		String script = String.format("onedev.server.commitOption.onBlobChange('%s', %b);", 
 				getMarkupId(), isBlobModified());
 		partialPageRequestHandler.appendJavaScript(script);
+	}
+
+	private void removeBlobAutosaveKeys() {
+		if (!(getPage() instanceof BasePage))
+			return;
+		BasePage page = (BasePage) getPage();
+		for (String path : oldPaths)
+			page.removeAutosaveKey(BlobRenderContext.getAutosaveKey(context.getProject(), path));
+		String newPath = context.getNewPath();
+		if (newPath != null)
+			page.removeAutosaveKey(BlobRenderContext.getAutosaveKey(context.getProject(), newPath));
 	}
 	
 }

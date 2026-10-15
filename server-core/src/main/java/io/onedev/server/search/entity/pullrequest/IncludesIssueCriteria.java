@@ -4,10 +4,10 @@ import java.util.Collection;
 import java.util.HashSet;
 
 import org.jspecify.annotations.Nullable;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 
 import org.eclipse.jgit.lib.ObjectId;
 
@@ -15,8 +15,8 @@ import io.onedev.server.OneDev;
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
-import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.util.ProjectScope;
+import io.onedev.server.util.QueryUtils;
 import io.onedev.server.util.criteria.Criteria;
 import io.onedev.server.xodus.CommitInfoService;
 import io.onedev.server.xodus.PullRequestInfoService;
@@ -30,7 +30,7 @@ public class IncludesIssueCriteria extends Criteria<PullRequest> {
 	private final String value;
 	
 	public IncludesIssueCriteria(@Nullable Project project, String value) {
-		issue = EntityQuery.getIssue(project, value);
+		issue = QueryUtils.getIssue(project, value);
 		this.value = value;
 	}
 	
@@ -43,9 +43,7 @@ public class IncludesIssueCriteria extends Criteria<PullRequest> {
 	public Predicate getPredicate(@Nullable ProjectScope projectScope, CriteriaQuery<?> query, From<PullRequest, PullRequest> from, 
 			CriteriaBuilder builder) {
 		Collection<Long> pullRequestIds = new HashSet<>();
-		issue.getProject().getTree().stream().filter(it->it.isCodeManagement()).forEach(it-> {
-			pullRequestIds.addAll(getPullRequestIds(it));
-		});
+		pullRequestIds.addAll(getPullRequestIds(issue.getProject()));
 		if (!pullRequestIds.isEmpty()) 
 			return from.get(PullRequest.PROP_ID).in(pullRequestIds);
 		else 
@@ -54,8 +52,11 @@ public class IncludesIssueCriteria extends Criteria<PullRequest> {
 	
 	private Collection<Long> getPullRequestIds(Project project) {
 		Collection<Long> pullRequestIds = new HashSet<>();
-		for (ObjectId commit: OneDev.getInstance(CommitInfoService.class).getFixCommits(project.getId(), issue.getId(), false))
-			pullRequestIds.addAll(OneDev.getInstance(PullRequestInfoService.class).getPullRequestIds(project, commit));
+		var commitInfoService = OneDev.getInstance(CommitInfoService.class);
+		var pullRequestInfoService = OneDev.getInstance(PullRequestInfoService.class);
+		for (ObjectId commit: commitInfoService.getFixCommits(project.getId(), issue.getId(), false))
+			pullRequestIds.addAll(pullRequestInfoService.getPullRequestIds(project, commit));
+		pullRequestIds.addAll(pullRequestInfoService.getPullRequestIds(project, issue.getId()));
 		return pullRequestIds;
 	}
 	

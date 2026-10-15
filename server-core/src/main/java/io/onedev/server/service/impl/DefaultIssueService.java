@@ -2,39 +2,49 @@ package io.onedev.server.service.impl;
 
 import static io.onedev.server.model.Issue.PROP_OWN_ESTIMATED_TIME;
 import static io.onedev.server.model.Issue.PROP_OWN_SPENT_TIME;
+import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
 
 import java.io.ObjectStreamException;
 import java.io.Serializable;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Join;
-import javax.persistence.criteria.JoinType;
-import javax.persistence.criteria.Path;
-import javax.persistence.criteria.Predicate;
-import javax.persistence.criteria.Root;
-import javax.persistence.criteria.Subquery;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
+import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.subject.Subject;
+import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+import org.eclipse.jgit.revwalk.RevCommit;
+import io.onedev.server.OneDev;
+import io.onedev.server.SubscriptionService;
+import io.onedev.server.persistence.dao.Order;
+import io.onedev.server.persistence.dao.Restrictions;
 import org.hibernate.query.Query;
-import org.hibernate.query.criteria.internal.path.SingularAttributePath;
+import org.hibernate.query.MutationQuery;
+import org.hibernate.query.sqm.tree.domain.SqmPath;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,17 +55,19 @@ import com.hazelcast.map.IMap;
 
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
-import edu.emory.mathcs.backport.java.util.Collections;
 import io.onedev.commons.loader.ManagedSerializedForm;
 import io.onedev.commons.utils.StringUtils;
 import io.onedev.server.buildspecmodel.inputspec.choiceinput.choiceprovider.SpecifiedChoices;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.entityreference.ReferenceMigrator;
+import io.onedev.server.data.DataService;
 import io.onedev.server.event.Listen;
 import io.onedev.server.event.ListenerRegistry;
 import io.onedev.server.event.entity.EntityPersisted;
 import io.onedev.server.event.entity.EntityRemoved;
+import io.onedev.server.event.project.RefUpdated;
+import io.onedev.server.event.project.issue.IssueBranchCreated;
 import io.onedev.server.event.project.issue.IssueDeleted;
 import io.onedev.server.event.project.issue.IssueEvent;
 import io.onedev.server.event.project.issue.IssueOpened;
@@ -63,7 +75,9 @@ import io.onedev.server.event.project.issue.IssuesCopied;
 import io.onedev.server.event.project.issue.IssuesDeleted;
 import io.onedev.server.event.project.issue.IssuesMoved;
 import io.onedev.server.event.system.SystemStarting;
+import io.onedev.server.exception.NotAcceptableException;
 import io.onedev.server.git.GitUtils;
+import io.onedev.server.git.service.GitService;
 import io.onedev.server.model.AbstractEntity;
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.IssueAuthorization;
@@ -75,6 +89,7 @@ import io.onedev.server.model.IssueSchedule;
 import io.onedev.server.model.Iteration;
 import io.onedev.server.model.LinkSpec;
 import io.onedev.server.model.Project;
+import io.onedev.server.model.ProjectNumberCounter;
 import io.onedev.server.model.User;
 import io.onedev.server.model.support.LastActivity;
 import io.onedev.server.model.support.administration.GlobalIssueSetting;
@@ -112,6 +127,7 @@ import io.onedev.server.util.IssueTimes;
 import io.onedev.server.util.IterationAndIssueState;
 import io.onedev.server.util.ProjectIssueStateStat;
 import io.onedev.server.util.ProjectScope;
+import io.onedev.server.util.QueryUtils;
 import io.onedev.server.util.criteria.Criteria;
 import io.onedev.server.web.component.issue.workflowreconcile.UndefinedFieldResolution;
 import io.onedev.server.web.component.issue.workflowreconcile.UndefinedFieldValue;
@@ -123,6 +139,8 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 
 	private static final Logger logger = LoggerFactory.getLogger(DefaultIssueService.class);
     
+	private static final int MAX_BRANCH_TITLE_LENGTH = 30;
+
 	@Inject
 	private IssueFieldService fieldService;
 
@@ -164,14 +182,20 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	
 	@Inject
 	private IssueTouchService touchService;
+
+	@Inject
+	private GitService gitService;
 	
+	@Inject
+	private DataService dataService;
+
 	private SequenceGenerator numberGenerator;
 	
 	private volatile IMap<String, Long> idCache;
 
 	private synchronized SequenceGenerator getNumberGenerator() {
 		if (numberGenerator == null) 
-			numberGenerator = new SequenceGenerator(Issue.class, clusterService, dao);
+			numberGenerator = new SequenceGenerator(Issue.class, ProjectNumberCounter.PROP_NEXT_ISSUE_NUMBER, clusterService, dao, dataService);
 		return numberGenerator;
 	}
 
@@ -188,9 +212,9 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		HazelcastInstance hazelcastInstance = clusterService.getHazelcastInstance();
         idCache = hazelcastInstance.getMap("issueIds");
         
-		var cacheInited = hazelcastInstance.getCPSubsystem().getAtomicLong("issueCacheInited");
+		var cacheInited = clusterService.getAtomicLong("issueCacheInited");
 		clusterService.initWithLead(cacheInited, () -> {
-			Query<?> query = dao.getSession().createQuery("select id, project.id, number from Issue");
+			Query<?> query = dao.getSession().createQuery("select id, project.id, number from Issue", Object[].class);
 			for (Object[] fields: (List<Object[]>)query.list()) {
 				Long issueId = (Long) fields[0];
 				Long projectId = (Long)fields[1];
@@ -218,6 +242,14 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		criteria.setCacheable(true);
 		return find(criteria);
 	}
+
+	@Override
+	public Issue findByMessageId(String messageId) {
+		EntityCriteria<Issue> criteria = newCriteria();
+		criteria.add(Restrictions.eq(Issue.PROP_MESSAGE_ID, messageId));
+		criteria.setCacheable(true);
+		return find(criteria);
+	}
 	
 	@Override
 	public void open(Issue issue) {
@@ -226,7 +258,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	
 	@Transactional
 	@Override
-	public void open(Issue issue, Collection<String> notifiedEmailAddresses) {
+	public void open(Issue issue, Collection<String> listeningEmailAddresses) {
 		Preconditions.checkArgument(issue.isNew());
 		issue.setNumberScope(issue.getProject().getForkRoot());
 		issue.setNumber(getNextNumber(issue.getNumberScope()));
@@ -248,7 +280,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		for (IssueSchedule schedule: issue.getSchedules())
 			dao.persist(schedule);
 		
-		if (!SecurityUtils.isAdministrator(issue.getSubmitter().asSubject())) {
+		if (!SecurityUtils.canAccessConfidentialIssues(issue.getSubmitter().asSubject(), issue.getProject()) && issue.isConfidential()) {
 			IssueAuthorization authorization = new IssueAuthorization();
 			authorization.setIssue(issue);
 			authorization.setUser(issue.getSubmitter());
@@ -256,7 +288,23 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			authorizationService.createOrUpdate(authorization);
 		}
 		
-		listenerRegistry.post(new IssueOpened(issue, notifiedEmailAddresses));
+		listenerRegistry.post(new IssueOpened(issue, listeningEmailAddresses));
+	}
+
+	@Transactional
+	@Listen
+	public void on(RefUpdated event) {
+		if (!event.getOldCommitId().equals(ObjectId.zeroId()))
+			return;
+		String branchName = GitUtils.ref2branch(event.getRefName());
+		if (branchName == null)
+			return;
+		Long issueNumber = Issue.parseNumberFromBranch(branchName);
+		if (issueNumber == null)
+			return;
+		Issue issue = find(event.getProject(), issueNumber);
+		if (issue != null)
+			listenerRegistry.post(new IssueBranchCreated(event.getUser(), issue, branchName));
 	}
 
 	@Transactional
@@ -269,12 +317,12 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		dao.persist(issue);
 	}
 
-	private javax.persistence.criteria.Order getOrder(EntitySort sort, CriteriaBuilder builder, From<Issue, Issue> issue) {
+	private jakarta.persistence.criteria.Order getOrder(EntitySort sort, CriteriaBuilder builder, From<Issue, Issue> issue) {
 		if (Issue.SORT_FIELDS.containsKey(sort.getField())) {
 			if (sort.getDirection() == Direction.ASCENDING)
-				return builder.asc(IssueQuery.getPath(issue, Issue.SORT_FIELDS.get(sort.getField()).getProperty()));
+				return builder.asc(QueryUtils.getPath(issue, Issue.SORT_FIELDS.get(sort.getField()).getProperty()));
 			else
-				return builder.desc(IssueQuery.getPath(issue, Issue.SORT_FIELDS.get(sort.getField()).getProperty()));
+				return builder.desc(QueryUtils.getPath(issue, Issue.SORT_FIELDS.get(sort.getField()).getProperty()));
 		} else {
 			Join<Issue, IssueField> join = issue.join(Issue.PROP_FIELDS, JoinType.LEFT);
 			join.on(builder.equal(join.get(IssueField.PROP_NAME), sort.getField()));
@@ -287,10 +335,10 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 
 	@SuppressWarnings("rawtypes")
 	@Override
-	public List<javax.persistence.criteria.Order> buildOrders(EntityQuery<Issue> query, CriteriaBuilder builder, 
+	public List<jakarta.persistence.criteria.Order> buildOrders(EntityQuery<Issue> query, CriteriaBuilder builder,
 															  From<Issue, Issue> issue, 
-															  List<javax.persistence.criteria.Order> preferOrders) {
-		List<javax.persistence.criteria.Order> orders = new ArrayList<>();
+															  List<jakarta.persistence.criteria.Order> preferOrders) {
+		List<jakarta.persistence.criteria.Order> orders = new ArrayList<>();
 
 		for (EntitySort sort: query.getSorts()) 
 			orders.add(getOrder(sort, builder, issue));
@@ -302,18 +350,18 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 				
 		var found = false;
 		for (var order: orders) {
-			if (order.getExpression() instanceof SingularAttributePath) {
-				var expr = (SingularAttributePath) order.getExpression();
-				if (expr.getAttribute().getName().equals(LastActivity.PROP_DATE) 
-						&& expr.getPathSource() instanceof SingularAttributePath 
-						&& ((SingularAttributePath) expr.getPathSource()).getAttribute().getName().equals(Issue.PROP_LAST_ACTIVITY)) {
+			if (order.getExpression() instanceof SqmPath) {
+				var expr = (SqmPath) order.getExpression();
+				if (expr.getReferencedPathSource().getPathName().equals(LastActivity.PROP_DATE)
+						&& expr.getLhs() instanceof SqmPath
+						&& ((SqmPath) expr.getLhs()).getReferencedPathSource().getPathName().equals(Issue.PROP_LAST_ACTIVITY)) {
 					found = true;
 					break;
 				}
 			}
 		}
 		if (!found)
-			orders.add(builder.desc(IssueQuery.getPath(issue, Issue.PROP_LAST_ACTIVITY + "." + LastActivity.PROP_DATE)));
+			orders.add(builder.desc(QueryUtils.getPath(issue, Issue.PROP_LAST_ACTIVITY + "." + LastActivity.PROP_DATE)));
 		
 		return orders;
 	}
@@ -332,7 +380,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 
 		criteriaQuery.where(buildPredicates(subject, projectScope, query.getCriteria(), criteriaQuery, builder, root));
 		var criteria = query.getCriteria();
-		List<javax.persistence.criteria.Order> preferOrders = new ArrayList<>();
+		List<jakarta.persistence.criteria.Order> preferOrders = new ArrayList<>();
 		if (criteria != null)
 			preferOrders.addAll(criteria.getPreferOrders(builder, root));
 		criteriaQuery.orderBy(buildOrders(query, builder, root, preferOrders));
@@ -378,9 +426,9 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 
 		criteriaQuery.where(buildPredicates(subject, projectScope, criteria, criteriaQuery, builder, root));
 		
-		criteriaQuery.multiselect(
+		criteriaQuery.select(builder.construct(IssueTimes.class,
 				builder.sum(root.get(PROP_OWN_ESTIMATED_TIME)), 
-				builder.sum(root.get(PROP_OWN_SPENT_TIME)));
+				builder.sum(root.get(PROP_OWN_SPENT_TIME))));
 		return getSession().createQuery(criteriaQuery).uniqueResult();
 	}
 	
@@ -426,6 +474,8 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		}
 		if (criteria != null)
 			predicates.add(criteria.getPredicate(projectScope, query, issue, builder));
+
+		predicates.add(builder.isNull(issue.get(Issue.PROP_MOVED_TO)));
 
 		return predicates.toArray(new Predicate[predicates.size()]);
 	}
@@ -515,25 +565,31 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		
 	}
 	
-	@SuppressWarnings("unchecked")
+	private List<Project> getProjectsForWorkflowReconciliation() {
+		var projects = new ArrayList<>(projectService.query());
+		if (OneDev.getInstance(SubscriptionService.class).isSubscriptionActive())
+			projects.add(projectService.load(Project.DEFAULT_ID));
+		return projects;
+	}
+
 	@Sessional
 	@Override
 	public Collection<String> getUndefinedStates() {
 		Collection<String> undefinedStates = getIssueSetting().getUndefinedStates();
 		
-		Query<String> query = getSession().createQuery("select distinct state from Issue");
+		Query<String> query = getSession().createQuery("select distinct state from Issue", String.class);
 		for (String state: query.getResultList()) {
 			if (getIssueSetting().getStateSpec(state) == null)
 				undefinedStates.add(state);
 		}
 
-		query = getSession().createQuery("select distinct state from IssueStateHistory");
+		query = getSession().createQuery("select distinct state from IssueStateHistory", String.class);
 		for (String state: query.getResultList()) {
 			if (getIssueSetting().getStateSpec(state) == null)
 				undefinedStates.add(state);
 		}
 		
-		for (Project project: projectService.query()) {
+		for (Project project: getProjectsForWorkflowReconciliation()) {
 			undefinedStates.addAll(project.getIssueSetting().getUndefinedStates());
 			undefinedStates.addAll(project.getBuildSetting().getUndefinedStates());
 		}
@@ -562,7 +618,6 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		}
 	}
 
-	@SuppressWarnings("unchecked")
 	@Sessional
 	@Override
 	public Collection<String> getUndefinedFields() {
@@ -570,14 +625,14 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		undefinedFields.addAll(settingService.getUndefinedIssueFields());
 		undefinedFields.addAll(roleService.getUndefinedIssueFields());
 		
-		Query<String> query = getSession().createQuery("select distinct name from IssueField");
+		Query<String> query = getSession().createQuery("select distinct name from IssueField", String.class);
 		for (String fieldName: query.getResultList()) {
 			FieldSpec field = getIssueSetting().getFieldSpec(fieldName);
 			if (field == null)
 				undefinedFields.add(fieldName);
 		}
 
-		for (Project project: projectService.query()) { 
+		for (Project project: getProjectsForWorkflowReconciliation()) {
 			undefinedFields.addAll(project.getIssueSetting().getUndefinedFields());
 			undefinedFields.addAll(project.getBuildSetting().getUndefinedFields());
 		}
@@ -614,7 +669,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		
 		undefinedFieldValues.addAll(settingService.getUndefinedIssueFieldValues());
 		
-		Query query = getSession().createQuery("select distinct name, value from IssueField where type=:choice");
+		Query query = getSession().createQuery("select distinct name, value from IssueField where type=:choice", Object[].class);
 		query.setParameter("choice", FieldSpec.ENUMERATION);
 		for (Object[] row: (List<Object[]>)query.getResultList()) {
 			String fieldName = (String) row[0];
@@ -626,7 +681,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			}
 		}
 
-		for (Project project: projectService.query()) {
+		for (Project project: getProjectsForWorkflowReconciliation()) {
 			undefinedFieldValues.addAll(project.getIssueSetting().getUndefinedFieldValues());
 			undefinedFieldValues.addAll(project.getBuildSetting().getUndefinedFieldValues());
 		}
@@ -663,56 +718,30 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		
 		for (Map.Entry<String, UndefinedStateResolution> entry: resolutions.entrySet()) {
 			if (entry.getValue().getFixType() == UndefinedStateResolution.FixType.CHANGE_TO_ANOTHER_STATE) {
-				Query<?> query = getSession().createQuery("update Issue set state=:newState, stateOrdinal=:newStateOrdinal where state=:oldState");
+				var query = getSession().createMutationQuery("update Issue set state=:newState, stateOrdinal=:newStateOrdinal where state=:oldState");
 				query.setParameter("oldState", entry.getKey());
 				query.setParameter("newState", entry.getValue().getNewState());
 				query.setParameter("newStateOrdinal", getIssueSetting().getStateOrdinal(entry.getValue().getNewState()));
 				query.executeUpdate();
 
-				query = getSession().createQuery("update IssueStateHistory set state=:newState where state=:oldState");
+				query = getSession().createMutationQuery("update IssueStateHistory set state=:newState where state=:oldState");
 				query.setParameter("oldState", entry.getKey());
 				query.setParameter("newState", entry.getValue().getNewState());
 				query.executeUpdate();
 			} else {
-				Query<?> query = getSession().createQuery("delete from IssueField where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-				
-				query = getSession().createQuery("delete from IssueComment where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-				
-				query = getSession().createQuery("delete from IssueChange where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-				
-				query = getSession().createQuery("delete from IssueVote where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-				
-				query = getSession().createQuery("delete from IssueWatch where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
+				// Bulk deletion checks workspaces and cascades all issue dependents.
+				getSession().createQuery("from Issue where state=:state", Issue.class)
+						.setParameter("state", entry.getKey()).getResultList().stream()
+						.collect(groupingBy(Issue::getProject))
+						.forEach((project, issues) -> delete(issues, project));
 
-				query = getSession().createQuery("delete from IssueAuthorization where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-
-				query = getSession().createQuery("delete from IssueStateHistory where issue in (select issue from Issue issue where issue.state=:state)");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-				
-				query = getSession().createQuery("delete from Issue where state=:state");
-				query.setParameter("state", entry.getKey());
-				query.executeUpdate();
-
-				query = getSession().createQuery("delete from IssueStateHistory where state=:state");
+				var query = getSession().createMutationQuery("delete from IssueStateHistory where state=:state");
 				query.setParameter("state", entry.getKey());
 				query.executeUpdate();
 			}
 		}
 		
-		for (Project project: projectService.query()) { 
+		for (Project project: getProjectsForWorkflowReconciliation()) {
 			project.getIssueSetting().fixUndefinedStates(resolutions);
 			project.getBuildSetting().fixUndefinedStates(resolutions);
 		}
@@ -751,19 +780,19 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		roleService.fixUndefinedIssueFields(resolutions);
 		
 		for (Map.Entry<String, UndefinedFieldResolution> entry: resolutions.entrySet()) {
-			Query<?> query;
+			MutationQuery query;
 			if (entry.getValue().getFixType() == UndefinedFieldResolution.FixType.CHANGE_TO_ANOTHER_FIELD) {
-				query = getSession().createQuery("update IssueField set name=:newName where name=:oldName");
+				query = getSession().createMutationQuery("update IssueField set name=:newName where name=:oldName");
 				query.setParameter("oldName", entry.getKey());
 				query.setParameter("newName", entry.getValue().getNewField());
 			} else {
-				query = getSession().createQuery("delete from IssueField where name=:fieldName");
+				query = getSession().createMutationQuery("delete from IssueField where name=:fieldName");
 				query.setParameter("fieldName", entry.getKey());
 			}				
 			query.executeUpdate();
 		}
 		
-		for (Project project: projectService.query()) { 
+		for (Project project: getProjectsForWorkflowReconciliation()) {
 			project.getIssueSetting().fixUndefinedFields(resolutions);
 			project.getBuildSetting().fixUndefinedFields(resolutions);
 		}
@@ -801,19 +830,18 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		}
 	}
 
-	@SuppressWarnings("rawtypes")
 	@Transactional
 	@Override
 	public void fixUndefinedFieldValues(Map<String, UndefinedFieldValuesResolution> resolutions) {
 		for (Map.Entry<String, UndefinedFieldValuesResolution> resolutionEntry: resolutions.entrySet()) {
 			for (String deletion: resolutionEntry.getValue().getDeletions()) {
-				Query query = getSession().createQuery("delete from IssueField where name=:fieldName and value=:fieldValue");
+				var query = getSession().createMutationQuery("delete from IssueField where name=:fieldName and value=:fieldValue");
 				query.setParameter("fieldName", resolutionEntry.getKey());
 				query.setParameter("fieldValue", deletion);
 				query.executeUpdate();
 			}
 			for (Map.Entry<String, String> renameEntry: resolutionEntry.getValue().getRenames().entrySet()) {
-				Query query = getSession().createQuery("update IssueField set value=:newValue where name=:fieldName and value=:oldValue");
+				var query = getSession().createMutationQuery("update IssueField set value=:newValue where name=:fieldName and value=:oldValue");
 				query.setParameter("fieldName", resolutionEntry.getKey());
 				query.setParameter("oldValue", renameEntry.getKey());
 				query.setParameter("newValue", renameEntry.getValue());
@@ -821,7 +849,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			}
 		}
 		
-		for (Project project: projectService.query()) {
+		for (Project project: getProjectsForWorkflowReconciliation()) {
 			project.getIssueSetting().fixUndefinedFieldValues(resolutions);
 			project.getBuildSetting().fixUndefinedFieldValues(resolutions);
 		}
@@ -865,7 +893,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	public void fixStateAndFieldOrdinals() {
 		int stateOrdinal = 0;
 		for (StateSpec state: getIssueSetting().getStateSpecs()) {
-			Query query = getSession().createQuery("update Issue set stateOrdinal=:stateOrdinal "
+			var query = getSession().createMutationQuery("update Issue set stateOrdinal=:stateOrdinal "
 					+ "where state=:state and stateOrdinal!=:stateOrdinal");
 			query.setParameter("state", state.getName());
 			query.setParameter("stateOrdinal", stateOrdinal);
@@ -873,7 +901,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			stateOrdinal++;
 		}
 		
-		Query query = getSession().createQuery("select distinct name, value, ordinal from IssueField where type=:choice");
+		Query query = getSession().createQuery("select distinct name, value, ordinal from IssueField where type=:choice", Object[].class);
 		query.setParameter("choice", FieldSpec.ENUMERATION);
 
 		for (Object[] row: (List<Object[]>)query.getResultList()) {
@@ -884,11 +912,11 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			if (specifiedChoices != null) {
 				long newOrdinal = specifiedChoices.getChoiceValues().indexOf(value);
 				if (ordinal != newOrdinal) {
-					query = getSession().createQuery("update IssueField set ordinal=:newOrdinal where name=:fieldName and value=:fieldValue");
-					query.setParameter("fieldName", name);
-					query.setParameter("fieldValue", value);
-					query.setParameter("newOrdinal", newOrdinal);
-					query.executeUpdate();
+					var updateQuery = getSession().createMutationQuery("update IssueField set ordinal=:newOrdinal where name=:fieldName and value=:fieldValue");
+					updateQuery.setParameter("fieldName", name);
+					updateQuery.setParameter("fieldValue", value);
+					updateQuery.setParameter("newOrdinal", newOrdinal);
+					updateQuery.executeUpdate();
 				}
 			}
 		}
@@ -908,8 +936,17 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	@Transactional
 	@Override
 	public void delete(Issue issue) {
+		checkNoWorkspaces(issue, "delete");
 		dao.remove(issue);
 		listenerRegistry.post(new IssueDeleted(issue));
+	}
+
+	private void checkNoWorkspaces(Issue issue, String operation) {
+		if (issue.getWorkspaces().size() > 0) {
+			throw new NotAcceptableException(MessageFormat.format(
+					"Cannot {0} issue \"{1}\" as it has workspaces",
+					operation, issue.getReference().toString(issue.getProject())));
+		}
 	}
 	
 	private String getCacheKey(Issue issue) {
@@ -936,12 +973,11 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	public void on(EntityRemoved event) {
 		if (event.getEntity() instanceof Issue) {
 			var cacheKey = getCacheKey((Issue) event.getEntity());
-			transactionService.runAfterCommit(() -> idCache.remove(cacheKey));
-			
+			transactionService.runAfterCommit(() -> idCache.remove(cacheKey));			
 		} else if (event.getEntity() instanceof Project) {
 			Project project = (Project) event.getEntity();
-	    	if (project.getForkRoot().equals(project))
-	    		getNumberGenerator().removeNextSequence(project);
+			if (project.getForkRoot().equals(project))
+				transactionService.runAfterCommit(() -> getNumberGenerator().removeNextSequence(project));
 			
 			Long projectId = project.getId();
 			transactionService.runAfterCommit(() -> idCache.removeAll(entry -> entry.getKey().startsWith(projectId + ":")));
@@ -959,9 +995,9 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		CriteriaQuery<IterationAndIssueState> criteriaQuery = builder.createQuery(IterationAndIssueState.class);
 		Root<IssueSchedule> root = criteriaQuery.from(IssueSchedule.class);
 		Join<Issue, Issue> issueJoin = root.join(IssueSchedule.PROP_ISSUE, JoinType.INNER);
-		criteriaQuery.multiselect(
+		criteriaQuery.select(builder.construct(IterationAndIssueState.class,
 				root.get(IssueSchedule.PROP_ITERATION).get(Iteration.PROP_ID), 
-				issueJoin.get(Issue.PROP_STATE));
+				issueJoin.get(Issue.PROP_STATE)));
 		
 		List<Predicate> iterationPredicates = new ArrayList<>();
 		for (Iteration iteration: iterations) 
@@ -969,6 +1005,7 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		
 		criteriaQuery.where(builder.and(
 				buildSubtreePredicate(builder, issueJoin.get(Issue.PROP_PROJECT), project),
+				builder.isNull(issueJoin.get(Issue.PROP_MOVED_TO)),
 				builder.or(iterationPredicates.toArray(new Predicate[0]))));
 		
 		return getSession().createQuery(criteriaQuery).getResultList();
@@ -1091,6 +1128,32 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		List<Issue> sortedIssues = new ArrayList<>(issues);
 		Collections.sort(sortedIssues);
 		for (Issue issue: sortedIssues) {
+			checkNoWorkspaces(issue, "move");
+			if (issue.getMovedTo() != null) {
+				throw new NotAcceptableException(MessageFormat.format(
+						"Cannot move issue \"{0}\" as it has already been moved",
+						issue.getReference().toString(issue.getProject())));
+			}
+		}
+
+		// Remember source identity so we can leave a bare stub after the move
+		Map<Long, Issue> stubInfos = new LinkedHashMap<>();
+		for (Issue issue: sortedIssues) {
+			Issue stubInfo = new Issue();
+			stubInfo.setTitle(issue.getTitle());
+			stubInfo.setState(issue.getState());
+			stubInfo.setStateOrdinal(issue.getStateOrdinal());
+			stubInfo.setProject(issue.getProject());
+			stubInfo.setNumberScope(issue.getNumberScope());
+			stubInfo.setNumber(issue.getNumber());
+			stubInfo.setSubmitter(issue.getSubmitter());
+			stubInfo.setSubmitDate(issue.getSubmitDate());
+			stubInfo.setConfidential(issue.isConfidential());
+			stubInfos.put(issue.getId(), stubInfo);
+		}
+
+		// Original move logic: relocate the issue together with its belongings
+		for (Issue issue: sortedIssues) {
 			if (issue.getDescription() != null) {
 				issue.setDescription(issue.getDescription().replace(
 						sourceProject.getId() + "/attachments/" + issue.getAttachmentGroup(), 
@@ -1138,6 +1201,31 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			}
 			dao.persist(issue);
 		}
+		// Flush so old (numberScope, number) is freed before stub insert
+		getSession().flush();
+
+		// Leave a bare stub at the old number (issue entity only, no belongings)
+		for (Issue movedIssue: sortedIssues) {
+			Issue stubInfo = stubInfos.get(movedIssue.getId());
+			Issue stub = new Issue();
+			stub.setTitle(stubInfo.getTitle());
+			stub.setState(stubInfo.getState());
+			stub.setStateOrdinal(stubInfo.getStateOrdinal());
+			stub.setProject(stubInfo.getProject());
+			stub.setNumberScope(stubInfo.getNumberScope());
+			stub.setNumber(stubInfo.getNumber());
+			stub.setSubmitter(stubInfo.getSubmitter());
+			stub.setSubmitDate(stubInfo.getSubmitDate());
+			stub.setConfidential(stubInfo.isConfidential());
+			LastActivity stubLastActivity = new LastActivity();
+			stubLastActivity.setUser(user);
+			stubLastActivity.setDescription("moved");
+			stubLastActivity.setDate(new Date());
+			stub.setLastActivity(stubLastActivity);
+			stub.setMovedTo(movedIssue);
+			movedIssue.getMovedFrom().add(stub);
+			dao.persist(stub);
+		}
 
 		touchService.touch(sourceProject, issues.stream().map(Issue::getId).collect(toList()), false);
 		
@@ -1147,8 +1235,10 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	@Transactional
 	@Override
 	public void delete(Collection<Issue> issues, Project project) {
-		for (Issue issue: issues)
+		for (Issue issue: issues) {
+			checkNoWorkspaces(issue, "delete");
 			dao.remove(issue);
+		}
 		listenerRegistry.post(new IssuesDeleted(project, issues));
 	}
 	
@@ -1194,10 +1284,10 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			CriteriaQuery<ProjectIssueStateStat> criteriaQuery = builder.createQuery(ProjectIssueStateStat.class);
 			Root<Issue> root = criteriaQuery.from(Issue.class);
 			
-			criteriaQuery.multiselect(
+			criteriaQuery.select(builder.construct(ProjectIssueStateStat.class,
 					root.get(Issue.PROP_PROJECT).get(Project.PROP_ID), 
 					root.get(Issue.PROP_STATE_ORDINAL), 
-					builder.count(root));
+					builder.count(root)));
 			criteriaQuery.groupBy(root.get(Issue.PROP_PROJECT), root.get(Issue.PROP_STATE_ORDINAL));
 			
 			Collection<Project> projectsWithConfidentialIssuePermission = new ArrayList<>();
@@ -1221,7 +1311,9 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 			}
 			predicates.add(buildAuthorizationPredicate(subject, criteriaQuery, builder, root, projectIds));
 			
-			criteriaQuery.where(builder.or(predicates.toArray(new Predicate[0])));
+			criteriaQuery.where(
+					builder.or(predicates.toArray(new Predicate[0])),
+					builder.isNull(root.get(Issue.PROP_MOVED_TO)));
 			criteriaQuery.orderBy(builder.asc(root.get(Issue.PROP_STATE_ORDINAL)));
 			
 			return getSession().createQuery(criteriaQuery).getResultList();
@@ -1232,10 +1324,10 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	public Collection<Long> parseFixedIssueIds(Project project, String commitMessage) {
 		Collection<Long> issueIds = new HashSet<>();
 		
-		for (var reference: getIssueSetting().getCommitMessageFixPatterns().parseFixedIssues(commitMessage, project)) {
-			var referenceProject = reference.getProject();
-			if (referenceProject.isSelfOrAncestorOf(project) || project.isSelfOrAncestorOf(referenceProject)) {
-				Long issueId = getIssueId(referenceProject.getId(), reference.getNumber());
+		for (var issueReference: getIssueSetting().getCommitMessageFixSetting().parseFixedIssues(commitMessage, project)) {
+			var referenceProject = issueReference.getProject();
+			if (referenceProject.equals(project)) {
+				Long issueId = getIssueId(referenceProject.getId(), issueReference.getNumber());
 				if (issueId != null)
 					issueIds.add(issueId);
 			}
@@ -1243,14 +1335,16 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		return issueIds;
 	}
 
+	@Transactional
 	@Override
 	public Long getNextNumber(Project numberScope) {
-		return getNumberGenerator().getNextSequence(numberScope);
+		return getNumberGenerator().getNextSequence(numberScope.getForkRoot());
 	}
 
+	@Transactional
 	@Override
 	public void resetNextNumber(Project numberScope) {
-		getNumberGenerator().removeNextSequence(numberScope);
+		getNumberGenerator().resetNextSequence(numberScope.getForkRoot());
 	}
 
 	@Sessional
@@ -1261,7 +1355,8 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		Root<Issue> root = criteriaQuery.from(Issue.class);
 		criteriaQuery.where(
 				builder.equal(root.get(Issue.PROP_PROJECT), project), 
-				builder.isNotNull(root.get(Issue.PROP_PIN_DATE)));
+				builder.isNotNull(root.get(Issue.PROP_PIN_DATE)),
+				builder.isNull(root.get(Issue.PROP_MOVED_TO)));
 		criteriaQuery.orderBy(builder.desc(root.get(Issue.PROP_PIN_DATE)));
 
 		Query<Issue> query = getSession().createQuery(criteriaQuery);
@@ -1330,19 +1425,21 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 	@Sessional
 	@Override
 	public String suggestBranch(Issue issue) {
+		String prefix = issue.getProject().findIssueBranchPrefix();
+		String prefixWithSlash = prefix != null ? prefix + "/" : "";
 		var chatModel = settingService.getAiSetting().getLiteModel();
 		if (chatModel != null) {
 			var systemMessage = new SystemMessage("""
 				Convert the given title into a short slug for a git branch name. 
 				Rules: use only lowercase letters (for non-english title, translate to english first), numbers and hyphens; no spaces or other special characters;
-				replace spaces with single hyphens; output only the slug, nothing else; maximum 50 characters.""");
+				replace spaces with single hyphens; output only the slug, nothing else; maximum %d characters.""".formatted(MAX_BRANCH_TITLE_LENGTH));
 			for (int attempt = 0; attempt < 3; attempt++) {
 				try {
 					var userMessage = new UserMessage(issue.getTitle());
 					var response = chatModel.chat(systemMessage, userMessage).aiMessage().text();
 					response = StringUtils.trimToNull(response);
 					if (response != null && Repository.isValidRefName(GitUtils.branch2ref(response)))
-						return "issue-" + issue.getNumber() + "-" + response;
+						return prefixWithSlash + "issue-" + issue.getNumber() + "-" + response;
 				} catch (Exception e) {
 					logger.warn("Error calling AI model to get normalized title for branch: {}", e);
 					break;
@@ -1351,10 +1448,45 @@ public class DefaultIssueService extends BaseEntityService<Issue> implements Iss
 		}
 
 		var normalizedTitle = GitUtils.normalizeForBranch(issue.getTitle());
-		if (normalizedTitle != null)
-			return "issue-" + issue.getNumber() + "-" + normalizedTitle;
-		else
-			return "issue-" + issue.getNumber();
+		if (normalizedTitle != null) {
+			normalizedTitle = StringUtils.stripEnd(StringUtils.abbreviate(normalizedTitle, "", MAX_BRANCH_TITLE_LENGTH), "-");
+			return prefixWithSlash + "issue-" + issue.getNumber() + "-" + normalizedTitle;
+		} else {
+			return prefixWithSlash + "issue-" + issue.getNumber();
+		}
 	}
 
+	@Sessional
+	@Override
+	public String ensureBranch(Subject subject, Issue issue) {
+		if (issue.getBranch() != null)
+			return issue.getBranch();
+
+		Project project = issue.getProject();
+		String suggestedBranch = suggestBranch(issue);
+
+		if (!SecurityUtils.canCreateBranch(project, suggestedBranch))
+			throw new UnauthorizedException("No permission to create branch: " + suggestedBranch);
+
+		if (project.getBranchRef(suggestedBranch) != null) {
+			throw new NotAcceptableException(MessageFormat.format("Branch \"{0}\" already exists", suggestedBranch));
+		} else {
+			RevCommit commit = null;
+			if (issue.getFieldCommitId() != null)
+				commit = project.getRevCommit(issue.getFieldCommitId(), false);
+			if (commit == null) {
+				String defaultBranch = project.getDefaultBranch();
+				if (defaultBranch == null) 
+					throw new NotAcceptableException("Default branch is not available");
+				else 
+					commit = project.getRevCommit(defaultBranch, true);	
+			}		
+			if (!project.isCommitSignatureRequirementSatisfied(SecurityUtils.getUser(subject), suggestedBranch, commit)) {
+				throw new NotAcceptableException("Valid signature required for head commit of this branch per branch protection rule");
+			} else {
+				gitService.createBranch(project, suggestedBranch, commit.name());
+				return suggestedBranch;
+			}
+		}
+	}
 }

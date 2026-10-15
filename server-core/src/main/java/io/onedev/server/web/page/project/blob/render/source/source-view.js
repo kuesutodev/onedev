@@ -82,10 +82,13 @@ onedev.server.sourceView = {
 	    
 	    $code.mouseover(function(e) {
 			var node = e.target || e.srcElement, $node = $(node);
-			if ($node.hasClass("cm-property") || $node.hasClass("cm-variable") || $node.hasClass("cm-variable-2") 
-					|| $node.hasClass("cm-variable-3") || $node.hasClass("cm-def") || $node.hasClass("cm-meta")
-					|| $node.hasClass("cm-string") || $node.hasClass("cm-tag") || $node.hasClass("cm-attribute")
-					|| $node.hasClass("cm-builtin") || $node.hasClass("cm-qualifier")) {
+			if ($node.hasClass("cm-property") || $node.hasClass("cm-variable") 
+					|| $node.hasClass("cm-variable-2") || $node.hasClass("cm-variable-3") 
+					|| $node.hasClass("cm-def") || $node.hasClass("cm-meta")
+					|| $node.hasClass("cm-string") || $node.hasClass("cm-string-2") 
+					|| $node.hasClass("cm-tag") || $node.hasClass("cm-attribute") 
+					|| $node.hasClass("cm-builtin") || $node.hasClass("cm-qualifier") 
+					|| $node.hasClass("cm-type")) {
 				document.getElementById(symbolTooltipId).onMouseOverSymbol(revision, node);
 			}
 	    });
@@ -557,7 +560,7 @@ onedev.server.sourceView = {
 		$(".comment-popover a").removeClass("active");
 		
 		/*
-		 * we can not simply select all comment triggers via jQuery 
+		 * we cannot simply select all comment triggers via jQuery 
 		 * as comment gutter may be create/destroy dynamically by 
 		 * CodeMirror 
 		 */
@@ -631,7 +634,7 @@ onedev.server.sourceView = {
             		$("<a class='hash'>" + blameInfo.abbreviatedHash + "</a>")
             				.appendTo($gutter)
             				.attr("href", blameInfo.url)
-            				.attr("onclick", "onedev.server.viewState.getFromViewAndSetToHistory();");
+                            .attr("onclick", "onedev.server.viewState.getFromViewAndSetToHistory();");
             		var $hashLink = $gutter.children("a.hash");
             		$hashLink.data("hash", blameInfo.hash);
             		$hashLink.data("line", range.from);

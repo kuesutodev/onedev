@@ -162,22 +162,21 @@ onedev.server.layout = {
 	},
 	onNewVersionStatusIconLoaded: function(newVersionStatusCallback) {
 		var $newVersionStatusIcon = $(".new-version-status>img");
-		var width = $newVersionStatusIcon[0].width;
-		var height = $newVersionStatusIcon[0].height;
+		var width = $newVersionStatusIcon[0].naturalWidth;
+		var height = $newVersionStatusIcon[0].naturalHeight;
 
 		var newVersionStatus;
-		if (width == 17 && height == 17)
-			newVersionStatus = "none";
-		else if (width == 16 && height == 16)
+		if (width == 16 && height == 16)
 			newVersionStatus = "normal";
 		else if (width == 17 && height == 16)
 			newVersionStatus = "warning";
-		else
+		else if (width == 16 && height == 17)
 			newVersionStatus = "danger";
+		else
+			newVersionStatus = "none";
 
-		if (newVersionStatus == "none") {
-			$newVersionStatusIcon.parent().hide();
-		} else {
+		$newVersionStatusIcon.parent().toggleClass("d-md-inline", newVersionStatus != "none");
+		if (newVersionStatus != "none") {
 			$newVersionStatusIcon.css({
 				width: "16px",
 				height: "16px"

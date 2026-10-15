@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 
 import org.apache.shiro.subject.Subject;
 
@@ -35,10 +35,13 @@ public interface IssueService extends EntityService<Issue> {
 
     @Nullable
     Issue find(String uuid);
-    
+
+	@Nullable
+	Issue findByMessageId(String messageId);
+
 	void open(Issue issue);
 	
-	void open(Issue issue, Collection<String> notifiedEmailAddresses);
+	void open(Issue issue, Collection<String> listeningEmailAddresses);
 	
 	void togglePin(Issue issue);
 	
@@ -52,8 +55,8 @@ public interface IssueService extends EntityService<Issue> {
 			@Nullable Criteria<Issue> criteria, CriteriaQuery<?> query, CriteriaBuilder builder, 
 			From<Issue, Issue> issue);
 	
-	List<javax.persistence.criteria.Order> buildOrders(EntityQuery<Issue> query, CriteriaBuilder builder, 
-			From<Issue, Issue> issue, List<javax.persistence.criteria.Order> preferOrders);
+	List<jakarta.persistence.criteria.Order> buildOrders(EntityQuery<Issue> query, CriteriaBuilder builder,
+			From<Issue, Issue> issue, List<jakarta.persistence.criteria.Order> preferOrders);
 	
 	List<Issue> query(Subject subject, @Nullable ProjectScope projectScope, EntityQuery<Issue> query, 
 			boolean loadExtraInfo, int firstResult, int maxResults);
@@ -104,5 +107,7 @@ public interface IssueService extends EntityService<Issue> {
 	List<Issue> query(User submitter, Date fromDate, Date toDate);
 
 	String suggestBranch(Issue issue);
+	
+	String ensureBranch(Subject subject, Issue issue);
 	
 }

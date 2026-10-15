@@ -12,7 +12,7 @@ import org.apache.wicket.ajax.markup.html.AjaxLink;
 import org.apache.wicket.markup.ComponentTag;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import org.apache.wicket.model.IModel;
 import org.apache.wicket.protocol.http.WebSession;
 
 import io.onedev.commons.utils.WordUtils;
@@ -65,7 +65,7 @@ public abstract class EntityNavPanel<T extends AbstractEntity> extends Panel {
 				super.onComponentTag(tag);
 				if (getCursor() == null || getCursor().getOffset() <= 0)
 					tag.put("disabled", "disabled");
-				tag.put("title", MessageFormat.format(_T("Previous {0}"), _T(entityName)));
+				tag.put("data-tippy-content", MessageFormat.format(_T("Previous {0}"), _T(entityName)));
 			}
 
 			@Override
@@ -100,7 +100,7 @@ public abstract class EntityNavPanel<T extends AbstractEntity> extends Panel {
 				super.onComponentTag(tag);
 				if (getCursor() == null || getCursor().getOffset() >= getCursor().getCount()-1)
 					tag.put("disabled", "disabled");
-				tag.put("title", MessageFormat.format(_T("Next {0}"), _T(entityName)));
+				tag.put("data-tippy-content", MessageFormat.format(_T("Next {0}"), _T(entityName)));
 			}
 
 			@Override
@@ -125,14 +125,14 @@ public abstract class EntityNavPanel<T extends AbstractEntity> extends Panel {
 			
 		});
 		
-		add(new Label("current", new AbstractReadOnlyModel<String>() {
+		add(new Label("current", new IModel<String>() {
 
 			@Override
 			public String getObject() {
 				if (getCursor() != null)
-					return _T(entityName) + " " + (getCursor().getOffset() + 1) + "/" + getCursor().getCount();				
+					return (getCursor().getOffset() + 1) + "/" + getCursor().getCount();				
 				else
-					return _T(entityName) + " 1/1";
+					return "1/1";
 			}
 			
 		}));

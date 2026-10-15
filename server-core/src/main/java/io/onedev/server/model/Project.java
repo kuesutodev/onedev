@@ -1,11 +1,16 @@
 package io.onedev.server.model;
 
+import io.onedev.server.SubscriptionService;
+import io.onedev.server.git.LastCommitsOfChildren;
+import io.onedev.server.model.support.wiki.WikiFolder;
+import io.onedev.server.model.support.wiki.WikiSetting;
+import io.onedev.server.model.support.wiki.SpecifiedPath;
+
 import static io.onedev.commons.utils.match.WildcardUtils.matchPath;
 import static io.onedev.server.model.Project.PROP_NAME;
 import static io.onedev.server.model.Project.PROP_PATH;
 import static io.onedev.server.search.entity.EntitySort.Direction.DESCENDING;
 import static io.onedev.server.web.translation.Translation._T;
-import static org.apache.commons.lang3.StringUtils.replace;
 
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
@@ -25,38 +30,40 @@ import java.util.Stack;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
-import javax.persistence.CascadeType;
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.FetchType;
-import javax.persistence.Index;
-import javax.persistence.JoinColumn;
-import javax.persistence.Lob;
-import javax.persistence.ManyToOne;
-import javax.persistence.OneToMany;
-import javax.persistence.OneToOne;
-import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
-import javax.validation.Validator;
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.Pattern;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 import org.apache.commons.collections4.map.AbstractReferenceMap.ReferenceStrength;
 import org.apache.commons.collections4.map.ReferenceMap;
 import org.apache.commons.lang3.SerializationUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.shiro.authz.Permission;
+import org.apache.shiro.subject.Subject;
 import org.apache.tika.mime.MediaType;
 import org.apache.wicket.util.encoding.UrlEncoder;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
-import org.eclipse.jgit.revwalk.LastCommitsOfChildren;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.hibernate.ObjectNotFoundException;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.DynamicUpdate;
+import org.jspecify.annotations.Nullable;
 
 import com.google.common.base.Optional;
 import com.google.common.base.Preconditions;
@@ -78,37 +85,24 @@ import io.onedev.server.annotation.ProjectKey;
 import io.onedev.server.annotation.ProjectName;
 import io.onedev.server.annotation.SubscriptionRequired;
 import io.onedev.server.buildspec.BuildSpec;
-import io.onedev.server.service.BuildService;
-import io.onedev.server.service.BuildQueryPersonalizationService;
-import io.onedev.server.service.CodeCommentQueryPersonalizationService;
-import io.onedev.server.service.CommitQueryPersonalizationService;
-import io.onedev.server.service.EmailAddressService;
-import io.onedev.server.service.IssueService;
-import io.onedev.server.service.IssueQueryPersonalizationService;
-import io.onedev.server.service.PackQueryPersonalizationService;
-import io.onedev.server.service.ProjectService;
-import io.onedev.server.service.PullRequestQueryPersonalizationService;
-import io.onedev.server.service.SettingService;
-import io.onedev.server.service.UrlService;
-import io.onedev.server.service.UserService;
+import io.onedev.server.exception.NotFoundException;
 import io.onedev.server.git.BlameBlock;
 import io.onedev.server.git.Blob;
 import io.onedev.server.git.BlobIdent;
 import io.onedev.server.git.BlobIdentFilter;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.LfsObject;
-import io.onedev.server.git.exception.ObjectNotFoundException;
 import io.onedev.server.git.service.CommitMessageError;
 import io.onedev.server.git.service.GitService;
 import io.onedev.server.git.service.RefFacade;
 import io.onedev.server.git.signatureverification.SignatureVerificationService;
 import io.onedev.server.git.signatureverification.VerificationSuccessful;
 import io.onedev.server.model.Build.Status;
-import io.onedev.server.model.support.CodeAnalysisSetting;
+import io.onedev.server.model.support.CodeIndexingSetting;
 import io.onedev.server.model.support.LabelSupport;
-import io.onedev.server.model.support.ProjectAiSetting;
 import io.onedev.server.model.support.NamedCodeCommentQuery;
 import io.onedev.server.model.support.NamedCommitQuery;
+import io.onedev.server.model.support.ProjectAiSetting;
 import io.onedev.server.model.support.WebHook;
 import io.onedev.server.model.support.build.BuildPreservation;
 import io.onedev.server.model.support.build.DefaultFixedIssueFilter;
@@ -123,14 +117,32 @@ import io.onedev.server.model.support.issue.BoardSpec;
 import io.onedev.server.model.support.issue.NamedIssueQuery;
 import io.onedev.server.model.support.issue.ProjectIssueSetting;
 import io.onedev.server.model.support.issue.TimesheetSetting;
+import io.onedev.server.model.support.issue.transitionspec.ManualSpec;
+import io.onedev.server.model.support.issue.transitionspec.TransitionSpec;
 import io.onedev.server.model.support.pack.NamedPackQuery;
 import io.onedev.server.model.support.pack.ProjectPackSetting;
 import io.onedev.server.model.support.pullrequest.MergeStrategy;
 import io.onedev.server.model.support.pullrequest.NamedPullRequestQuery;
 import io.onedev.server.model.support.pullrequest.ProjectPullRequestSetting;
+import io.onedev.server.model.support.workspace.NamedWorkspaceQuery;
+import io.onedev.server.model.support.workspace.ProjectWorkspaceSetting;
+import io.onedev.server.model.support.workspace.spec.WorkspaceSpec;
 import io.onedev.server.search.entity.SortField;
 import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.util.ComponentContext;
+import io.onedev.server.service.BuildQueryPersonalizationService;
+import io.onedev.server.service.BuildService;
+import io.onedev.server.service.CodeCommentQueryPersonalizationService;
+import io.onedev.server.service.CommitQueryPersonalizationService;
+import io.onedev.server.service.EmailAddressService;
+import io.onedev.server.service.IssueQueryPersonalizationService;
+import io.onedev.server.service.IssueService;
+import io.onedev.server.service.PackQueryPersonalizationService;
+import io.onedev.server.service.ProjectService;
+import io.onedev.server.service.PullRequestQueryPersonalizationService;
+import io.onedev.server.service.SettingService;
+import io.onedev.server.service.UrlService;
+import io.onedev.server.service.UserService;
+import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.StatusInfo;
 import io.onedev.server.util.diff.WhitespaceOption;
 import io.onedev.server.util.facade.ProjectFacade;
@@ -138,17 +150,17 @@ import io.onedev.server.util.patternset.PatternSet;
 import io.onedev.server.util.usermatch.UserMatch;
 import io.onedev.server.web.page.project.setting.ContributedProjectSetting;
 import io.onedev.server.web.util.ProjectAware;
-import io.onedev.server.web.util.WicketUtils;
+import io.onedev.server.workspace.WorkspaceQueryPersonalizationService;
 import io.onedev.server.xodus.CommitInfoService;
 
 @Entity
 @Table(
 		indexes={
-				@Index(columnList="o_parent_id"), @Index(columnList="o_forkedFrom_id"),
-				@Index(columnList="o_lastActivityDate_id"), @Index(columnList=PROP_NAME), 
+				@Index(columnList="parent_id"), @Index(columnList="forkedFrom_id"),
+				@Index(columnList="lastActivityDate_id"), @Index(columnList=PROP_NAME),
 				@Index(columnList=PROP_PATH)
 		}, 
-		uniqueConstraints={@UniqueConstraint(columnNames={"o_parent_id", PROP_NAME})}
+		uniqueConstraints={@UniqueConstraint(columnNames={"parent_id", PROP_NAME})}
 )
 @Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 //use dynamic update in order not to overwrite other edits while background threads change update date
@@ -158,11 +170,17 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 	private static final long serialVersionUID = 1L;
 	
+	public static final Long DEFAULT_ID = -1L;
+
+	public static final String DEFAULT_NAME = "~default";
+
 	public static final String BUILDS_DIR = "builds";
 
 	public static final String ATTACHMENT_DIR = "attachment";
 
-	public static final String SITE_DIR = "site";
+	public static final String SITES_DIR = "sites";
+
+	public static final String PUBLIC_SITE = "public";
 	
 	public static final String SHARE_TEST_DIR = ".onedev-share-test";
 	
@@ -201,6 +219,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	public static final String PROP_GROUP_AUTHORIZATIONS = "groupAuthorizations";
 	
 	public static final String PROP_CODE_MANAGEMENT = "codeManagement";
+
+	public static final String PROP_WIKI_MANAGEMENT = "wikiManagement";
 
 	public static final String PROP_PACK_MANAGEMENT = "packManagement";
 	
@@ -273,14 +293,15 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
     @OneToMany(mappedBy="project")
     private Collection<Build> builds = new ArrayList<>();
 
-	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
-	private Collection<JobCache> jobCaches = new ArrayList<>();
-	
 	@OneToMany(mappedBy= "project")
 	private Collection<PackBlob> packBlobs = new ArrayList<>();
 	
 	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
 	private Collection<Pack> packs = new ArrayList<>();
+
+	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
+	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
+	private Collection<GitLfsLock> gitLfsLocks = new ArrayList<>();
 		
 	@Lob
 	@Column(nullable=false, length=65535)
@@ -363,7 +384,10 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
 	private Collection<PackQueryPersonalization> packQueryPersonalizations = new ArrayList<>();
-	
+
+	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
+	private Collection<WorkspaceQueryPersonalization> workspaceQueryPersonalizations = new ArrayList<>();
+
 	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 	private Collection<Iteration> iterations = new ArrayList<>();
@@ -376,7 +400,17 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 	private Collection<Audit> audits = new ArrayList<>();
 	
+	@OneToMany(mappedBy="project", cascade=CascadeType.REMOVE)
+	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
+	private Collection<Workspace> workspaces = new ArrayList<>();
+
+	@Lob
+	@Column(nullable=false, length=65535)
+	private ArrayList<WorkspaceSpec> workspaceSpecs = new ArrayList<>();
+	
 	private boolean codeManagement = true;
+
+	private boolean wikiManagement = true;
 	
 	private boolean packManagement = true;
 	
@@ -390,14 +424,16 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	
 	@Lob
 	@Column(length=65535)
-	private CodeAnalysisSetting codeAnalysisSetting = new CodeAnalysisSetting();
+	private CodeIndexingSetting codeIndexingSetting = new CodeIndexingSetting();
+
+	@Lob
+	@Column(length=65535)
+	private WikiSetting wikiSetting = new WikiSetting();
 	
 	@Lob
 	@Column(length=65535)
 	private ProjectAiSetting aiSetting = new ProjectAiSetting();
 	
-	// SQL Server does not allow duplicate null values for unique column. So we use 
-	// special prefix to indicate null
 	@Column(unique=true)
 	private String serviceDeskEmailAddress;
 	
@@ -416,7 +452,11 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	@Lob
 	@Column(length=65535, nullable=false)
 	private ProjectPackSetting packSetting = new ProjectPackSetting();
-	
+
+	@Lob
+	@Column(length=65535, nullable=false)
+	private ProjectWorkspaceSetting workspaceSetting = new ProjectWorkspaceSetting();
+
 	@Lob
 	@Column(length=65535)
 	private ArrayList<NamedCommitQuery> namedCommitQueries;
@@ -430,6 +470,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	private ArrayList<WebHook> webHooks = new ArrayList<>();
 	
     private transient Map<BlobIdent, Optional<Blob>> blobCache;
+
+    private transient Map<BlobIdent, Integer> modeCache;
     
     private transient Map<String, Optional<ObjectId>> objectIdCache;
     
@@ -447,9 +489,11 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
     
     private transient Optional<CodeCommentQueryPersonalization> codeCommentQueryPersonalizationOfCurrentUserHolder;
     
-    private transient Optional<BuildQueryPersonalization> buildQueryPersonalizationOfCurrentUserHolder;
+	private transient Optional<BuildQueryPersonalization> buildQueryPersonalizationOfCurrentUserHolder;
 
 	private transient Optional<PackQueryPersonalization> packQueryPersonalizationOfCurrentUserHolder;
+
+	private transient Optional<WorkspaceQueryPersonalization> workspaceQueryPersonalizationOfCurrentUserHolder;
 	
     private transient Optional<CommitQueryPersonalization> commitQueryPersonalizationOfCurrentUserHolder;
     
@@ -461,6 +505,12 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	
 	private transient Map<ObjectId, Collection<String>> reachableBranchesCache;
 	
+	private transient List<WorkspaceSpec> hierarchyWorkspaceSpecs;
+	
+	private transient Map<Object, Boolean> canCreateWorkspaceCache;
+
+	private transient Map<Object, Boolean> canWriteCodeCache;
+
 	@Editable(order=100)
 	@ProjectName
 	@NotEmpty
@@ -519,8 +569,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 	public List<BranchProtection> getHierarchyBranchProtections() {
 		List<BranchProtection> branchProtections = new ArrayList<>(getBranchProtections());
-		if (getParent() != null)
-			branchProtections.addAll(getParent().getHierarchyBranchProtections());
+		if (getSettingsParent() != null)
+			branchProtections.addAll(getSettingsParent().getHierarchyBranchProtections());
 		return branchProtections;
 	}
 	
@@ -534,8 +584,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 	public List<TagProtection> getHierarchyTagProtections() {
 		List<TagProtection> tagProtections = new ArrayList<>(getTagProtections());
-		if (getParent() != null)
-			tagProtections.addAll(getParent().getHierarchyTagProtections());
+		if (getSettingsParent() != null)
+			tagProtections.addAll(getSettingsParent().getHierarchyTagProtections());
 		return tagProtections;
 	}
 	
@@ -676,6 +726,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
     }
 	
 	public List<RefFacade> getCommitRefs(String prefix) {
+		if (DEFAULT_ID.equals(getId()))
+			return new ArrayList<>();
 		return getGitService().getCommitRefs(this, prefix);
     }
 
@@ -739,6 +791,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	
 	@Nullable
 	public String getDefaultBranch() {
+		if (DEFAULT_ID.equals(getId()))
+			return null;
 		if (defaultBranch == null) 
 			defaultBranch = Optional.fromNullable(getGitService().getDefaultBranch(this));
 		return defaultBranch.orNull();
@@ -774,7 +828,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	 * @return
 	 * 			blob of specified blob ident
 	 * @throws
-	 * 			ObjectNotFoundException if blob of specified ident can not be found in repository 
+	 * 			ObjectNotFoundException if blob of specified ident cannot be found in repository 
 	 * 			
 	 */
 	@Nullable
@@ -796,7 +850,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 			getBlobCache().put(blobIdent, blobOptional);
 		}
 		if (mustExist && !blobOptional.isPresent())
-			throw new ObjectNotFoundException("Unable to find blob ident: " + blobIdent);
+			throw new NotFoundException("Unable to find blob ident: " + blobIdent);
 		else 
 			return blobOptional.orNull();
 	}
@@ -828,7 +882,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 			objectIdCache.put(revision, optional);
 		}
 		if (mustExist && !optional.isPresent())
-			throw new ObjectNotFoundException("Unable to find revision '" + revision + "'");
+			throw new NotFoundException("Unable to find revision '" + revision + "'");
 		return optional.orNull();
 	}
 	
@@ -998,7 +1052,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 			commitCache.put(revId, commit);
 		}
 		if (mustExist && !commit.isPresent())
-			throw new ObjectNotFoundException("Unable to find commit associated with object id: " + revId);
+			throw new NotFoundException("Unable to find commit associated with object id: " + revId);
 		else
 			return commit.orNull();
 	}
@@ -1018,6 +1072,18 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 	public void setCodeManagement(boolean codeManagement) {
 		this.codeManagement = codeManagement;
+	}
+
+	@Editable(order=275, description="""
+			Whether or not to enable wiki management for the project. Wiki pages 
+			are accessible to all users with access to the project""")
+	@DependsOn(property="codeManagement")
+	public boolean isWikiManagement() {
+		return wikiManagement;
+	}
+
+	public void setWikiManagement(boolean wikiManagement) {
+		this.wikiManagement = wikiManagement;
 	}
 
 	@Editable(order=300, description="Whether or not to enable issue management for the project")
@@ -1042,7 +1108,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	
 	@SuppressWarnings("unused")
 	private static String getTimeTrackingDescription() {
-		if (!WicketUtils.isSubscriptionActive()) {
+		if (!OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 			return _T("<b class='text-warning'>NOTE: </b><a href='https://docs.onedev.io/tutorials/issue/time-tracking' target='_blank'>Time tracking</a> is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days");
 		} else {
 			return _T("Enable <a href='https://docs.onedev.io/tutorials/issue/time-tracking' target='_blank'>time tracking</a> for this project to track progress and generate timesheets");
@@ -1062,6 +1128,28 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	public void setPackManagement(boolean packManagement) {
 		this.packManagement = packManagement;
 	}
+
+	public ArrayList<WorkspaceSpec> getWorkspaceSpecs() {
+		return workspaceSpecs;
+	}
+
+	public void setWorkspaceSpecs(ArrayList<WorkspaceSpec> workspaceSpecs) {
+		this.workspaceSpecs = workspaceSpecs;
+	}
+
+	public List<WorkspaceSpec> getHierarchyWorkspaceSpecs() {
+		if (hierarchyWorkspaceSpecs == null) {
+			var specMap = new LinkedHashMap<String, WorkspaceSpec>();
+			for (var spec : getWorkspaceSpecs())
+				specMap.put(spec.getName(), spec);
+			if (getSettingsParent() != null) {
+				for (var spec : getSettingsParent().getHierarchyWorkspaceSpecs())
+					specMap.putIfAbsent(spec.getName(), spec);
+			}
+			hierarchyWorkspaceSpecs = new ArrayList<>(specMap.values());
+		}
+		return hierarchyWorkspaceSpecs;
+	}
 	
 	@Editable(order=500, placeholder="Default", description="Specify an email address sharing same inbox as " +
 			"the system email address in mail setting definition. Emails sent to this address will be " +
@@ -1077,6 +1165,24 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		this.serviceDeskEmailAddress = serviceDeskEmailAddress;
 	}
 	
+	/**
+	 * The next project to consult for inheritable settings, without changing the project tree.
+	 */
+	@Nullable
+	public Project getSettingsParent() {
+		if (getParent() != null)
+			return getParent();
+		else if (!DEFAULT_ID.equals(getId()) && OneDev.getInstance(SubscriptionService.class).isSubscriptionActive())
+			return getProjectService().load(DEFAULT_ID);
+		else
+			return null;
+	}
+
+	public boolean isSelfOrSettingsAncestorOf(Project project) {
+		return DEFAULT_ID.equals(getId()) && OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()
+				|| isSelfOrAncestorOf(project);
+	}
+
 	public GitPackConfig getGitPackConfig() {
 		return gitPackConfig;
 	}
@@ -1085,12 +1191,30 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		this.gitPackConfig = gitPackConfig;
 	}
 
-	public CodeAnalysisSetting getCodeAnalysisSetting() {
-		return codeAnalysisSetting;
+	public WikiSetting getWikiSetting() {
+		if (wikiSetting == null)
+			wikiSetting = new WikiSetting();
+		return wikiSetting;
 	}
 
-	public void setCodeAnalysisSetting(CodeAnalysisSetting codeAnalysisSetting) {
-		this.codeAnalysisSetting = codeAnalysisSetting;
+	public void setWikiSetting(WikiSetting wikiSetting) {
+		this.wikiSetting = wikiSetting;
+	}
+
+	public WikiFolder getWikiFolder() {
+		for (Project current = this; current != null; current = current.getSettingsParent()) {
+			if (current.getWikiSetting().getFolder() != null)
+				return current.getWikiSetting().getFolder();
+		}
+		return new SpecifiedPath();
+	}
+
+	public CodeIndexingSetting getCodeIndexingSetting() {
+		return codeIndexingSetting;
+	}
+
+	public void setCodeIndexingSetting(CodeIndexingSetting codeIndexingSetting) {
+		this.codeIndexingSetting = codeIndexingSetting;
 	}
 
 	public ProjectAiSetting getAiSetting() {
@@ -1125,18 +1249,26 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		this.packSetting = packSetting;
 	}
 
+	public ProjectWorkspaceSetting getWorkspaceSetting() {
+		return workspaceSetting;
+	}
+
+	public void setWorkspaceSetting(ProjectWorkspaceSetting workspaceSetting) {
+		this.workspaceSetting = workspaceSetting;
+	}
+
 	public List<JobSecret> getHierarchyJobSecrets() {
 		List<JobSecret> jobSecrets = new ArrayList<>(getBuildSetting().getJobSecrets());
-		if (getParent() != null) 
-			jobSecrets.addAll(getParent().getHierarchyJobSecrets());
+		if (getSettingsParent() != null)
+			jobSecrets.addAll(getSettingsParent().getHierarchyJobSecrets());
 		return jobSecrets;
 	}
 
 	public List<JobProperty> getHierarchyJobProperties() {
 		List<JobProperty> jobProperties = new ArrayList<>(getBuildSetting().getJobProperties());
-		if (getParent() != null) {
+		if (getSettingsParent() != null) {
 			Set<String> names = jobProperties.stream().map(it->it.getName()).collect(Collectors.toSet());
-			for (JobProperty jobProperty : getParent().getHierarchyJobProperties()) {
+			for (JobProperty jobProperty : getSettingsParent().getHierarchyJobProperties()) {
 				if (!names.contains(jobProperty.getName()))
 					jobProperties.add(jobProperty);
 			}
@@ -1146,15 +1278,15 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	
 	public List<DefaultFixedIssueFilter> getHierarchyDefaultFixedIssueFilters() {
 		List<DefaultFixedIssueFilter> defaultFixedIssueFilters = new ArrayList<>(getBuildSetting().getDefaultFixedIssueFilters());
-		if (getParent() != null)
-			defaultFixedIssueFilters.addAll(getParent().getHierarchyDefaultFixedIssueFilters());
+		if (getSettingsParent() != null)
+			defaultFixedIssueFilters.addAll(getSettingsParent().getHierarchyDefaultFixedIssueFilters());
 		return defaultFixedIssueFilters;
 	}
 	
 	public List<BuildPreservation> getHierarchyBuildPreservations() {
 		List<BuildPreservation> buildPreservations = new ArrayList<>(getBuildSetting().getBuildPreservations());
-		if (getParent() != null)
-			buildPreservations.addAll(getParent().getHierarchyBuildPreservations());
+		if (getSettingsParent() != null)
+			buildPreservations.addAll(getSettingsParent().getHierarchyBuildPreservations());
 		return buildPreservations;
 	}
 	
@@ -1172,8 +1304,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		var cachePreserveDays = getBuildSetting().getCachePreserveDays();
 		if (cachePreserveDays != null)
 			return cachePreserveDays;
-		else if (getParent() != null)
-			return getParent().getHierarchyCachePreserveDays();
+		else if (getSettingsParent() != null)
+			return getSettingsParent().getHierarchyCachePreserveDays();
 		else 
 			return ProjectBuildSetting.DEFAULT_CACHE_PRESERVE_DAYS; 
 	}
@@ -1268,20 +1400,20 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		this.packQueryPersonalizations = packQueryPersonalizations;
 	}
 
+	public Collection<WorkspaceQueryPersonalization> getWorkspaceQueryPersonalizations() {
+		return workspaceQueryPersonalizations;
+	}
+
+	public void setWorkspaceQueryPersonalizations(Collection<WorkspaceQueryPersonalization> workspaceQueryPersonalizations) {
+		this.workspaceQueryPersonalizations = workspaceQueryPersonalizations;
+	}
+
 	public Collection<Build> getBuilds() {
 		return builds;
 	}
 
 	public void setBuilds(Collection<Build> builds) {
 		this.builds = builds;
-	}
-
-	public Collection<JobCache> getJobCaches() {
-		return jobCaches;
-	}
-
-	public void setJobCaches(Collection<JobCache> jobCaches) {
-		this.jobCaches = jobCaches;
 	}
 
 	public Collection<PackBlob> getPackBlobs() {
@@ -1314,7 +1446,12 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	}
 
 	public int getMode(String revision, String path) {
-		return getGitService().getMode(this, getObjectId(revision, true), path);
+		if (modeCache == null)
+			modeCache = new HashMap<>();
+		ObjectId commitId = getObjectId(revision, true);
+		// Use the resolved commit so updating a revision's cached object id also refreshes its modes.
+		var blobIdent = new BlobIdent(commitId.name(), path);
+		return modeCache.computeIfAbsent(blobIdent, it -> getGitService().getMode(this, commitId, path));
 	}
 
 	public Collection<Iteration> getIterations() {
@@ -1347,8 +1484,8 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 	public List<WebHook> getHierarchyWebHooks() {
 		List<WebHook> webHooks = new ArrayList<>(getWebHooks());
-		if (getParent() != null)
-			webHooks.addAll(getParent().getHierarchyWebHooks());
+		if (getSettingsParent() != null)
+			webHooks.addAll(getSettingsParent().getHierarchyWebHooks());
 		return webHooks;
 	}
 	
@@ -1526,6 +1663,26 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		}
 		return packQueryPersonalizationOfCurrentUserHolder.orNull();
 	}
+
+	@Nullable
+	public WorkspaceQueryPersonalization getWorkspaceQueryPersonalizationOfCurrentUser() {
+		if (workspaceQueryPersonalizationOfCurrentUserHolder == null) {
+			User user = SecurityUtils.getAuthUser();
+			if (user != null) {
+				WorkspaceQueryPersonalization personalization =
+						OneDev.getInstance(WorkspaceQueryPersonalizationService.class).find(this, user);
+				if (personalization == null) {
+					personalization = new WorkspaceQueryPersonalization();
+					personalization.setProject(this);
+					personalization.setUser(user);
+				}
+				workspaceQueryPersonalizationOfCurrentUserHolder = Optional.of(personalization);
+			} else {
+				workspaceQueryPersonalizationOfCurrentUserHolder = Optional.absent();
+			}
+		}
+		return workspaceQueryPersonalizationOfCurrentUserHolder.orNull();
+	}
 	
 	@Nullable
 	public Iteration getHierarchyIteration(@Nullable String iterationName) {
@@ -1653,9 +1810,9 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		} else if (Build.get() != null) {
 			return Build.get().getProject();
 		} else {
-			ComponentContext componentContext = ComponentContext.get();
-			if (componentContext != null) {
-				ProjectAware projectAware = WicketUtils.findInnermost(componentContext.getComponent(), ProjectAware.class);
+			var hierarchicalContext = HierarchicalContext.get();
+			if (hierarchicalContext != null) {
+				ProjectAware projectAware = hierarchicalContext.findData(ProjectAware.class);
 				if (projectAware != null) 
 					return projectAware.getProject();
 			}
@@ -1856,6 +2013,27 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 
 		return getSettingService().getPackSetting().getNamedQueries();
 	}
+
+	public List<NamedWorkspaceQuery> getNamedWorkspaceQueries() {
+		Project current = this;
+		do {
+			List<NamedWorkspaceQuery> namedQueries = current.getWorkspaceSetting().getNamedQueries();
+			if (namedQueries != null)
+				return namedQueries;
+			current = current.getParent();
+		} while (current != null);
+
+		return getSettingService().getWorkspaceSetting().getNamedQueries();
+	}
+
+	@Nullable
+	public NamedWorkspaceQuery getNamedWorkspaceQuery(String name) {
+		for (NamedWorkspaceQuery namedQuery : getNamedWorkspaceQueries()) {
+			if (namedQuery.getName().equals(name))
+				return namedQuery;
+		}
+		return null;
+	}
 	
 	public List<NamedPullRequestQuery> getNamedPullRequestQueries() {
 		Project current = this;
@@ -1867,6 +2045,29 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		} while (current != null); 
 		
 		return getSettingService().getPullRequestSetting().getNamedQueries();
+	}
+	
+	public List<TransitionSpec> getHierarchyTransitionSpecs() {
+		List<TransitionSpec> transitionSpecs = new ArrayList<>();
+		Project current = this;
+		do {
+			transitionSpecs.addAll(current.getIssueSetting().getTransitionSpecs());
+			current = current.getParent();
+		} while (current != null);
+		transitionSpecs.addAll(getSettingService().getIssueSetting().getTransitionSpecs());
+		return transitionSpecs;
+	}
+	
+	@Nullable
+	public ManualSpec getManualSpec(Subject subject, Issue issue, @Nullable String state) {
+		for (var transition: getHierarchyTransitionSpecs()) {
+			if (transition instanceof ManualSpec) {
+				var manualSpec = (ManualSpec) transition;
+				if (manualSpec.canTransit(subject, issue, state) && manualSpec.isAuthorized(subject, issue)) 
+					return manualSpec;
+			}
+		}
+		return null;
 	}
 	
 	public Map<String, TimesheetSetting> getHierarchyTimesheetSettings() {
@@ -1899,14 +2100,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	public Collection<Long> parseFixedIssueIds(String commitMessage) {
 		return OneDev.getInstance(IssueService.class).parseFixedIssueIds(this, commitMessage);
 	}
-	
-	public Collection<Project> getTree() {
-		List<Project> projects = Lists.newArrayList(this);
-		projects.addAll(getDescendants());
-		projects.addAll(getAncestors());
-		return projects;
-	}
-	
+		
 	public MediaType detectMediaType(BlobIdent blobIdent) {
 		Blob blob = getBlob(blobIdent, true);
 		if (blob.getLfsPointer() != null) {
@@ -1937,7 +2131,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		do {
 			if (current.getAiSetting().getExcludedReviewFiles() != null)
 				return current.getAiSetting().getExcludedReviewFiles();
-			current = current.getParent();
+			current = current.getSettingsParent();
 		} while (current != null);
 		
 		return null;
@@ -1946,12 +2140,35 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	public String findCodeAnalysisFiles() {
 		Project current = this;
 		do {
-			if (current.getCodeAnalysisSetting().getAnalyzeFiles() != null)
-				return current.getCodeAnalysisSetting().getAnalyzeFiles();
-			current = current.getParent();
+			if (current.getCodeIndexingSetting().getAnalyzeFiles() != null)
+				return current.getCodeIndexingSetting().getAnalyzeFiles();
+			current = current.getSettingsParent();
 		} while (current != null);
 		
 		return "**";
+	}
+
+	public boolean findRequireLoginForAutoIndexing() {
+		Project current = this;
+		do {
+			if (current.getCodeIndexingSetting().getRequireLoginForAutoIndexing() != null)
+				return current.getCodeIndexingSetting().getRequireLoginForAutoIndexing();
+			current = current.getSettingsParent();
+		} while (current != null);
+
+		return false;
+	}
+
+	@Nullable
+	public String findIssueBranchPrefix() {
+		Project current = this;
+		do {
+			if (current.getIssueSetting().getBranchPrefix() != null)
+				return current.getIssueSetting().getBranchPrefix();
+			current = current.getSettingsParent();
+		} while (current != null);
+
+		return null;
 	}
 
 	public MergeStrategy findDefaultPullRequestMergeStrategy() {
@@ -1959,7 +2176,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		do {
 			if (current.getPullRequestSetting().getDefaultMergeStrategy() != null)
 				return current.getPullRequestSetting().getDefaultMergeStrategy();
-			current = current.getParent();
+			current = current.getSettingsParent();
 		} while (current != null);
 
 		return MergeStrategy.CREATE_MERGE_COMMIT;
@@ -1970,7 +2187,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 		do {
 			if (current.getPullRequestSetting().getDeleteSourceBranchAfterMerge() != null)
 				return current.getPullRequestSetting().getDeleteSourceBranchAfterMerge();
-			current = current.getParent();
+			current = current.getSettingsParent();
 		} while (current != null);
 
 		return false;
@@ -1991,18 +2208,18 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 				}
 				return users;
 			}
-			current = current.getParent();
+			current = current.getSettingsParent();
 		} while (current != null);
 
 		return new ArrayList<>();
 	}
 	
-	public String getSiteLockName() {
-		return getSiteLockName(getId());
+	public String getSitesLockName() {
+		return getSitesLockName(getId());
 	}
 	
-	public static String getSiteLockName(Long projectId) {
-		return "project-site:" + projectId;
+	public static String getSitesLockName(Long projectId) {
+		return "project-sites:" + projectId;
 	}
 
 	public Collection<Build> getBuilds(ObjectId commitId) {
@@ -2036,6 +2253,10 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	public void setEntitlements(Collection<ProjectEntitlement> entitlements) {
 		this.entitlements = entitlements;
 	}
+
+	public Collection<Workspace> getWorkspaces() {
+		return workspaces;
+	}
 	
 	public boolean isEntitledToAi(User ai) {
 		if (ai.getAiSetting().isEntitleToAll())
@@ -2059,7 +2280,7 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 	}
 	
 	public static String decodeFullRepoNameAsPath(String text) {
-		return decodeRepoNameAsPath(replace(text, FAKED_GITHUB_REPO_OWNER + "/", ""));
+		return decodeRepoNameAsPath(Strings.CS.replace(text, FAKED_GITHUB_REPO_OWNER + "/", ""));
 	}
 	
 	public static Collection<Project> getIndependents(Collection<Project> projects) {
@@ -2074,6 +2295,20 @@ public class Project extends AbstractEntity implements LabelSupport<ProjectLabel
 			}
 		}
 		return independents;
+	}
+	
+	public boolean canCreateWorkspace(Subject subject) {
+		if (canCreateWorkspaceCache == null)
+			canCreateWorkspaceCache = new HashMap<>();
+		return canCreateWorkspaceCache.computeIfAbsent(subject.getPrincipal(), it ->
+				SecurityUtils.canCreateWorkspaces(subject, this));
+	}
+
+	public boolean canWriteCode(Subject subject) {
+		if (canWriteCodeCache == null)
+			canWriteCodeCache = new HashMap<>();
+		return canWriteCodeCache.computeIfAbsent(subject.getPrincipal(), it ->
+				SecurityUtils.canWriteCode(subject, this));
 	}
 	
 }

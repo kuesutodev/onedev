@@ -17,7 +17,7 @@ import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.markup.repeater.RepeatingView;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.LoadableDetachableModel;
 
 import io.onedev.server.model.User;
@@ -35,10 +35,10 @@ public abstract class ReactionListPanel extends Panel {
         put("thumbs_up", "👍");
         put("thumbs_down", "👎");
         put("smile", "😄");
-        put("tada", "🎉");
         put("confused", "😕");
         put("heart", "❤️");
-        put("rocket", "🚀");
+        put("tick", "✅");
+        put("tada", "🎉");
         put("eyes", "👀");
     }};
 

@@ -24,6 +24,9 @@ import io.onedev.server.web.asset.emoji.Emojis;
 import io.onedev.server.web.behavior.OnTypingDoneBehavior;
 import io.onedev.server.web.component.commit.status.CommitStatusLink;
 import io.onedev.server.web.component.contributorpanel.ContributorPanel;
+import io.onedev.server.web.component.floating.FloatingPanel;
+import io.onedev.server.web.component.link.DropdownLink;
+import io.onedev.server.web.component.workspace.speclist.WorkspaceSpecListPanel;
 import io.onedev.server.web.component.datatable.DefaultDataTable;
 import io.onedev.server.web.component.gitsignature.SignatureStatusPanel;
 import io.onedev.server.web.component.link.ArchiveMenuLink;
@@ -37,7 +40,7 @@ import io.onedev.server.web.editable.BeanEditor;
 import io.onedev.server.web.page.project.ProjectPage;
 import io.onedev.server.web.page.project.blob.ProjectBlobPage;
 import io.onedev.server.web.page.project.commits.CommitDetailPage;
-import io.onedev.server.web.page.project.dashboard.ProjectDashboardPage;
+import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.util.LoadableDetachableDataProvider;
 import io.onedev.server.web.util.paginghistory.PagingHistorySupport;
 import io.onedev.server.web.util.paginghistory.ParamPagingHistorySupport;
@@ -64,7 +67,6 @@ import org.apache.wicket.markup.html.link.AbstractLink;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.repeater.Item;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
@@ -180,7 +182,7 @@ public class ProjectTagsPage extends ProjectPage {
 				
 				String url = RequestCycle.get().urlFor(ProjectTagsPage.class, params).toString();
 
-				AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class);
+				AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 				if (typing)
 					replaceState(target, url, query);
 				else
@@ -229,8 +231,9 @@ public class ProjectTagsPage extends ProjectPage {
 				form.add(new AjaxButton("create") {
 
 					@Override
-					protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-						super.onSubmit(target, form);
+					protected void onSubmit(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+						super.onSubmit(target);
 						
 						String tagName = helperBean.getName();
 						User user = Preconditions.checkNotNull(getLoginUser());
@@ -264,8 +267,9 @@ public class ProjectTagsPage extends ProjectPage {
 					}
 
 					@Override
-					protected void onError(AjaxRequestTarget target, Form<?> form) {
-						super.onError(target, form);
+					protected void onError(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+						super.onError(target);
 						target.add(form);
 					}
 
@@ -332,7 +336,45 @@ public class ProjectTagsPage extends ProjectPage {
 					protected PullRequest getPullRequest() {
 						return null;
 					}
-					
+
+					@Override
+					protected ObjectId getSeenBranchTip(String branch) {
+						return null;
+					}
+
+				});
+
+				fragment.add(new DropdownLink("workspaces") {
+
+					@Override
+					protected Component newContent(String id, FloatingPanel dropdown) {
+						return new WorkspaceSpecListPanel(id) {
+
+							@Override
+							protected Project getProject() {
+								return ProjectTagsPage.this.getProject();
+							}
+
+							@Override
+							protected String getBranch() {
+								return null;
+							}
+
+							@Override
+							protected ObjectId getCommitId() {
+								return ref.getPeeledObj().copy();
+							}
+
+						};
+					}
+
+					@Override
+					protected void onConfigure() {
+						super.onConfigure();
+						setVisible(getProject().canCreateWorkspace(SecurityUtils.getSubject())
+								&& !getProject().getHierarchyWorkspaceSpecs().isEmpty());
+					}
+
 				});
 
 				if (ref.getObj() instanceof RevTag) {
@@ -354,9 +396,8 @@ public class ProjectTagsPage extends ProjectPage {
 					Label message = new Label("message", Emojis.getInstance().apply(revTag.getFullMessage()));
 					message.setOutputMarkupId(true);
 					annotatedFragment.add(message);
-					String toggleScript = String.format("$('#%s').toggle();", message.getMarkupId());
 					WebMarkupContainer messageToggle = new WebMarkupContainer("messageToggle"); 
-					messageToggle.add(AttributeAppender.append("onclick", toggleScript));
+					messageToggle.add(AttributeAppender.append("onclick", String.format("$('#%s').toggle(); return false;", message.getMarkupId())));
 					messageToggle.setVisible(StringUtils.isNotBlank(revTag.getFullMessage()));
 					annotatedFragment.add(messageToggle);
 					
@@ -452,7 +493,7 @@ public class ProjectTagsPage extends ProjectPage {
 			@Override
 			public IModel<RefFacade> model(RefFacade object) {
 				String tag = GitUtils.ref2tag(object.getName());
-				return new AbstractReadOnlyModel<RefFacade>() {
+				return new IModel<RefFacade>() {
 
 					@Override
 					public RefFacade getObject() {
@@ -523,7 +564,7 @@ public class ProjectTagsPage extends ProjectPage {
 		if (project.isCodeManagement() && SecurityUtils.canReadCode(project)) 
 			return new ViewStateAwarePageLink<Void>(componentId, ProjectTagsPage.class, ProjectTagsPage.paramsOf(project));
 		else
-			return new ViewStateAwarePageLink<Void>(componentId, ProjectDashboardPage.class, ProjectDashboardPage.paramsOf(project.getId()));
+			return new ViewStateAwarePageLink<Void>(componentId, ProjectOverviewPage.class, ProjectOverviewPage.paramsOf(project.getId()));
 	}
 	
 }

@@ -19,8 +19,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.shiro.subject.Subject;
@@ -29,14 +29,14 @@ import org.apache.wicket.Application;
 import org.apache.wicket.Page;
 import org.apache.wicket.protocol.ws.WebSocketSettings;
 import org.apache.wicket.protocol.ws.api.registry.PageIdKey;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+import io.onedev.server.persistence.dao.Order;
+import io.onedev.server.persistence.dao.Restrictions;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.ScheduleBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.hazelcast.cp.IAtomicLong;
+import io.onedev.server.cluster.ClusterAtomicLong;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.SystemMessage;
@@ -76,7 +76,6 @@ import io.onedev.server.taskschedule.TaskScheduler;
 import io.onedev.server.util.concurrent.BatchWorkExecutionService;
 import io.onedev.server.util.concurrent.BatchWorker;
 import io.onedev.server.util.concurrent.Prioritized;
-import io.onedev.server.ai.tools.TaskComplete;
 import io.onedev.server.web.SessionListener;
 import io.onedev.server.web.WebSession;
 import io.onedev.server.web.page.base.BasePage;
@@ -93,6 +92,11 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 	private static final int MAX_HISTORY_MESSAGES = 25;
 
 	private static final int MAX_HISTORY_MESSAGE_LEN = 1024;
+
+	private static final int EMPTY_RESPONSE_MAX_RETRIES = 3;
+
+	private static final String EMPTY_RESPONSE_PROMPT =
+			"Your previous turn was empty. Please reply with your answer to the user.";
 
 	private static final int HOUSE_KEEPING_PRIORITY = 50;
 
@@ -129,9 +133,9 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 	 * Use cluster wide id for anonymous chats and messages as we use id to route 
 	 * websocket observable changes to correct connections
 	 */
-	private volatile IAtomicLong nextAnonymousChatId;
+	private volatile ClusterAtomicLong nextAnonymousChatId;
 
-	private volatile IAtomicLong nextAnonymousChatMessageId;
+	private volatile ClusterAtomicLong nextAnonymousChatMessageId;
 
 	private final Map<String, Map<Long, ChatRespondingImpl>> respondings = new ConcurrentHashMap<>();
 	
@@ -163,9 +167,6 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 			.stream()
 			.map(ChatTool::getSpecification)
 			.collect(Collectors.toList());
-		
-		// Add the taskComplete tool - this must always be present
-		toolSpecifications.add(TaskComplete.getSpecification());
 
 		ToolUtils.filterDuplications(toolSpecifications);
 
@@ -190,11 +191,10 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 			messages = messages.subList(messages.size()-MAX_HISTORY_MESSAGES, messages.size());
 		
 		var langchain4jMessages = new ArrayList<dev.langchain4j.data.message.ChatMessage>();
-		langchain4jMessages.add(new SystemMessage("Your name is %s".formatted(request.getChat().getAi().getName())));
+		langchain4jMessages.add(new SystemMessage("Your user name is %s".formatted(request.getChat().getAi().getName())));
 		var systemPrompt = request.getChat().getAi().getAiSetting().getSystemPrompt();
 		if (systemPrompt != null)
 			langchain4jMessages.add(new SystemMessage(systemPrompt));
-		langchain4jMessages.add(new SystemMessage(TaskComplete.SYSTEM_MESSAGE));
 		langchain4jMessages.addAll(messages.stream()
 			.map(it -> {
 				var content = it.getContent();
@@ -210,12 +210,21 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 		var responseFuture = new CompletableFuture<String>();
 		var executionFuture = executorService.submit(new Runnable() {
 
-			private int noToolRetryCount = 0;
+			private int emptyResponseRetryCount = 0;
 
 			private StreamingChatResponseHandler newResponseHandler(Subject subject) {
 				return new StreamingChatResponseHandler() {
 
 					private final Set<String> loggedToolCalls = new HashSet<>();
+
+					private boolean thinkingBlockOpen;
+
+					private String ensureThinkingClosed(String content) {
+						if (!thinkingBlockOpen)
+							return content;
+						thinkingBlockOpen = false;
+						return content + "</div>\n\n";
+					}
 
 					private void updateRespondingContent(StreamingHandle streamingHandle, String partialContent) {
 						ThreadContext.bind(subject);				
@@ -227,6 +236,7 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 								var content = responding.getContent();
 								if (content == null)
 									content = "";
+								content = ensureThinkingClosed(content);
 								content += partialContent;
 								responding.content = content;
 								webSocketService.notifyObservableChange(Chat.getPartialResponseObservable(chatId), null);
@@ -240,8 +250,25 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 					}				
 					
 					@Override
-					public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext context) {				
-						updateRespondingContent(context.streamingHandle(), partialThinking.text());
+					public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext context) {
+						ThreadContext.bind(subject);
+						if (responseFuture.isDone()) {
+							context.streamingHandle().cancel();
+						} else {
+							var responding = getResponding(sessionId, chatId, requestId);
+							if (responding != null) {
+								var content = responding.getContent();
+								if (content == null)
+									content = "";
+								if (!thinkingBlockOpen) {
+									content += "\n\n<div class='text-muted fst-italic border-start ps-2 mb-2'>";
+									thinkingBlockOpen = true;
+								}
+								content += partialThinking.text();
+								responding.content = content;
+								webSocketService.notifyObservableChange(Chat.getPartialResponseObservable(chatId), null);
+							}
+						}
 					}
 
 					@Override
@@ -259,6 +286,7 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 										content = "";
 									else 
 										content += "\n\n";
+									content = ensureThinkingClosed(content);
 									
 									content += "<div class='text-muted'>Calling tool \"" + partialToolCall.name() + "\"...</div>\n\n";
 									
@@ -272,6 +300,11 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 					@Override
 					public void onCompleteResponse(ChatResponse completeResponse) {	
 						ThreadContext.bind(subject);
+						var responding = getResponding(sessionId, chatId, requestId);
+						if (responding != null && responding.getContent() != null && thinkingBlockOpen) {
+							responding.content = ensureThinkingClosed(responding.getContent());
+							webSocketService.notifyObservableChange(Chat.getPartialResponseObservable(chatId), null);
+						}
 						sessionService.runAsync(() -> {
 							try {
 								var aiMessage = completeResponse.aiMessage();
@@ -286,14 +319,6 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 										if (responseFuture.isDone())										
 											return;
 										String toolName = toolRequest.name();
-										
-										// Handle taskComplete specially - it signals conversation completion
-										var taskCompleteResponse = TaskComplete.getResponse(toolRequest);
-										if (taskCompleteResponse != null) {
-											responseFuture.complete(taskCompleteResponse);
-											return;
-										}
-										
 										try {
 											var toolExecution = new AiToolExecution(toolName, ToolUtils.getToolArguments(toolRequest));
 											connection.sendMessage(toolExecution);
@@ -328,15 +353,20 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 											.build();							
 									streamingChatModel.chat(langchain4jChatRequest, handler);
 								} else {
-									// LLM didn't call any tool - prompt it to continue or call taskComplete
-									noToolRetryCount++;
-									if (noToolRetryCount <= TaskComplete.MAX_NO_TOOL_RETRIES) {
-										var text = aiMessage.text();
-										if (StringUtils.isNotBlank(text)) {
-											langchain4jMessages.add(aiMessage);
-										}
-										langchain4jMessages.add(new UserMessage(TaskComplete.CONTINUATION_PROMPT));
-										
+									// No tool calls. If the assistant produced text, use it
+									// directly so the persisted response matches what the user
+									// already saw on the stream. We deliberately do NOT route the
+									// final answer through a tool argument, because models tend to
+									// summarize when re-emitting their answer that way and the
+									// preview ends up richer than the saved response.
+									var text = aiMessage.text();
+									if (StringUtils.isNotBlank(text)) {
+										responseFuture.complete(text);
+									} else if (emptyResponseRetryCount < EMPTY_RESPONSE_MAX_RETRIES) {
+										// Some models occasionally finish with no text and no
+										// tool call. Nudge them to actually answer.
+										emptyResponseRetryCount++;
+										langchain4jMessages.add(new UserMessage(EMPTY_RESPONSE_PROMPT));
 										var handler = newResponseHandler(SecurityUtils.getSubject());
 										var langchain4jChatRequest = ChatRequest.builder()
 												.messages(new ArrayList<>(langchain4jMessages))
@@ -344,8 +374,7 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 												.build();
 										streamingChatModel.chat(langchain4jChatRequest, handler);
 									} else {
-										// Max retries exceeded, accept whatever response we have
-										responseFuture.complete(aiMessage.text());
+										responseFuture.complete("");
 									}
 								}	
 							} catch (Throwable t) {
@@ -356,7 +385,12 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 
 					@Override
 					public void onError(Throwable error) {
-						ThreadContext.bind(subject);				
+						ThreadContext.bind(subject);
+						var responding = getResponding(sessionId, chatId, requestId);
+						if (responding != null && responding.getContent() != null && thinkingBlockOpen) {
+							responding.content = ensureThinkingClosed(responding.getContent());
+							webSocketService.notifyObservableChange(Chat.getPartialResponseObservable(chatId), null);
+						}
 						responseFuture.completeExceptionally(error);
 					}
 
@@ -433,18 +467,18 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 					if (StringUtils.isBlank(response))
 						throw new ExplicitException("Received empty response");		
 					createResponse(response, false);
-				} catch (Throwable e) {
-					if (ExceptionUtils.find(e, InterruptedException.class) != null) {
+				} catch (Throwable t) {
+					if (ExceptionUtils.find(t, InterruptedException.class) != null) {
 						createIncompleteResponse("Conversation cancelled");
-					} else if (ExceptionUtils.find(e, TimeoutException.class) != null) {
+					} else if (ExceptionUtils.find(t, TimeoutException.class) != null) {
 						createIncompleteResponse("Conversation timed out");
 					} else {
-						var explicitException = ExceptionUtils.find(e, ExplicitException.class);
+						var explicitException = ExceptionUtils.find(t, ExplicitException.class);
 						if (explicitException != null) {
 							createResponse(explicitException.getMessage(), true);
 						} else {
 							createResponse("Error getting chat response, check server log for details", true);
-							logger.error("Error getting chat response", e);
+							logger.error("Error getting chat response", t);
 						}
 					}
 				} finally {
@@ -489,8 +523,8 @@ public class DefaultChatService extends BaseEntityService<Chat> implements ChatS
 
 	@Listen
 	public void on(SystemStarting event) {
-		nextAnonymousChatId = clusterService.getHazelcastInstance().getCPSubsystem().getAtomicLong("nextAnonymousChatId");
-		nextAnonymousChatMessageId = clusterService.getHazelcastInstance().getCPSubsystem().getAtomicLong("nextAnonymousChatMessageId");
+		nextAnonymousChatId = clusterService.getAtomicLong("nextAnonymousChatId");
+		nextAnonymousChatMessageId = clusterService.getAtomicLong("nextAnonymousChatMessageId");
 		if (clusterService.isLeaderServer()) {
 			nextAnonymousChatId.set(1L);
 			nextAnonymousChatMessageId.set(1L);

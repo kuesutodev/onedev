@@ -7,6 +7,8 @@ import io.onedev.k8shelper.ServerStepResult;
 import io.onedev.server.OneDev;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.buildspec.step.PublishReportStep;
+import io.onedev.server.codequality.Coverage;
+import io.onedev.server.codequality.CoverageStats;
 import io.onedev.server.codequality.CoverageStatus;
 import io.onedev.server.service.BuildService;
 import io.onedev.server.service.BuildMetricService;
@@ -15,14 +17,14 @@ import io.onedev.server.model.Build;
 import io.onedev.server.model.CoverageMetric;
 import io.onedev.server.persistence.SessionService;
 import io.onedev.server.persistence.dao.Dao;
-import org.apache.commons.lang.SerializationUtils;
+import org.apache.commons.lang3.SerializationUtils;
 
 import org.jspecify.annotations.Nullable;
 import java.io.*;
 import java.util.Map;
 
 import static io.onedev.commons.utils.LockUtils.write;
-import static io.onedev.server.plugin.report.coverage.CoverageStats.getReportLockName;
+import static io.onedev.server.codequality.CoverageStats.getReportLockName;
 
 @Editable
 public abstract class PublishCoverageReportStep extends PublishReportStep {
@@ -48,11 +50,11 @@ public abstract class PublishCoverageReportStep extends PublishReportStep {
 								build.getProject().getId(), reportDir.getParentFile());
 						return aResult;
 					} else {
-						FileUtils.deleteDir(reportDir);
+						FileUtils.deletePath(reportDir);
 						return null;
 					}
 				} catch (Exception e) {
-					FileUtils.deleteDir(reportDir);
+					FileUtils.deletePath(reportDir);
 					throw ExceptionUtils.unchecked(e);
 				}
 			});

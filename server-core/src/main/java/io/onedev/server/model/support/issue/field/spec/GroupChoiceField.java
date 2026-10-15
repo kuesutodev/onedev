@@ -3,8 +3,8 @@ package io.onedev.server.model.support.issue.field.spec;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
 import io.onedev.server.OneDev;
 import io.onedev.server.SubscriptionService;
@@ -71,8 +71,11 @@ public class GroupChoiceField extends FieldSpec {
 	}
 	
 	@Override
-	public String getPropertyDef(Map<String, Integer> indexes) {
-		return GroupChoiceInput.getPropertyDef(this, indexes, choiceProvider, defaultValueProvider);
+	public String getPropertyDef(Map<String, Integer> indexes, boolean withDefaultValue) {
+		if (withDefaultValue) 
+			return GroupChoiceInput.getPropertyDef(this, indexes, choiceProvider, defaultValueProvider);
+		else 
+			return GroupChoiceInput.getPropertyDef(this, indexes, choiceProvider, null);
 	}
 
 	@Editable

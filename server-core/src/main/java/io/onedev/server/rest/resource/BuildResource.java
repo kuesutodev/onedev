@@ -6,19 +6,19 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.ws.rs.Consumes;
-import javax.ws.rs.DELETE;
-import javax.ws.rs.GET;
-import javax.ws.rs.NotAcceptableException;
-import javax.ws.rs.POST;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
-import javax.ws.rs.Produces;
-import javax.ws.rs.QueryParam;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotAcceptableException;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.shiro.authz.UnauthorizedException;
@@ -61,7 +61,7 @@ public class BuildResource {
     @GET
     public Build getBuild(@PathParam("buildId") Long buildId) {
 		Build build = buildService.load(buildId);
-    	if (!SecurityUtils.canAccessBuild(build)) 
+    	if (!SecurityUtils.canAccessProject(build.getProject())) 
 			throw new UnauthorizedException();
     	return build;
     }
@@ -71,7 +71,7 @@ public class BuildResource {
 	@GET
 	public Collection<BuildLabel> getLabels(@PathParam("buildId") Long buildId) {
 		Build build = buildService.load(buildId);
-		if (!SecurityUtils.canAccessBuild(build))
+		if (!SecurityUtils.canAccessProject(build.getProject()))
 			throw new UnauthorizedException();
 		return build.getLabels();
 	}
@@ -81,7 +81,7 @@ public class BuildResource {
     @GET
     public Collection<BuildParam> getParams(@PathParam("buildId") Long buildId) {
 		Build build = buildService.load(buildId);
-    	if (!SecurityUtils.canAccessBuild(build)) 
+    	if (!SecurityUtils.canAccessProject(build.getProject())) 
 			throw new UnauthorizedException();
     	
     	List<BuildParam> params = SerializationUtils.clone(new ArrayList<>(build.getParams()));
@@ -98,7 +98,7 @@ public class BuildResource {
     @GET
     public Collection<BuildDependence> getDependencies(@PathParam("buildId") Long buildId) {
 		Build build = buildService.load(buildId);
-    	if (!SecurityUtils.canAccessBuild(build)) 
+    	if (!SecurityUtils.canAccessProject(build.getProject())) 
 			throw new UnauthorizedException();
     	return build.getDependencies();
     }
@@ -108,7 +108,7 @@ public class BuildResource {
     @GET
     public Collection<BuildDependence> getDependents(@PathParam("buildId") Long buildId) {
 		Build build = buildService.load(buildId);
-    	if (!SecurityUtils.canAccessBuild(build)) 
+    	if (!SecurityUtils.canAccessProject(build.getProject())) 
 			throw new UnauthorizedException();
     	return build.getDependents();
     }
@@ -118,7 +118,7 @@ public class BuildResource {
     @GET
     public Collection<Long> getFixedIssueIds(@PathParam("buildId") Long buildId) {
 		Build build = buildService.load(buildId);
-    	if (!SecurityUtils.canAccessBuild(build)) 
+    	if (!SecurityUtils.canAccessProject(build.getProject())) 
 			throw new UnauthorizedException();
     	return build.getFixedIssueIds();
     }
@@ -134,13 +134,8 @@ public class BuildResource {
 		if (!SecurityUtils.isAdministrator(subject) && count > RestConstants.MAX_PAGE_SIZE)
     		throw new NotAcceptableException("Count should not be greater than " + RestConstants.MAX_PAGE_SIZE);
 
-    	BuildQuery parsedQuery;
-		try {
-			parsedQuery = BuildQuery.parse(null, query, true, true);
-		} catch (Exception e) {
-			throw new NotAcceptableException("Error parsing query", e);
-		}
-    	
+    	var parsedQuery = BuildQuery.parse(null, query, true, true);
+		
     	return buildService.query(subject, null, parsedQuery, false, offset, count);
     }
 

@@ -8,8 +8,6 @@ import io.onedev.server.model.Project;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.web.asset.emoji.Emojis;
 import io.onedev.server.web.behavior.ReferenceInputBehavior;
-import io.onedev.server.web.component.issue.progress.IssueProgressPanel;
-import io.onedev.server.web.component.link.copytoclipboard.CopyToClipboardLink;
 import io.onedev.server.web.page.base.BasePage;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.markup.html.AjaxLink;
@@ -70,8 +68,8 @@ public abstract class IssueEditableTitlePanel extends Panel {
 		form.add(new AjaxButton("save") {
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				super.onSubmit(target);
 				
 				var user = SecurityUtils.getUser();
 				OneDev.getInstance(IssueChangeService.class).changeTitle(user, getIssue(), titleInput.getModelObject());
@@ -83,8 +81,8 @@ public abstract class IssueEditableTitlePanel extends Panel {
 			}
 
 			@Override
-			protected void onError(AjaxRequestTarget target, Form<?> form) {
-				super.onError(target, form);
+			protected void onError(AjaxRequestTarget target) {
+				super.onError(target);
 				target.add(titleEditor);
 			}
 			
@@ -116,10 +114,12 @@ public abstract class IssueEditableTitlePanel extends Panel {
 			protected String load() {
 				var transformed = transformReferences(getIssue().getTitle(), getIssue().getProject(), 
 						new LinkTransformer(null));
-				return Emojis.getInstance().apply(transformed) + " (" + getIssue().getReference().toString(getProject()) + ")";
+				return Emojis.getInstance().apply(transformed);
 			}
 			
 		}).setEscapeModelStrings(false));
+		
+		titleViewer.add(new Label("number", "#" + getIssue().getNumber()));
 		
 		titleViewer.add(new WebMarkupContainer("confidential") {
 
@@ -149,18 +149,6 @@ public abstract class IssueEditableTitlePanel extends Panel {
 			
 		});
 		
-		titleViewer.add(new CopyToClipboardLink("copy", 
-				Model.of(getIssue().getTitle() + " (" + getIssue().getReference().toString(getProject()) + ")")));
-		
-		titleViewer.add(new IssueProgressPanel("progress") {
-
-			@Override
-			protected Issue getIssue() {
-				return IssueEditableTitlePanel.this.getIssue();
-			}
-			
-		});
-
 		titleViewer.setOutputMarkupId(true);
 		
 		return titleViewer;
@@ -180,7 +168,5 @@ public abstract class IssueEditableTitlePanel extends Panel {
 	}
 
 	protected abstract Issue getIssue();
-	
-	protected abstract Project getProject();
-	
+
 }

@@ -9,7 +9,8 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 
-import javax.servlet.http.Cookie;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.Cookie;
 
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
@@ -27,8 +28,10 @@ import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.markup.repeater.RepeatingView;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import io.onedev.server.OneDev;
+import io.onedev.server.SubscriptionService;
+import io.onedev.server.web.component.RepeatingView;
+import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.http.WebRequest;
@@ -36,7 +39,6 @@ import org.apache.wicket.request.http.WebResponse;
 
 import com.google.common.collect.Lists;
 
-import io.onedev.server.OneDev;
 import io.onedev.server.attachment.AttachmentSupport;
 import io.onedev.server.attachment.ProjectAttachmentSupport;
 import io.onedev.server.entityreference.ReferencedFromAware;
@@ -53,6 +55,7 @@ import io.onedev.server.model.support.issue.changedata.IssueTotalEstimatedTimeCh
 import io.onedev.server.model.support.issue.changedata.IssueTotalSpentTimeChangeData;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.IssueCommentService;
+import io.onedev.server.service.SettingService;
 import io.onedev.server.web.ajaxlistener.ConfirmLeaveListener;
 import io.onedev.server.web.behavior.ChangeObserver;
 import io.onedev.server.web.component.comment.CommentInput;
@@ -63,7 +66,6 @@ import io.onedev.server.web.component.issue.activities.activity.IssueWorkActivit
 import io.onedev.server.web.page.base.BasePage;
 import io.onedev.server.web.page.layout.LayoutPage;
 import io.onedev.server.web.page.security.LoginPage;
-import io.onedev.server.web.util.WicketUtils;
 
 public abstract class IssueActivitiesPanel extends Panel {
 
@@ -72,6 +74,12 @@ public abstract class IssueActivitiesPanel extends Panel {
 	private static final String COOKIE_SHOW_CHANGE_HISTORY = "onedev.server.issue.showChangeHistory";
 	
 	private static final String COOKIE_SHOW_WORK_LOG = "onedev.server.issue.showWorkLog";
+
+	@Inject
+	private SettingService settingService;
+
+	@Inject
+	private IssueCommentService issueCommentService;
 	
 	private RepeatingView activitiesView;
 	
@@ -149,7 +157,7 @@ public abstract class IssueActivitiesPanel extends Panel {
 		}
 		
 		if (showWorkLog && getIssue().getProject().isTimeTracking() 
-				&& WicketUtils.isSubscriptionActive() 
+				&& OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()
 				&& canAccessTimeTracking(getIssue().getProject())) {
 			for (IssueWork work: getIssue().getWorks())
 				otherActivities.add(new IssueWorkActivity(work));
@@ -185,7 +193,6 @@ public abstract class IssueActivitiesPanel extends Panel {
 				updateActivities(handler);
 			}
 			
-			@SuppressWarnings("deprecation")
 			private void updateActivities(IPartialPageRequestHandler handler) {
 				Component prevActivityRow = null;
 				IssueActivity lastActivity = null;
@@ -265,8 +272,9 @@ public abstract class IssueActivitiesPanel extends Panel {
 			form.add(new AjaxSubmitLink("save") {
 
 				@Override
-				protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-					super.onSubmit(target, form);
+				protected void onSubmit(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+					super.onSubmit(target);
 					String content = input.getModelObject();
 					if (content.length() > IssueComment.MAX_CONTENT_LEN) {
 						error(_T("Comment too long"));
@@ -277,7 +285,7 @@ public abstract class IssueActivitiesPanel extends Panel {
 						comment.setUser(SecurityUtils.getAuthUser());
 						comment.setDate(new Date());
 						comment.setIssue(getIssue());
-						OneDev.getInstance(IssueCommentService.class).create(comment);
+						issueCommentService.create(comment);
 						
 						if (showComments) {
 							((BasePage) getPage()).notifyObservablesChange(target, getIssue().getChangeObservables(false));
@@ -293,8 +301,9 @@ public abstract class IssueActivitiesPanel extends Panel {
 				}
 
 				@Override
-				protected void onError(AjaxRequestTarget target, Form<?> form) {
-					super.onError(target, form);
+				protected void onError(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+					super.onError(target);
 					target.add(form);
 				}
 				
@@ -334,7 +343,9 @@ public abstract class IssueActivitiesPanel extends Panel {
 			@Override
 			public void onClick(AjaxRequestTarget target) {
 				var page = (LayoutPage)getPage();
-				page.getAssistant().show(target, "Summarize comments of current issue. Display in " + getSession().getLocale().getDisplayLanguage());
+				var prompt = settingService.getAiSetting().getIssueSummaryPrompt();
+				page.getAssistant().show(target,
+						prompt + " Display in " + getSession().getLocale().getDisplayLanguage());
 			}
 
 			@Override
@@ -366,7 +377,7 @@ public abstract class IssueActivitiesPanel extends Panel {
 			}
 
 		});
-		showCommentsLink.add(AttributeAppender.append("class", new AbstractReadOnlyModel<String>() {
+		showCommentsLink.add(AttributeAppender.append("class", new IModel<String>() {
 			@Override
 			public String getObject() {
 				return showComments?"active":"";
@@ -434,7 +445,7 @@ public abstract class IssueActivitiesPanel extends Panel {
 				super.onConfigure();
 				var project = getIssue().getProject();
 				setVisible(project.isTimeTracking() 
-						&& WicketUtils.isSubscriptionActive() 
+						&& OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()
 						&& canAccessTimeTracking(project));
 			}
 			

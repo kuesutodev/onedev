@@ -24,6 +24,11 @@
 	font-size: 1.1rem;
 }
 
+.commit-list .labels .badge .icon {
+	width: 12px;
+	height: 12px;
+}
+
 .commit-list .commit-message .highlight {
 	background: yellow;
 }
@@ -50,6 +55,15 @@
 	.dark-mode .commit-list li.commit:hover, .dark-mode .commit-list li.commit.hover {
 		background: var(--dark-mode-light-dark);
 	}
+}
+.commit-list li.commit .workspaces, .commit-list li.commit .no-builds {
+	display: none;
+}
+.commit-list li.commit:hover .workspaces, 
+.commit-list li.commit:hover .no-builds,
+.commit-list li.commit .dropdown-aware-open .workspaces,
+.commit-list li.commit .dropdown-aware-open .no-builds {
+	display: inline-block;
 }
 
 .commit-graph {

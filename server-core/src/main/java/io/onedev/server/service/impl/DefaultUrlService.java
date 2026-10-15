@@ -18,8 +18,8 @@ import org.apache.wicket.util.encoding.UrlEncoder;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -202,6 +202,16 @@ public class DefaultUrlService implements UrlService {
 	@Override
 	public String urlFor(Pack pack, boolean withRootUrl) {
 		return urlFor(pack.getProject(), withRootUrl) + "/~packages/" + pack.getId();
+	}
+
+	@Override
+	public String urlFor(Workspace workspace, boolean withRootUrl) {
+		return urlForWorkspace(workspace.getProject(), workspace.getNumber(), withRootUrl);
+	}
+
+	@Override
+	public String urlForWorkspace(Project project, Long workspaceNumber, boolean withRootUrl) {
+		return urlFor(project, withRootUrl) + "/~workspaces/" + workspaceNumber;
 	}
 	
 	@Override

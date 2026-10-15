@@ -27,10 +27,10 @@ import io.onedev.commons.utils.LinearRange;
 import io.onedev.commons.utils.PlanarRange;
 import io.onedev.commons.utils.StringUtils;
 import io.onedev.server.OneDev;
-import io.onedev.server.ai.tools.GetDiffPatch;
-import io.onedev.server.ai.tools.GetFileContent;
-import io.onedev.server.ai.tools.QueryCodeSnippets;
-import io.onedev.server.ai.tools.QuerySymbolDefinitions;
+import io.onedev.server.ai.tools.code.GetDiffPatch;
+import io.onedev.server.ai.tools.code.GetFileContent;
+import io.onedev.server.ai.tools.code.QueryCodeSnippets;
+import io.onedev.server.ai.tools.code.QuerySymbolDefinitions;
 import io.onedev.server.exception.ExceptionUtils;
 import io.onedev.server.git.BlobIdent;
 import io.onedev.server.git.BlobIdentFilter;
@@ -197,25 +197,6 @@ public class ToolUtils {
 				}
 
 			}
-			/*
-			new AddCodeComment(true) {
-				
-				@Override
-				protected Long getProjectId() {
-					return projectId;
-				}
-				
-				@Override
-				protected Long getPullRequestId() {
-					return pullRequestId;
-				}
-
-				@Override
-				protected ObjectId getCommitId(boolean oldRevision) {
-					return oldRevision ? oldCommitId : newCommitId;
-				}
-			}
-			*/
 		);		
 	}
 

@@ -1,6 +1,5 @@
 package io.onedev.server.model.support.role;
 
-import edu.emory.mathcs.backport.java.util.Collections;
 import io.onedev.commons.codeassist.InputSuggestion;
 import io.onedev.server.OneDev;
 import io.onedev.server.annotation.Editable;
@@ -10,9 +9,10 @@ import io.onedev.server.service.BuildService;
 import io.onedev.server.web.util.SuggestionUtils;
 
 import org.jspecify.annotations.Nullable;
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List; 
 
 @Editable
@@ -33,8 +33,7 @@ public class JobPrivilege implements Serializable {
 	private String accessibleReports;
 	
 	@Editable(order=100, description="Specify space-separated jobs. Use '*' or '?' for wildcard match. "
-			+ "Prefix with '-' to exclude. <b class='text-danger'>NOTE: </b> Permission to access build artifacts "
-			+ "will be granted implicitly in matched jobs even if no other permissions are specified here")
+			+ "Prefix with '-' to exclude")
 	@Patterns(suggester = "suggestJobNames")
 	@NotEmpty
 	public String getJobNames() {

@@ -8,7 +8,7 @@ import static io.onedev.server.web.page.security.SsoProcessPage.SESSION_ATTR_LIN
 
 import java.text.MessageFormat;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.Session;

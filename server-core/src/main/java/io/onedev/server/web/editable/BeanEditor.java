@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import javax.validation.Validator;
+import jakarta.validation.Validator;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.behavior.AttributeAppender;
@@ -24,25 +24,28 @@ import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
-import org.apache.wicket.markup.repeater.RepeatingView;
+import io.onedev.server.OneDev;
+import io.onedev.server.SubscriptionService;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.util.convert.ConversionException;
 import org.apache.wicket.util.visit.IVisit;
 import org.apache.wicket.util.visit.IVisitor;
 import org.unbescape.html.HtmlEscape;
+import org.unbescape.javascript.JavaScriptEscape;
 
 import io.onedev.commons.loader.AppLoader;
 import io.onedev.server.annotation.OmitName;
 import io.onedev.server.annotation.Shallow;
 import io.onedev.server.annotation.SubscriptionRequired;
-import io.onedev.server.util.ComponentContext;
+import io.onedev.server.util.ComponentHierarchical;
 import io.onedev.server.util.EditContext;
+import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.Path;
 import io.onedev.server.util.PathNode;
 import io.onedev.server.util.PathNode.Named;
 import io.onedev.server.util.xstream.ObjectMap;
-import io.onedev.server.web.util.WicketUtils;
 
 public class BeanEditor extends ValueEditor<Serializable> {
 	
@@ -52,7 +55,7 @@ public class BeanEditor extends ValueEditor<Serializable> {
 	
 	private RepeatingView groupsView;
 	
-	private final Map<String, ComponentContext> componentContexts = new HashMap<>();
+	private final Map<String, HierarchicalContext> hierarchicalContexts = new HashMap<>();
 	
 	public BeanEditor(String id, BeanDescriptor descriptor, IModel<Serializable> model) {
 		super(id, model);
@@ -116,8 +119,8 @@ public class BeanEditor extends ValueEditor<Serializable> {
 						PropertyContainer newPropertyContainer = 
 								newPropertyContainer(propertyContainer.getId(), propertyContext);
 						propertyContainer.replaceWith(newPropertyContainer);
-						componentContexts.put(propertyContext.getPropertyName(), 
-								new ComponentContext(newPropertyContainer));
+						hierarchicalContexts.put(propertyContext.getPropertyName(), 
+								new HierarchicalContext(new ComponentHierarchical(newPropertyContainer)));
 						propertyUpdating.getHandler().add(newPropertyContainer);
 						String script = String.format("$('#%s').addClass('no-autofocus');", 
 								newPropertyContainer.getMarkupId());
@@ -168,15 +171,15 @@ public class BeanEditor extends ValueEditor<Serializable> {
 
 				Serializable propertyValue;		
 				
-				ComponentContext context = new ComponentContext(this);
+				HierarchicalContext context = new HierarchicalContext(new ComponentHierarchical(this));
 				
-				ComponentContext.push(context);
+				HierarchicalContext.push(context);
 				try {
 					propertyValue = (Serializable) property.getDescriptor().getPropertyValue(getModelObject());
 				} finally {
-					ComponentContext.pop();
+					HierarchicalContext.pop();
 				}
-				PropertyEditor<Serializable> propertyEditor = property.renderForEdit("value", Model.of(propertyValue)); 
+				PropertyEditor<Serializable> propertyEditor = newPropertyEditor("value", property, Model.of(propertyValue));
 				add(propertyEditor);
 				
 				Label descriptionLabel = new Label("description", property.getDescriptor().getDescription());
@@ -232,7 +235,7 @@ public class BeanEditor extends ValueEditor<Serializable> {
 			protected void onConfigure() {
 				super.onConfigure();
 				setVisible(!property.isPropertyExcluded() 
-						&& property.isPropertyVisible(componentContexts, descriptor));
+						&& property.isPropertyVisible(hierarchicalContexts, descriptor));
 			}
 
 		};
@@ -242,6 +245,11 @@ public class BeanEditor extends ValueEditor<Serializable> {
 			propertyContainer.add(AttributeAppender.append("class", "d-none"));
 
 		return propertyContainer;
+	}
+
+	protected PropertyEditor<Serializable> newPropertyEditor(String id, PropertyContext<Serializable> property,
+			IModel<Serializable> model) {
+		return property.renderForEdit(id, model);
 	}
 
 	public PropertyContext<Serializable> getPropertyContext(String propertyName) {
@@ -282,7 +290,7 @@ public class BeanEditor extends ValueEditor<Serializable> {
 			for (PropertyContext<Serializable> property: entry.getValue()) {
 				PropertyContainer propertyContainer = newPropertyContainer(propertiesView.newChildId(), property);
 				propertiesView.add(propertyContainer);
-				componentContexts.put(property.getPropertyName(), new ComponentContext(propertyContainer));
+				hierarchicalContexts.put(property.getPropertyName(), new HierarchicalContext(new ComponentHierarchical(propertyContainer)));
 			}
 			
 			if (entry.getKey().length() == 0) {
@@ -293,20 +301,20 @@ public class BeanEditor extends ValueEditor<Serializable> {
 		}
 		
 		add(validatable -> {
-			ComponentContext.push(newComponentContext());
+			HierarchicalContext.push(new HierarchicalContext(new ComponentHierarchical(this)));
 			try {
 				Validator validator = AppLoader.getInstance(Validator.class, Shallow.class);
 				for (var violation : validator.validate(validatable.getValue()))
 					error(new Path(violation.getPropertyPath()), violation.getMessage());
 			} finally {
-				ComponentContext.pop();
+				HierarchicalContext.pop();
 			}
 		});
 		
 		add(AttributeAppender.append("class", "bean-editor editable"));
 		
 		if (descriptor.getBeanClass().getAnnotation(SubscriptionRequired.class) != null 
-				&& !WicketUtils.isSubscriptionActive()) {
+				&& !OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 			add(AttributeAppender.append("class", "disabled"));
 		}
 		setOutputMarkupId(true);
@@ -332,7 +340,9 @@ public class BeanEditor extends ValueEditor<Serializable> {
 	@Override
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
-		String script = String.format("onedev.server.editable.onBeanEditorDomReady('%s');", getMarkupId());
+		String script = String.format("onedev.server.editable.onBeanEditorDomReady('%s', '%s', '%s');",
+				getMarkupId(), JavaScriptEscape.escapeJavaScript(_T("Click to copy")),
+				JavaScriptEscape.escapeJavaScript(_T("Copied")));
 		response.render(OnDomReadyHeaderItem.forScript(script));
 	}
 
@@ -349,18 +359,18 @@ public class BeanEditor extends ValueEditor<Serializable> {
 		return bean;
 	}
 	
-	public ComponentContext newComponentContext() {
-		return new ComponentContext(this) {
+	public HierarchicalContext newHierarchicalContext() {
+		return new HierarchicalContext(new ComponentHierarchical(this)) {
 
 			@Override
-			public ComponentContext getChildContext(String childName) {
+			public HierarchicalContext getChildContext(String childName) {
 				for (Component groupContainer: groupsView) {
 					RepeatingView propertiesView = (RepeatingView) groupContainer.get("properties");
 					for (Component item: propertiesView) {
 						@SuppressWarnings("unchecked")
 						PropertyContext<Serializable> propertyContext = (PropertyContext<Serializable>) item.getDefaultModelObject(); 
 						if (propertyContext.getPropertyName().equals(childName))
-							return new ComponentContext(item);
+							return new HierarchicalContext(new ComponentHierarchical(item));
 					}
 				}
 				return null;

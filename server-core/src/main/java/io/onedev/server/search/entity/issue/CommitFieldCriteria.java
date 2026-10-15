@@ -3,15 +3,15 @@ package io.onedev.server.search.entity.issue;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.IssueField;
 import io.onedev.server.model.Project;
-import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.util.ProjectScopedCommit;
+import io.onedev.server.util.QueryUtils;
 
 public class CommitFieldCriteria extends FieldCriteria {
 
@@ -34,7 +34,7 @@ public class CommitFieldCriteria extends FieldCriteria {
 
 	private ProjectScopedCommit getCommit() {
 		if (commit == null)
-			commit = EntityQuery.getCommitId(project, value);
+			commit = QueryUtils.getCommitId(project, value);
 		return commit;
 	}
 	

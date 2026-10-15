@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
@@ -29,11 +30,11 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.link.ExternalLink;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.markup.repeater.RepeatingView;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
-import org.apache.wicket.request.cycle.AbstractRequestCycleListener;
+import org.apache.wicket.request.cycle.IRequestCycleListener;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.util.visit.IVisit;
 import org.apache.wicket.util.visit.IVisitor;
@@ -45,6 +46,8 @@ import io.onedev.server.OneDev;
 import io.onedev.server.ai.ChatTool;
 import io.onedev.server.ai.ChatToolAware;
 import io.onedev.server.ai.ToolUtils;
+import io.onedev.server.ai.tools.codecomment.GetCodeCommentReplies;
+import io.onedev.server.ai.tools.codecomment.GetCodeComment;
 import io.onedev.server.attachment.AttachmentSupport;
 import io.onedev.server.attachment.ProjectAttachmentSupport;
 import io.onedev.server.data.migration.VersionedXmlDoc;
@@ -66,6 +69,7 @@ import io.onedev.server.web.ajaxlistener.ConfirmClickListener;
 import io.onedev.server.web.ajaxlistener.ConfirmLeaveListener;
 import io.onedev.server.web.behavior.ChangeObserver;
 import io.onedev.server.web.component.comment.CommentInput;
+import io.onedev.server.web.component.link.copytoclipboard.CopyToClipboardLink;
 import io.onedev.server.web.component.markdown.ContentQuoted;
 import io.onedev.server.web.component.markdown.MarkdownEditor;
 import io.onedev.server.web.component.markdown.MarkdownViewer;
@@ -121,7 +125,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 		viewFragment.add(new Label("userName", getComment().getUser().getDisplayName()));
 		viewFragment.add(new Label("action", "commented"));
 		viewFragment.add(new Label("date", DateUtils.formatAge(getComment().getCreateDate()))
-				.add(new AttributeAppender("title", DateUtils.formatDateTime(getComment().getCreateDate()))));
+				.add(new AttributeAppender("data-tippy-content", DateUtils.formatDateTime(getComment().getCreateDate()))));
 		if (isContextDifferent(getComment().getCompareContext())) {
 			String url = OneDev.getInstance(UrlService.class).urlFor(getComment(), false);
 			viewFragment.add(new ExternalLink("context", url) {
@@ -238,14 +242,14 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 					}
 
 					@Override
-					protected void onError(AjaxRequestTarget target, Form<?> form) {
-						super.onError(target, form);
+					protected void onError(AjaxRequestTarget target) {
+						super.onError(target);
 						target.add(feedback);
 					}
 
 					@Override
-					protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-						super.onSubmit(target, form);
+					protected void onSubmit(AjaxRequestTarget target) {
+						super.onSubmit(target);
 
 						String content = contentInput.getModelObject();
 						if (content.length() > CodeComment.MAX_CONTENT_LEN) {
@@ -326,7 +330,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(!getComment().isResolved() && SecurityUtils.canWriteCode(getComment().getProject()));
+				setVisible(!getComment().isResolved() && SecurityUtils.canChangeStatus(getComment()));
 			}
 			
 		});
@@ -340,7 +344,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(getComment().isResolved() && SecurityUtils.canWriteCode(getComment().getProject()));
+				setVisible(getComment().isResolved() && SecurityUtils.canChangeStatus(getComment()));
 			}
 			
 		});
@@ -435,7 +439,6 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 		add(new ChangeObserver() {
 			
 			@Override
-			@SuppressWarnings("deprecation")
 			public void onObservableChanged(IPartialPageRequestHandler handler, Collection<String> changedObservables) {
 				Component prevActivityContainer;
 				if (activitiesView.size() > 0)
@@ -482,7 +485,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 			
 		});
 
-		RequestCycle.get().getListeners().add(new AbstractRequestCycleListener() {
+		RequestCycle.get().getListeners().add(new IRequestCycleListener() {
 
 			@Override
 			public void onEndRequest(RequestCycle cycle) {
@@ -601,14 +604,14 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 			}
 
 			@Override
-			protected void onError(AjaxRequestTarget target, Form<?> form) {
-				super.onError(target, form);
+			protected void onError(AjaxRequestTarget target) {
+				super.onError(target);
 				target.add(feedback);
 			}
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				super.onSubmit(target);
 				
 				String content = contentInput.getModelObject();
 				if (content != null && content.length() > CodeCommentReply.MAX_CONTENT_LEN) {
@@ -697,7 +700,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 			else
 				fragment.add(new Label("action", "unresolved"));
 			fragment.add(new Label("date", DateUtils.formatAge(getChange().getDate()))
-					.add(new AttributeAppender("title", DateUtils.formatDateTime(getChange().getDate()))));
+					.add(new AttributeAppender("data-tippy-content", DateUtils.formatDateTime(getChange().getDate()))));
 			if (isContextDifferent(getChange().getCompareContext())) {
 				String url = OneDev.getInstance(UrlService.class).urlFor(getChange(), false);
 				fragment.add(new ExternalLink("context", url) {
@@ -743,7 +746,9 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 
 	@Override
 	public List<ChatTool> getChatTools() {
-		return ToolUtils.wrapForChat(getComment().getTools());
+		return ToolUtils.wrapForChat(List.of(
+				new GetCodeComment(Objects.requireNonNull(commentId)),
+				new GetCodeCommentReplies(Objects.requireNonNull(commentId))));
 	}
 	
 	public class CodeCommentReplyActivity implements CodeCommentActivity {
@@ -767,7 +772,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 			viewFragment.add(new Label("userName", reply.getUser().getDisplayName()));
 			viewFragment.add(new Label("action", "replied"));
 			viewFragment.add(new Label("date", DateUtils.formatAge(reply.getDate()))
-					.add(new AttributeAppender("title", DateUtils.formatDateTime(reply.getDate()))));
+					.add(new AttributeAppender("data-tippy-content", DateUtils.formatDateTime(reply.getDate()))));
 			if (isContextDifferent(reply.getCompareContext())) {
 				String url = OneDev.getInstance(UrlService.class).urlFor(reply, false);
 				viewFragment.add(new ExternalLink("context", url) {
@@ -783,15 +788,9 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 				viewFragment.add(new WebMarkupContainer("context").setVisible(false));
 			}
 			
-			viewFragment.add(new WebMarkupContainer("anchor") {
-
-				@Override
-				protected void onComponentTag(ComponentTag tag) {
-					super.onComponentTag(tag);
-					tag.put("href", "#" + getReply().getAnchor());
-				}
-				
-			});
+			viewFragment.add(new CopyToClipboardLink("anchor",
+					Model.of(OneDev.getInstance(UrlService.class).urlFor(getReply(), true)),
+					_T("Copy permanent link")));
 			
 			viewFragment.add(new MarkdownViewer("content", new IModel<String>() {
 
@@ -808,7 +807,7 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 				public void setObject(String object) {
 					CodeCommentReply reply = getReply();
 					reply.setContent(object);
-					onSaveCommentReply(RequestCycle.get().find(AjaxRequestTarget.class), reply);
+					onSaveCommentReply(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null), reply);
 				}
 				
 			}, null) {
@@ -886,14 +885,14 @@ public abstract class CodeCommentPanel extends Panel implements ChatToolAware {
 					form.add(new AjaxButton("save") {
 
 						@Override
-						protected void onError(AjaxRequestTarget target, Form<?> form) {
-							super.onError(target, form);
+						protected void onError(AjaxRequestTarget target) {
+							super.onError(target);
 							target.add(feedback);
 						}
 
 						@Override
-						protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-							super.onSubmit(target, form);
+						protected void onSubmit(AjaxRequestTarget target) {
+							super.onSubmit(target);
 							
 							String content = contentInput.getModelObject();
 							if (content.length() > CodeCommentReply.MAX_CONTENT_LEN) {

@@ -2,13 +2,13 @@ package io.onedev.server.search.entity.issue;
 
 import java.util.Date;
 
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.IssueField;
-import io.onedev.server.search.entity.EntityQuery;
+import io.onedev.server.util.QueryUtils;
 
 public class DateFieldCriteria extends FieldCriteria {
 
@@ -22,7 +22,7 @@ public class DateFieldCriteria extends FieldCriteria {
 	
 	public DateFieldCriteria(String name, String value, int operator) {
 		super(name);
-		date = EntityQuery.getDateValue(value);
+		date = QueryUtils.getDateValue(value);
 		this.value = value;
 		this.operator = operator;
 	}

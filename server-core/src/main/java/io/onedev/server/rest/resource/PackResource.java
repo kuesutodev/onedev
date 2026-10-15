@@ -5,18 +5,18 @@ import static java.util.stream.Collectors.toList;
 import java.util.Collection;
 import java.util.List;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.ws.rs.Consumes;
-import javax.ws.rs.DELETE;
-import javax.ws.rs.GET;
-import javax.ws.rs.NotAcceptableException;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
-import javax.ws.rs.Produces;
-import javax.ws.rs.QueryParam;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.NotAcceptableException;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 import org.apache.shiro.authz.UnauthorizedException;
 
@@ -89,12 +89,7 @@ public class PackResource {
 		if (!SecurityUtils.isAdministrator(subject) && count > RestConstants.MAX_PAGE_SIZE)
     		throw new NotAcceptableException("Count should not be greater than " + RestConstants.MAX_PAGE_SIZE);
 
-    	PackQuery parsedQuery;
-		try {
-			parsedQuery = PackQuery.parse(null, query, true);
-		} catch (Exception e) {
-			throw new NotAcceptableException("Error parsing query", e);
-		}
+		var parsedQuery = PackQuery.parse(null, query, true);
     	
     	return packService.query(subject, null, parsedQuery, false, offset, count);
     }
@@ -111,5 +106,31 @@ public class PackResource {
 		auditService.audit(pack.getProject(), "deleted package \"" + pack.getReference(false) + "\" via RESTful API", oldAuditContent, null);
     	return Response.ok().build();
     }
+
+	@Api(order=800, description="Delete all packages matching query")
+	@DELETE
+	public Response deletePacks(
+			@QueryParam("query") @Api(description="Syntax of this query is the same as in <a href='/~packages'>packages page</a>", example="\"Type\" is \"Container Image\"") String query) {
+		var subject = SecurityUtils.getSubject();
+
+		PackQuery parsedQuery;
+		try {
+			parsedQuery = PackQuery.parse(null, query, true);
+		} catch (Exception e) {
+			throw new NotAcceptableException("Error parsing query", e);
+		}
+
+		var packs = packService.query(subject, null, parsedQuery, false, 0, Integer.MAX_VALUE);
+		for (var pack: packs) {
+			if (!SecurityUtils.canWritePack(subject, pack.getProject()))
+				throw new UnauthorizedException();
+		}
+		packService.delete(packs);
+		for (var pack: packs) {
+			var oldAuditContent = VersionedXmlDoc.fromBean(pack).toXML();
+			auditService.audit(pack.getProject(), "deleted package \"" + pack.getReference(false) + "\" via RESTful API", oldAuditContent, null);
+		}
+		return Response.ok().build();
+	}
 	
 }

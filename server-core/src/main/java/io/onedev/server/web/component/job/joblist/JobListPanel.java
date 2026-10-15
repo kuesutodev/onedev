@@ -7,33 +7,37 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.inject.Inject;
+
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
+import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.markup.repeater.RepeatingView;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
+import org.apache.wicket.model.Model;
 import org.eclipse.jgit.lib.ObjectId;
 import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Sets;
 
-import io.onedev.server.OneDev;
 import io.onedev.server.buildspec.job.Job;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.Build.Status;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
-import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.BuildService;
 import io.onedev.server.util.ProjectScopedCommit;
 import io.onedev.server.util.ProjectScopedCommitAware;
 import io.onedev.server.web.behavior.ChangeObserver;
+import io.onedev.server.web.behavior.InputBehavior;
 import io.onedev.server.web.component.build.minilist.MiniBuildListPanel;
 import io.onedev.server.web.component.job.JobDefLink;
 import io.onedev.server.web.component.job.RunJobLink;
@@ -41,26 +45,23 @@ import io.onedev.server.web.page.project.builds.ProjectBuildsPage;
 
 public abstract class JobListPanel extends Panel implements ProjectScopedCommitAware {
 
+	@Inject
+	private BuildService buildService;
+
 	private final ObjectId commitId;
 	
 	private final String refName;
 	
 	private final List<Job> jobs;
-	
-	private final IModel<List<Job>> accessibleJobsModel = new LoadableDetachableModel<List<Job>>() {
 
-		@Override
-		protected List<Job> load() {
-			List<Job> accessibleJobs = new ArrayList<>();
-			for (Job job: jobs) {
-				if (SecurityUtils.canAccessJob(getProject(), job.getName()))
-					accessibleJobs.add(job);
-			}
-			return accessibleJobs;
-		}
+	private WebMarkupContainer jobsContainer;
+
+	private WebMarkupContainer noJobsContainer;
+
+	private TextField<String> searchField;
+
+	private String searchInput;
 		
-	};
-	
 	public JobListPanel(String id, ObjectId commitId, @Nullable String refName, List<Job> jobs) {
 		super(id);
 		this.commitId = commitId;
@@ -78,83 +79,119 @@ public abstract class JobListPanel extends Panel implements ProjectScopedCommitA
 	@Override
 	protected void onInitialize() {
 		super.onInitialize();
+
+		searchField = new TextField<>("search", Model.of(""));
+		searchField.setOutputMarkupId(true);
+		add(searchField);
+		searchField.add(new InputBehavior() {
+
+			@Override
+			protected void onInput(AjaxRequestTarget target) {
+				searchInput = searchField.getInput();
+				target.add(jobsContainer);
+				target.add(noJobsContainer);
+			}
+
+		});
 		
-		add(new WebMarkupContainer("note") {
+		jobsContainer = new WebMarkupContainer("jobs") {
+
+			@Override
+			protected void onBeforeRender() {
+				RepeatingView jobsView = new RepeatingView("job");
+				for (Job job: getFilteredJobs()) {
+					WebMarkupContainer jobItem = new WebMarkupContainer(jobsView.newChildId());
+					Status status = getProject().getCommitStatuses(commitId, getPullRequest(), refName).get(job.getName());
+							
+					Link<Void> defLink = new JobDefLink("name", commitId, job.getName()) {
+
+						@Override
+						protected Project getProject() {
+							return JobListPanel.this.getProject();
+						}
+								
+					};
+					defLink.add(new Label("label", job.getName()));
+					jobItem.add(defLink);
+						
+					jobItem.add(new RunJobLink("run", commitId, job.getName(), refName) {
+
+						@Override
+						public void onClick(AjaxRequestTarget target) {
+							super.onClick(target);
+							onRunJob(target);
+						}
+
+						@Override
+						protected Project getProject() {
+							return JobListPanel.this.getProject();
+						}
+
+						@Override
+						protected PullRequest getPullRequest() {
+							return JobListPanel.this.getPullRequest();
+						}
+						
+						@Override
+						protected ObjectId getSeenBranchTip(String branch) {
+							return JobListPanel.this.getSeenBranchTip(branch);
+						}
+
+					});
+					
+					jobItem.add(new BookmarkablePageLink<Void>("showInList", ProjectBuildsPage.class, 
+							ProjectBuildsPage.paramsOf(getProject(), Job.getBuildQuery(commitId, job.getName(), refName, getPullRequest()), 0)) {
+						
+						@Override
+						protected void onConfigure() {
+							super.onConfigure();
+							setVisible(status != null);
+						}
+						
+					});
+					
+					IModel<List<Build>> buildsModel = new LoadableDetachableModel<List<Build>>() {
+
+						@Override
+						protected List<Build> load() {
+							List<Build> builds = new ArrayList<>(buildService.query(getProject(), 
+									commitId, job.getName(), refName, Optional.ofNullable(getPullRequest()), 
+									null, new HashMap<>()));
+							builds.sort(Comparator.comparing(Build::getNumber));
+							return builds;
+						}
+						
+					};
+					jobItem.add(new MiniBuildListPanel("detail", buildsModel));
+					
+					jobItem.setOutputMarkupId(true);
+					jobsView.add(jobItem);
+				}
+				addOrReplace(jobsView);
+				super.onBeforeRender();
+			}
 
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(accessibleJobsModel.getObject().size() != jobs.size());
+				setVisible(!getFilteredJobs().isEmpty());
 			}
 			
-		});
-				
-		RepeatingView jobsView = new RepeatingView("jobs");
-		add(jobsView);
-		for (Job job: accessibleJobsModel.getObject()) {
-			WebMarkupContainer jobItem = new WebMarkupContainer(jobsView.newChildId());
-			Status status = getProject().getCommitStatuses(commitId, getPullRequest(), refName).get(job.getName());
-					
-			Link<Void> defLink = new JobDefLink("name", commitId, job.getName()) {
+		};
+		jobsContainer.setOutputMarkupPlaceholderTag(true);
+		add(jobsContainer);
 
-				@Override
-				protected Project getProject() {
-					return JobListPanel.this.getProject();
-				}
-						
-			};
-			defLink.add(new Label("label", job.getName()));
-			jobItem.add(defLink);
-				
-			jobItem.add(new RunJobLink("run", commitId, job.getName(), refName) {
+		noJobsContainer = new WebMarkupContainer("noJobs") {
 
-				@Override
-				public void onClick(AjaxRequestTarget target) {
-					super.onClick(target);
-					onRunJob(target);
-				}
-
-				@Override
-				protected Project getProject() {
-					return JobListPanel.this.getProject();
-				}
-
-				@Override
-				protected PullRequest getPullRequest() {
-					return JobListPanel.this.getPullRequest();
-				}
-				
-			});
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(getFilteredJobs().isEmpty());
+			}
 			
-			jobItem.add(new BookmarkablePageLink<Void>("showInList", ProjectBuildsPage.class, 
-					ProjectBuildsPage.paramsOf(getProject(), Job.getBuildQuery(commitId, job.getName(), refName, getPullRequest()), 0)) {
-				
-				@Override
-				protected void onConfigure() {
-					super.onConfigure();
-					setVisible(status != null);
-				}
-				
-			});
-			
-			IModel<List<Build>> buildsModel = new LoadableDetachableModel<List<Build>>() {
-
-				@Override
-				protected List<Build> load() {
-					BuildService buildService = OneDev.getInstance(BuildService.class);
-					List<Build> builds = new ArrayList<>(buildService.query(getProject(), 
-							commitId, job.getName(), refName, Optional.ofNullable(getPullRequest()), 
-							null, new HashMap<>()));
-					builds.sort(Comparator.comparing(Build::getNumber));
-					return builds;
-				}
-				
-			};
-			jobItem.add(new MiniBuildListPanel("detail", buildsModel));
-			
-			jobItem.setOutputMarkupId(true);
-			jobsView.add(jobItem);
-		}
+		};
+		noJobsContainer.setOutputMarkupPlaceholderTag(true);
+		add(noJobsContainer);
 		
 		add(new ChangeObserver() {
 			
@@ -165,15 +202,21 @@ public abstract class JobListPanel extends Panel implements ProjectScopedCommitA
 			
 		});
 	}
+
+	private List<Job> getFilteredJobs() {
+		if (searchInput == null || searchInput.isBlank())
+			return jobs;
+		String query = searchInput.toLowerCase();
+		List<Job> filtered = new ArrayList<>();
+		for (Job job : jobs) {
+			if (job.getName().toLowerCase().contains(query))
+				filtered.add(job);
+		}
+		return filtered;
+	}
 	
 	private Collection<String> getChangeObservables() {
 		return Sets.newHashSet(Build.getCommitStatusChangeObservable(getProject().getId(), commitId.name()));
-	}
-
-	@Override
-	protected void onDetach() {
-		accessibleJobsModel.detach();
-		super.onDetach();
 	}
 
 	@Override
@@ -186,6 +229,8 @@ public abstract class JobListPanel extends Panel implements ProjectScopedCommitA
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
 		response.render(CssHeaderItem.forReference(new JobListCssResourceReference()));
+		String script = String.format("$('#%s').focus();", searchField.getMarkupId());
+		response.render(OnDomReadyHeaderItem.forScript(script));
 	}
 	
 	@Override
@@ -193,4 +238,7 @@ public abstract class JobListPanel extends Panel implements ProjectScopedCommitA
 		return new ProjectScopedCommit(getProject(), commitId);
 	}
 	
+	@Nullable
+	protected abstract ObjectId getSeenBranchTip(String branch);
+
 }

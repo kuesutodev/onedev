@@ -8,28 +8,28 @@ import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-import javax.inject.Singleton;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
-import javax.persistence.JoinColumn;
-import javax.persistence.OneToMany;
-import javax.persistence.OneToOne;
-import javax.persistence.Transient;
-import javax.persistence.Version;
-import javax.validation.Configuration;
-import javax.validation.Path;
-import javax.validation.Path.Node;
-import javax.validation.TraversableResolver;
-import javax.validation.Validation;
-import javax.validation.Validator;
-import javax.validation.ValidatorFactory;
+import jakarta.inject.Singleton;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
+import jakarta.validation.Configuration;
+import jakarta.validation.Path;
+import jakarta.validation.Path.Node;
+import jakarta.validation.TraversableResolver;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 
 import org.apache.shiro.authc.credential.PasswordService;
 import org.apache.shiro.guice.aop.ShiroAopModule;
@@ -42,19 +42,18 @@ import org.apache.shiro.web.servlet.ShiroFilter;
 import org.apache.wicket.Application;
 import org.apache.wicket.protocol.http.WicketFilter;
 import org.apache.wicket.protocol.http.WicketServlet;
-import org.eclipse.jetty.server.session.SessionDataStoreFactory;
+import org.eclipse.jetty.session.SessionDataStoreFactory;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.glassfish.jersey.servlet.ServletContainer;
-import org.hibernate.CallbackException;
 import org.hibernate.Interceptor;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
-import org.hibernate.collection.internal.PersistentBag;
+import org.hibernate.collection.spi.PersistentBag;
 import org.hibernate.type.Type;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.inject.matcher.AbstractMatcher;
+import com.google.inject.matcher.Matcher;
 import com.google.inject.matcher.Matchers;
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.annotations.XStreamOmitField;
@@ -66,23 +65,19 @@ import com.thoughtworks.xstream.core.JVM;
 import com.thoughtworks.xstream.mapper.MapperWrapper;
 import com.vladsch.flexmark.util.misc.Extension;
 
-import io.onedev.agent.ExecutorUtils;
 import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.commons.loader.AbstractPlugin;
 import io.onedev.commons.loader.AbstractPluginModule;
 import io.onedev.commons.utils.ExceptionUtils;
-import io.onedev.commons.utils.StringUtils;
 import io.onedev.k8shelper.KubernetesHelper;
-import io.onedev.k8shelper.OsInfo;
 import io.onedev.server.ai.BuildSpecSchemaResource;
-import io.onedev.server.ai.McpHelperResource;
+import io.onedev.server.ai.ChatToolsContribution;
+import io.onedev.server.ai.TodResource;
 import io.onedev.server.annotation.Shallow;
+import io.onedev.server.assets.AssetsSyncManager;
 import io.onedev.server.attachment.AttachmentService;
 import io.onedev.server.attachment.DefaultAttachmentService;
-import io.onedev.server.buildspec.job.log.instruction.LogInstruction;
 import io.onedev.server.cluster.ClusterResource;
-import io.onedev.server.codequality.CodeProblemContribution;
-import io.onedev.server.codequality.LineCoverageContribution;
 import io.onedev.server.commandhandler.ApplyDatabaseConstraints;
 import io.onedev.server.commandhandler.BackupArchive;
 import io.onedev.server.commandhandler.BackupDatabase;
@@ -90,6 +85,7 @@ import io.onedev.server.commandhandler.CheckDataVersion;
 import io.onedev.server.commandhandler.CleanDatabase;
 import io.onedev.server.commandhandler.ResetAdminPassword;
 import io.onedev.server.commandhandler.RestoreArchive;
+import io.onedev.server.commandhandler.EnableInternalLogin;
 import io.onedev.server.commandhandler.RestoreDatabase;
 import io.onedev.server.commandhandler.Translate;
 import io.onedev.server.commandhandler.Upgrade;
@@ -99,6 +95,7 @@ import io.onedev.server.entityreference.DefaultReferenceChangeService;
 import io.onedev.server.entityreference.ReferenceChangeService;
 import io.onedev.server.event.DefaultListenerRegistry;
 import io.onedev.server.event.ListenerRegistry;
+import io.onedev.server.exception.handler.ConstraintViolationExceptionHandler;
 import io.onedev.server.exception.handler.ExceptionHandler;
 import io.onedev.server.git.GitFilter;
 import io.onedev.server.git.GitLfsFilter;
@@ -118,11 +115,11 @@ import io.onedev.server.jetty.DefaultJettyService;
 import io.onedev.server.jetty.DefaultSessionDataStoreFactory;
 import io.onedev.server.jetty.JettyService;
 import io.onedev.server.job.DefaultJobService;
-import io.onedev.server.job.DefaultResourceAllocator;
 import io.onedev.server.job.JobService;
-import io.onedev.server.job.ResourceAllocator;
-import io.onedev.server.job.log.DefaultLogService;
-import io.onedev.server.job.log.LogService;
+import io.onedev.server.logging.DefaultLogService;
+import io.onedev.server.logging.LogService;
+import io.onedev.server.logging.build.BuildLogService;
+import io.onedev.server.logging.build.DefaultBuildLogService;
 import io.onedev.server.mail.DefaultMailService;
 import io.onedev.server.mail.MailService;
 import io.onedev.server.markdown.DefaultMarkdownService;
@@ -130,6 +127,7 @@ import io.onedev.server.markdown.HtmlProcessor;
 import io.onedev.server.markdown.MarkdownService;
 import io.onedev.server.model.support.administration.GroovyScript;
 import io.onedev.server.model.support.administration.authenticator.Authenticator;
+import io.onedev.server.model.support.administration.workspaceprovisioner.WorkspaceProvisioner;
 import io.onedev.server.notification.BuildNotificationManager;
 import io.onedev.server.notification.CodeCommentNotificationManager;
 import io.onedev.server.notification.CommitNotificationManager;
@@ -137,6 +135,7 @@ import io.onedev.server.notification.IssueNotificationManager;
 import io.onedev.server.notification.PackNotificationManager;
 import io.onedev.server.notification.PullRequestNotificationManager;
 import io.onedev.server.notification.WebHookManager;
+import io.onedev.server.notification.WorkspaceNotificationManager;
 import io.onedev.server.pack.PackFilter;
 import io.onedev.server.persistence.DefaultIdService;
 import io.onedev.server.persistence.DefaultSessionFactoryService;
@@ -157,7 +156,6 @@ import io.onedev.server.persistence.annotation.Sessional;
 import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.persistence.dao.Dao;
 import io.onedev.server.persistence.dao.DefaultDao;
-import io.onedev.server.persistence.exception.ConstraintViolationExceptionHandler;
 import io.onedev.server.rest.DefaultServletContainer;
 import io.onedev.server.rest.JerseyConfigurator;
 import io.onedev.server.rest.ResourceConfigProvider;
@@ -183,6 +181,7 @@ import io.onedev.server.security.DefaultAuthorizingService;
 import io.onedev.server.security.DefaultFilterChainResolver;
 import io.onedev.server.security.DefaultPasswordService;
 import io.onedev.server.security.DefaultRememberMeManager;
+import io.onedev.server.security.DefaultShiroFilter;
 import io.onedev.server.security.DefaultShiroFilterConfiguration;
 import io.onedev.server.security.DefaultWebSecurityManager;
 import io.onedev.server.security.FilterChainConfigurator;
@@ -231,9 +230,9 @@ import io.onedev.server.service.IssueStateHistoryService;
 import io.onedev.server.service.IssueTouchService;
 import io.onedev.server.service.IssueVoteService;
 import io.onedev.server.service.IssueWatchService;
+import io.onedev.server.service.IssueWorkReactionService;
 import io.onedev.server.service.IssueWorkService;
 import io.onedev.server.service.IterationService;
-import io.onedev.server.service.JobCacheService;
 import io.onedev.server.service.LabelSpecService;
 import io.onedev.server.service.LinkAuthorizationService;
 import io.onedev.server.service.LinkSpecService;
@@ -262,8 +261,10 @@ import io.onedev.server.service.PullRequestService;
 import io.onedev.server.service.PullRequestTouchService;
 import io.onedev.server.service.PullRequestUpdateService;
 import io.onedev.server.service.PullRequestWatchService;
+import io.onedev.server.service.ResourceService;
 import io.onedev.server.service.ReviewedDiffService;
 import io.onedev.server.service.RoleService;
+import io.onedev.server.service.RunCacheService;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.service.SshKeyService;
 import io.onedev.server.service.SsoAccountService;
@@ -318,9 +319,9 @@ import io.onedev.server.service.impl.DefaultIssueStateHistoryService;
 import io.onedev.server.service.impl.DefaultIssueTouchService;
 import io.onedev.server.service.impl.DefaultIssueVoteService;
 import io.onedev.server.service.impl.DefaultIssueWatchService;
+import io.onedev.server.service.impl.DefaultIssueWorkReactionService;
 import io.onedev.server.service.impl.DefaultIssueWorkService;
 import io.onedev.server.service.impl.DefaultIterationService;
-import io.onedev.server.service.impl.DefaultJobCacheService;
 import io.onedev.server.service.impl.DefaultLabelSpecService;
 import io.onedev.server.service.impl.DefaultLinkAuthorizationService;
 import io.onedev.server.service.impl.DefaultLinkSpecService;
@@ -349,8 +350,10 @@ import io.onedev.server.service.impl.DefaultPullRequestService;
 import io.onedev.server.service.impl.DefaultPullRequestTouchService;
 import io.onedev.server.service.impl.DefaultPullRequestUpdateService;
 import io.onedev.server.service.impl.DefaultPullRequestWatchService;
+import io.onedev.server.service.impl.DefaultResourceService;
 import io.onedev.server.service.impl.DefaultReviewedDiffService;
 import io.onedev.server.service.impl.DefaultRoleService;
+import io.onedev.server.service.impl.DefaultRunCacheService;
 import io.onedev.server.service.impl.DefaultSettingService;
 import io.onedev.server.service.impl.DefaultSshKeyService;
 import io.onedev.server.service.impl.DefaultSsoAccountService;
@@ -383,6 +386,7 @@ import io.onedev.server.util.oauth.DefaultOAuthTokenService;
 import io.onedev.server.util.oauth.OAuthTokenService;
 import io.onedev.server.util.xstream.CollectionConverter;
 import io.onedev.server.util.xstream.HibernateProxyConverter;
+import io.onedev.server.util.xstream.HibernateProxyMapper;
 import io.onedev.server.util.xstream.MapConverter;
 import io.onedev.server.util.xstream.ObjectMapperConverter;
 import io.onedev.server.util.xstream.ReflectionConverter;
@@ -421,6 +425,12 @@ import io.onedev.server.web.websocket.DefaultWebSocketService;
 import io.onedev.server.web.websocket.IssueEventBroadcaster;
 import io.onedev.server.web.websocket.PullRequestEventBroadcaster;
 import io.onedev.server.web.websocket.WebSocketService;
+import io.onedev.server.web.websocket.WorkspaceEventBroadcaster;
+import io.onedev.server.workspace.DefaultWorkspaceQueryPersonalizationService;
+import io.onedev.server.workspace.DefaultWorkspaceService;
+import io.onedev.server.workspace.WorkspaceProvisionerDiscoverer;
+import io.onedev.server.workspace.WorkspaceQueryPersonalizationService;
+import io.onedev.server.workspace.WorkspaceService;
 import io.onedev.server.xodus.CommitInfoService;
 import io.onedev.server.xodus.DefaultCommitInfoService;
 import io.onedev.server.xodus.DefaultIssueInfoService;
@@ -506,8 +516,9 @@ public class CoreModule extends AbstractPluginModule {
 		bind(PullRequestReviewService.class).to(DefaultPullRequestReviewService.class);
 		bind(BuildService.class).to(DefaultBuildService.class);
 		bind(JobService.class).to(DefaultJobService.class);
-		bind(JobCacheService.class).to(DefaultJobCacheService.class);
+		bind(RunCacheService.class).to(DefaultRunCacheService.class);
 		bind(LogService.class).to(DefaultLogService.class);
+		bind(BuildLogService.class).to(DefaultBuildLogService.class);
 		bind(MailService.class).to(DefaultMailService.class);
 		bind(IssueService.class).to(DefaultIssueService.class);
 		bind(IssueFieldService.class).to(DefaultIssueFieldService.class);
@@ -535,6 +546,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(CommitNotificationManager.class);
 		bind(BuildNotificationManager.class);
 		bind(PackNotificationManager.class);
+		bind(WorkspaceNotificationManager.class);
 		bind(IssueNotificationManager.class);
 		bind(CodeCommentNotificationManager.class);
 		bind(CodeCommentService.class).to(DefaultCodeCommentService.class);
@@ -552,6 +564,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(CommitQueryPersonalizationService.class).to(DefaultCommitQueryPersonalizationService.class);
 		bind(BuildQueryPersonalizationService.class).to(DefaultBuildQueryPersonalizationService.class);
 		bind(PackQueryPersonalizationService.class).to(DefaultPackQueryPersonalizationService.class);
+		bind(WorkspaceQueryPersonalizationService.class).to(DefaultWorkspaceQueryPersonalizationService.class);
 		bind(PullRequestAssignmentService.class).to(DefaultPullRequestAssignmentService.class);
 		bind(SshKeyService.class).to(DefaultSshKeyService.class);
 		bind(BuildMetricService.class).to(DefaultBuildMetricService.class);
@@ -573,6 +586,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(DashboardUserShareService.class).to(DefaultDashboardUserShareService.class);
 		bind(DashboardGroupShareService.class).to(DefaultDashboardGroupShareService.class);
 		bind(DashboardVisitService.class).to(DefaultDashboardVisitService.class);
+		bind(WorkspaceService.class).to(DefaultWorkspaceService.class);
 		bind(LabelSpecService.class).to(DefaultLabelSpecService.class);
 		bind(ProjectLabelService.class).to(DefaultProjectLabelService.class);
 		bind(BuildLabelService.class).to(DefaultBuildLabelService.class);
@@ -592,6 +606,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(OAuthTokenService.class).to(DefaultOAuthTokenService.class);
 		bind(IssueReactionService.class).to(DefaultIssueReactionService.class);
 		bind(IssueCommentReactionService.class).to(DefaultIssueCommentReactionService.class);
+		bind(IssueWorkReactionService.class).to(DefaultIssueWorkReactionService.class);
 		bind(PullRequestReactionService.class).to(DefaultPullRequestReactionService.class);
 		bind(PullRequestCommentReactionService.class).to(DefaultPullRequestCommentReactionService.class);
 		bind(SsoProviderService.class).to(DefaultSsoProviderService.class);
@@ -600,6 +615,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(GroupEntitlementService.class).to(DefaultGroupEntitlementService.class);
 		bind(UserEntitlementService.class).to(DefaultUserEntitlementService.class);
 		bind(ProjectEntitlementService.class).to(DefaultProjectEntitlementService.class);
+		bind(AssetsSyncManager.class);
 		
 		bind(WebHookManager.class);
 		
@@ -625,17 +641,25 @@ public class CoreModule extends AbstractPluginModule {
         };
 
 	    bind(ExecutorService.class).toProvider(() -> Bootstrap.executorService).in(Singleton.class);
-	    
-	    bind(OsInfo.class).toProvider(() -> ExecutorUtils.getOsInfo()).in(Singleton.class);
-	    
-	    contributeFromPackage(LogInstruction.class, LogInstruction.class);	    
-	    
-		contribute(CodeProblemContribution.class, (build, blobPath, reportName) -> newArrayList());
-	    
-		contribute(LineCoverageContribution.class, (build, blobPath, reportName) -> new HashMap<>());
+	    	    	    
 		contribute(AdministrationSettingContribution.class, () -> new ArrayList<>());
 		contribute(ProjectSettingContribution.class, () -> new ArrayList<>());
+		contribute(ChatToolsContribution.class, page -> List.of());
 		contribute(GitPreReceiveChecker.class, (project, submitter, refName, oldObjectId, newObjectId) -> null);
+
+		contribute(WorkspaceProvisionerDiscoverer.class, new WorkspaceProvisionerDiscoverer() {
+
+			@Override
+			public WorkspaceProvisioner discover() {
+				return null;
+			}
+
+			@Override
+			public int getOrder() {
+				return 10000;
+			}
+
+		});
 
 		bind(PackFilter.class);
 	}
@@ -653,7 +677,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(BasicAuthenticationFilter.class);
 		bind(BearerAuthenticationFilter.class);
 		bind(PasswordService.class).to(DefaultPasswordService.class);
-		bind(ShiroFilter.class);
+		bind(ShiroFilter.class).to(DefaultShiroFilter.class);
 		install(new ShiroAopModule());
         contribute(FilterChainConfigurator.class, filterChainManager -> {
 			filterChainManager.createChain("/**/info/refs", "noSessionCreation, authcBasic, authcBearer");
@@ -686,7 +710,7 @@ public class CoreModule extends AbstractPluginModule {
 		contribute(FilterChainConfigurator.class, filterChainManager -> filterChainManager.createChain("/~api/**", "noSessionCreation, authcBasic, authcBearer"));
 		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.packages(ProjectResource.class.getPackage().getName()));
 		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(ClusterResource.class));
-		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(McpHelperResource.class));
+		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(TodResource.class));
 		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(BuildSpecSchemaResource.class));
 	}
 
@@ -730,6 +754,7 @@ public class CoreModule extends AbstractPluginModule {
 		bind(PullRequestEventBroadcaster.class);
 		bind(IssueEventBroadcaster.class);
 		bind(BuildEventBroadcaster.class);
+		bind(WorkspaceEventBroadcaster.class);
 		bind(AlertEventBroadcaster.class);
 		bind(UploadService.class).to(DefaultUploadService.class);
 		
@@ -738,7 +763,7 @@ public class CoreModule extends AbstractPluginModule {
 	}
 	
 	private void configureBuild() {
-		bind(ResourceAllocator.class).to(DefaultResourceAllocator.class);
+		bind(ResourceService.class).to(DefaultResourceService.class);
 		bind(AgentService.class).to(DefaultAgentService.class);
 		bind(AgentTokenService.class).to(DefaultAgentTokenService.class);
 		bind(AgentAttributeService.class).to(DefaultAgentAttributeService.class);
@@ -800,7 +825,7 @@ public class CoreModule extends AbstractPluginModule {
 	    TransactionInterceptor transactionInterceptor = new TransactionInterceptor();
 	    requestInjection(transactionInterceptor);
 	    
-	    bindInterceptor(Matchers.any(), new AbstractMatcher<AnnotatedElement>() {
+	    bindInterceptor(Matchers.any(), new Matcher<AnnotatedElement>() {
 
 			@Override
 			public boolean matches(AnnotatedElement element) {
@@ -812,7 +837,7 @@ public class CoreModule extends AbstractPluginModule {
 	    SessionInterceptor sessionInterceptor = new SessionInterceptor();
 	    requestInjection(sessionInterceptor);
 	    
-	    bindInterceptor(Matchers.any(), new AbstractMatcher<AnnotatedElement>() {
+	    bindInterceptor(Matchers.any(), new Matcher<AnnotatedElement>() {
 
 			@Override
 			public boolean matches(AnnotatedElement element) {
@@ -824,26 +849,23 @@ public class CoreModule extends AbstractPluginModule {
 	    contribute(PersistListener.class, new PersistListener() {
 			
 			@Override
-			public boolean onSave(Object entity, Serializable id, Object[] state, String[] propertyNames, Type[] types)
-					throws CallbackException {
+			public boolean onSave(Object entity, Serializable id, Object[] state, String[] propertyNames, Type[] types) {
 				return false;
 			}
 			
 			@Override
-			public boolean onLoad(Object entity, Serializable id, Object[] state, String[] propertyNames, Type[] types)
-					throws CallbackException {
+			public boolean onLoad(Object entity, Serializable id, Object[] state, String[] propertyNames, Type[] types) {
 				return false;
 			}
 			
 			@Override
 			public boolean onFlushDirty(Object entity, Serializable id, Object[] currentState, Object[] previousState,
-					String[] propertyNames, Type[] types) throws CallbackException {
+					String[] propertyNames, Type[] types) {
 				return false;
 			}
 			
 			@Override
-			public void onDelete(Object entity, Serializable id, Object[] state, String[] propertyNames, Type[] types)
-					throws CallbackException {
+			public void onDelete(Object entity, Serializable id, Object[] state, String[] propertyNames, Type[] types) {
 			}
 
 		});
@@ -858,7 +880,7 @@ public class CoreModule extends AbstractPluginModule {
 
 					@Override
 					protected MapperWrapper wrapMapper(MapperWrapper next) {
-						return new MapperWrapper(next) {
+						return new MapperWrapper(new HibernateProxyMapper(next)) {
 							
 							@Override
 							public boolean shouldSerializeMember(Class definedIn, String fieldName) {
@@ -877,8 +899,6 @@ public class CoreModule extends AbstractPluginModule {
 									return super.serializedClass(type);
 								else if (type == PersistentBag.class)
 									return super.serializedClass(ArrayList.class);
-								else if (type.getName().contains("$HibernateProxy$"))
-									return StringUtils.substringBefore(type.getName(), "$HibernateProxy$");
 								else
 									return super.serializedClass(type);
 							}
@@ -930,6 +950,8 @@ public class CoreModule extends AbstractPluginModule {
 				return CleanDatabase.class;
 			else if (ResetAdminPassword.COMMAND.equals(Bootstrap.command.getName()))
 				return ResetAdminPassword.class;
+			else if (EnableInternalLogin.COMMAND.equals(Bootstrap.command.getName()))
+				return EnableInternalLogin.class;
 			else if (Translate.COMMAND.equals(Bootstrap.command.getName()))
 				return Translate.class;
 			else

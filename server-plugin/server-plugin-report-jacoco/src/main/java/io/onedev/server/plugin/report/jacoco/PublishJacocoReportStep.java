@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 
 import org.dom4j.Document;
 import org.dom4j.DocumentException;
@@ -29,11 +29,11 @@ import io.onedev.server.codequality.CoverageStatus;
 import io.onedev.server.service.ProjectService;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.model.Build;
-import io.onedev.server.plugin.report.coverage.Coverage;
+import io.onedev.server.codequality.Coverage;
+import io.onedev.server.codequality.CoverageStats;
+import io.onedev.server.codequality.FileCoverage;
+import io.onedev.server.codequality.GroupCoverage;
 import io.onedev.server.plugin.report.coverage.CoverageReport;
-import io.onedev.server.plugin.report.coverage.CoverageStats;
-import io.onedev.server.plugin.report.coverage.FileCoverage;
-import io.onedev.server.plugin.report.coverage.GroupCoverage;
 import io.onedev.server.plugin.report.coverage.PublishCoverageReportStep;
 import io.onedev.server.util.XmlUtils;
 
@@ -42,7 +42,7 @@ public class PublishJacocoReportStep extends PublishCoverageReportStep {
 
 	private static final long serialVersionUID = 1L;
 	
-	@Editable(order=100, description="Specify JaCoCo coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, "
+	@Editable(order=100, description="Specify JaCoCo coverage xml report file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, "
 			+ "for instance, <tt>target/site/jacoco/jacoco.xml</tt>. Use * or ? for pattern match")
 	@Interpolative(variableSuggester="suggestVariables")
 	@Patterns(path=true)

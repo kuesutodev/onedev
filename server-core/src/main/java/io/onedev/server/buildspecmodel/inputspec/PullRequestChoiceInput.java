@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.ValidationException;
+import jakarta.validation.ValidationException;
 
 import com.google.common.collect.Lists;
 
@@ -17,7 +17,7 @@ public class PullRequestChoiceInput {
 		inputSpec.appendCommonAnnotations(buffer, index);
 		if (!inputSpec.isAllowEmpty())
 			buffer.append("    @NotNull\n");
-		buffer.append("    @PullRequestChoice\n");
+		buffer.append("    @PullRequestChoice(useNumber=true)\n");
 		inputSpec.appendMethods(buffer, index, "Long", null, null);
 		
 		return buffer.toString();
@@ -31,7 +31,7 @@ public class PullRequestChoiceInput {
 			try {
 				return Long.valueOf(value);
 			} catch (NumberFormatException e) {
-				throw new ValidationException("Invalid pull request number");
+				throw new ValidationException("Invalid pull request id/number");
 			}
 		} else {
 			throw new ValidationException("Not eligible for multi-value");

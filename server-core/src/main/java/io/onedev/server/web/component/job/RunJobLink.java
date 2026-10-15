@@ -1,13 +1,35 @@
 package io.onedev.server.web.component.job;
 
+import static io.onedev.server.web.translation.Translation._T;
+
+import java.io.Serializable;
+import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import jakarta.inject.Inject;
+
+import org.apache.wicket.Component;
+import org.apache.wicket.ajax.AjaxRequestTarget;
+import org.apache.wicket.ajax.markup.html.AjaxLink;
+import org.apache.wicket.markup.html.basic.Label;
+import org.eclipse.jgit.lib.ObjectId;
+import org.jspecify.annotations.Nullable;
+
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
-import io.onedev.server.OneDev;
+
 import io.onedev.server.buildspec.BuildSpec;
 import io.onedev.server.buildspec.job.Job;
 import io.onedev.server.buildspec.param.ParamUtils;
 import io.onedev.server.buildspec.param.spec.ParamSpec;
+import io.onedev.server.git.GitUtils;
+import io.onedev.server.git.service.GitService;
 import io.onedev.server.git.service.RefFacade;
 import io.onedev.server.job.JobAuthorizationContext;
 import io.onedev.server.job.JobAuthorizationContextAware;
@@ -16,27 +38,23 @@ import io.onedev.server.model.Build;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
 import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.util.ComponentContext;
+import io.onedev.server.util.ComponentHierarchical;
+import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.ProjectScopedCommit;
 import io.onedev.server.web.component.modal.message.MessageModal;
-import io.onedev.server.web.page.project.builds.detail.dashboard.BuildDashboardPage;
+import io.onedev.server.web.page.project.builds.detail.BuildDefaultPage;
 import io.onedev.server.xodus.CommitInfoService;
-import org.apache.wicket.Component;
-import org.apache.wicket.ajax.AjaxRequestTarget;
-import org.apache.wicket.ajax.markup.html.AjaxLink;
-import org.apache.wicket.markup.html.basic.Label;
-import org.eclipse.jgit.lib.ObjectId;
-
-import org.jspecify.annotations.Nullable;
-
-import static io.onedev.server.web.translation.Translation._T;
-
-import java.io.Serializable;
-import java.lang.reflect.InvocationTargetException;
-import java.util.*;
-import java.util.stream.Collectors;
 
 public abstract class RunJobLink extends AjaxLink<Void> implements JobAuthorizationContextAware {
+
+	@Inject
+	private CommitInfoService commitInfoService;
+
+	@Inject
+	private JobService jobService;
+
+	@Inject
+	private GitService gitService;
 
 	private final String refName;
 	
@@ -56,14 +74,36 @@ public abstract class RunJobLink extends AjaxLink<Void> implements JobAuthorizat
 	
 	@Nullable
 	protected abstract PullRequest getPullRequest();
+
+	@Nullable
+	protected abstract ObjectId getSeenBranchTip(String branch);
+
+	private boolean isBranchUpdated(Collection<String> refNames) {
+		for (var refName : refNames) {
+			var branch = GitUtils.ref2branch(refName);
+			if (branch == null)
+				continue;
+			var seenBranchTip = getSeenBranchTip(branch);
+			if (seenBranchTip != null) {
+				var branchRef = gitService.getRef(getProject(), refName);
+				if (branchRef == null || !seenBranchTip.equals(branchRef.getPeeledObj()))
+					return true;
+			}
+		}
+		return false;
+	}
+
+	private void warnBranchUpdated() {
+		getSession().warn(_T("Branch is updated. Please refresh the page and resubmit the job"));
+	}
 	
 	@Override
 	public void onClick(AjaxRequestTarget target) {
-		ComponentContext.push(new ComponentContext(this));
+		HierarchicalContext.push(new HierarchicalContext(new ComponentHierarchical(this)));
 		try {
 			BuildSpec buildSpec = Preconditions.checkNotNull(getProject().getBuildSpec(commitId));
 
-			Collection<ObjectId> descendants = OneDev.getInstance(CommitInfoService.class)
+			Collection<ObjectId> descendants = commitInfoService
 					.getDescendants(getProject().getId(), Sets.newHashSet(commitId));
 			descendants.add(commitId);
 
@@ -102,24 +142,35 @@ public abstract class RunJobLink extends AjaxLink<Void> implements JobAuthorizat
 					new BuildOptionModalPanel(target, refNames, paramBean) {
 
 						@Override
+						public JobAuthorizationContext getJobAuthorizationContext() {
+							// The modal is attached to the page root, outside this link's hierarchy.
+							return RunJobLink.this.getJobAuthorizationContext();
+						}
+
+						@Override
 						protected void onSave(AjaxRequestTarget target, Collection<String> selectedRefNames,
 											  Serializable populatedParamBean) {
+							if (isBranchUpdated(selectedRefNames)) {
+								warnBranchUpdated();
+								close();
+								return;
+							}
 							Map<String, List<String>> paramMap = ParamUtils.getParamMap(
 									job, populatedParamBean, job.getParamSpecMap().keySet());
 							List<Build> builds = new ArrayList<>();
 							for (String refName : selectedRefNames) {
-								builds.add(getJobService().submit(user, getProject(), commitId, job.getName(),
+								builds.add(jobService.submit(user, getProject(), commitId, job.getName(),
 										paramMap, refName, getPullRequest(), null, _T("Submitted manually")));
 							}
 							if (builds.size() == 1)
-								setResponsePage(BuildDashboardPage.class, BuildDashboardPage.paramsOf(builds.iterator().next()));
+								setResponsePage(BuildDefaultPage.class, BuildDefaultPage.paramsOf(builds.iterator().next()));
 							else
 								close();
 								
 							var user = SecurityUtils.getUser();
 							for (var build: builds) {
 								if (build.isFinished())
-									getJobService().resubmit(user, build, _T("Rebuild manually"));
+									jobService.resubmit(user, build, _T("Rebuild manually"));
 							}
 						}
 
@@ -140,12 +191,16 @@ public abstract class RunJobLink extends AjaxLink<Void> implements JobAuthorizat
 
 					};
 				} else {
-					Build build = getJobService().submit(user, getProject(), commitId, job.getName(),
+					if (isBranchUpdated(refNames)) {
+						warnBranchUpdated();
+						return;
+					}
+					Build build = jobService.submit(user, getProject(), commitId, job.getName(),
 							new HashMap<>(), refNames.iterator().next(), getPullRequest(), null, 
 							_T("Submitted manually"));
-					setResponsePage(BuildDashboardPage.class, BuildDashboardPage.paramsOf(build));
+					setResponsePage(BuildDefaultPage.class, BuildDefaultPage.paramsOf(build));
 					if (build.isFinished())
-						getJobService().resubmit(SecurityUtils.getUser(), build, _T("Rebuild manually"));
+						jobService.resubmit(SecurityUtils.getUser(), build, _T("Rebuild manually"));
 				}
 			} else {
 				new MessageModal(target) {
@@ -158,12 +213,8 @@ public abstract class RunJobLink extends AjaxLink<Void> implements JobAuthorizat
 				};
 			}
 		} finally {
-			ComponentContext.pop();
+			HierarchicalContext.pop();
 		}
-	}
-	
-	private JobService getJobService() {
-		return OneDev.getInstance(JobService.class);
 	}
 
 	@Override

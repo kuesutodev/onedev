@@ -47,7 +47,7 @@ abstract class LinkSpecEditPanel extends GenericPanel<LinkSpec> {
 			@Override
 			protected void onError() {
 				super.onError();
-				RequestCycle.get().find(AjaxRequestTarget.class).add(this);
+				RequestCycle.get().find(AjaxRequestTarget.class).orElse(null).add(this);
 			}
 			
 		};
@@ -94,8 +94,9 @@ abstract class LinkSpecEditPanel extends GenericPanel<LinkSpec> {
 		form.add(new AjaxButton("save") {
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+				super.onSubmit(target);
 
 				if (getSpec().getOpposite() != null && getSpec().getName().equals(getSpec().getOpposite().getName())) {
 					String errorMessage = _T("Name and name on the other side should be different");
@@ -106,14 +107,12 @@ abstract class LinkSpecEditPanel extends GenericPanel<LinkSpec> {
 					var linkSpecService = OneDev.getInstance(LinkSpecService.class);
 					var auditService = OneDev.getInstance(AuditService.class);
 					LinkSpec specWithSameName = linkSpecService.find(getSpec().getName());
-					if (getSpec().isNew() && specWithSameName != null 
-							|| !getSpec().isNew() && specWithSameName != null && !specWithSameName.equals(getSpec())) {
+					if (specWithSameName != null && !specWithSameName.equals(getSpec())) {
 						editor.error(new Path(new PathNode.Named("name")), _T("Name already used by another link"));
 						target.add(form);
 					} else if (getSpec().getOpposite() != null) {
 						specWithSameName = linkSpecService.find(getSpec().getOpposite().getName());
-						if (getSpec().isNew() && specWithSameName != null 
-								|| !getSpec().isNew() && specWithSameName != null && !specWithSameName.equals(getSpec())) {
+						if (specWithSameName != null && !specWithSameName.equals(getSpec())) {
 							String errorMessage = _T("Name already used by another link");
 							editor.error(new Path(new PathNode.Named("opposite"), new PathNode.Named("name")), errorMessage);
 							target.add(form);

@@ -23,15 +23,15 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jspecify.annotations.Nullable;
-import javax.validation.ConstraintValidatorContext;
-import javax.validation.constraints.Email;
-import javax.validation.constraints.NotEmpty;
-import javax.ws.rs.client.Client;
-import javax.ws.rs.client.ClientBuilder;
-import javax.ws.rs.client.Invocation;
-import javax.ws.rs.client.WebTarget;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.ws.rs.client.Client;
+import jakarta.ws.rs.client.ClientBuilder;
+import jakarta.ws.rs.client.Invocation;
+import jakarta.ws.rs.client.WebTarget;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.shiro.authz.UnauthorizedException;
@@ -548,7 +548,7 @@ public class ImportServer implements Serializable, Validatable {
 								issue.setState(initialIssueState);
 							}
 						} else {
-							throw new ExplicitException("Can not find JIRA status of id: " + statusId);
+							throw new ExplicitException("Cannot find JIRA status of id: " + statusId);
 						}
 						
 						String typeId = fieldsNode.get("issuetype").get("id").asText();
@@ -568,7 +568,7 @@ public class ImportServer implements Serializable, Validatable {
 								unmappedIssueTypes.add(untranslatedTypeName);
 							}
 						} else {
-							String errorMessage = String.format("Can not find JIRA issue type by id (project: %s, issue type id: %s)", 
+							String errorMessage = String.format("Cannot find JIRA issue type by id (project: %s, issue type id: %s)", 
 									jiraProject.get("name").asText(), typeId);
 							throw new ExplicitException(errorMessage);
 						}

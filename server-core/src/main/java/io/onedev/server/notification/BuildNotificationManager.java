@@ -1,40 +1,48 @@
 package io.onedev.server.notification;
 
-import com.google.common.collect.Lists;
-import io.onedev.commons.utils.StringUtils;
-import io.onedev.server.service.SettingService;
-import io.onedev.server.service.UrlService;
-import io.onedev.server.service.UserService;
-import io.onedev.server.event.Listen;
-import io.onedev.server.event.project.build.BuildEvent;
-import io.onedev.server.event.project.build.BuildUpdated;
-import io.onedev.server.mail.MailService;
-import io.onedev.server.model.*;
-import io.onedev.server.model.support.NamedQuery;
-import io.onedev.server.persistence.annotation.Sessional;
-import io.onedev.server.search.entity.build.BuildQuery;
-import io.onedev.server.security.permission.AccessBuild;
-import io.onedev.server.security.permission.JobPermission;
-import io.onedev.server.security.permission.ProjectPermission;
+import static io.onedev.server.notification.NotificationUtils.getEmailBody;
+import static java.lang.String.format;
+import static java.util.stream.Collectors.toList;
 
-import org.apache.shiro.authz.Permission;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import org.jspecify.annotations.Nullable;
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import java.io.ObjectStreamException;
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 
-import static io.onedev.server.notification.NotificationUtils.getEmailBody;
-import static java.lang.String.format;
-import static java.util.stream.Collectors.toList;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+import org.apache.shiro.authz.Permission;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.google.common.collect.Lists;
+
+import io.onedev.commons.loader.ManagedSerializedForm;
+import io.onedev.commons.utils.StringUtils;
+import io.onedev.server.event.Listen;
+import io.onedev.server.event.project.build.BuildEvent;
+import io.onedev.server.event.project.build.BuildUpdated;
+import io.onedev.server.mail.MailService;
+import io.onedev.server.model.Build;
+import io.onedev.server.model.BuildQueryPersonalization;
+import io.onedev.server.model.EmailAddress;
+import io.onedev.server.model.Project;
+import io.onedev.server.model.User;
+import io.onedev.server.model.support.NamedQuery;
+import io.onedev.server.persistence.annotation.Sessional;
+import io.onedev.server.search.entity.build.BuildQuery;
+import io.onedev.server.security.permission.AccessProject;
+import io.onedev.server.security.permission.ProjectPermission;
+import io.onedev.server.service.SettingService;
+import io.onedev.server.service.UrlService;
+import io.onedev.server.service.UserService;
 
 @Singleton
-public class BuildNotificationManager {
+public class BuildNotificationManager implements Serializable {
 	
 	private static final Logger logger = LoggerFactory.getLogger(BuildNotificationManager.class);
 
@@ -64,7 +72,7 @@ public class BuildNotificationManager {
 	
 	@Sessional
 	public void notify(BuildEvent event, Collection<String> emails) {
-		emails = emails.stream().filter(it -> !it.equals(User.SYSTEM_EMAIL_ADDRESS)).collect(toList());
+		emails = emails.stream().filter(it -> !it.equals(User.getSystemNoreplyEmailAddress())).collect(toList());
 		
 		if (!emails.isEmpty()) {
 			Build build = event.getBuild();
@@ -108,7 +116,7 @@ public class BuildNotificationManager {
 	@Sessional
 	@Listen
 	public void on(BuildEvent event) {
-		if (!(event instanceof BuildUpdated) && (event.getUser() == null || event.getUser().getType() != User.Type.SERVICE)) {
+		if (!event.isMinor() && !(event instanceof BuildUpdated) && (event.getUser() == null || event.getUser().getType() != User.Type.SERVICE)) {
 			Project project = event.getProject();
 			Map<User, Collection<String>> subscribedQueryStrings = new HashMap<>();
 			for (BuildQueryPersonalization personalization: project.getBuildQueryPersonalizations()) {
@@ -139,8 +147,7 @@ public class BuildNotificationManager {
 			}
 			for (Map.Entry<User, Collection<String>> entry: subscribedQueryStrings.entrySet()) {
 				User user = entry.getKey();
-				Permission permission = new ProjectPermission(build.getProject(), 
-						new JobPermission(build.getJobName(), new AccessBuild()));
+				Permission permission = new ProjectPermission(build.getProject(), new AccessProject());
 				if (user.asSubject().isPermitted(permission)) {
 					for (String queryString: entry.getValue()) {
 						User.push(user);
@@ -183,8 +190,7 @@ public class BuildNotificationManager {
 
 			for (Map.Entry<User, Collection<String>> entry: subscribedQueryStrings.entrySet()) {
 				User user = entry.getKey();
-				Permission permission = new ProjectPermission(build.getProject(), 
-						new JobPermission(build.getJobName(), new AccessBuild()));
+				Permission permission = new ProjectPermission(build.getProject(), new AccessProject());
 				if (user.asSubject().isPermitted(permission)) {
 					for (String queryString: entry.getValue()) {
 						User.push(user);
@@ -208,6 +214,10 @@ public class BuildNotificationManager {
 			
 			notify(event, notifyEmails);
 		}				
+	}
+
+	public Object writeReplace() throws ObjectStreamException {
+		return new ManagedSerializedForm(BuildNotificationManager.class);
 	}
 
 }

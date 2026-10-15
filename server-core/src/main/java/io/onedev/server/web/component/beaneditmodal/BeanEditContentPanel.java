@@ -39,10 +39,12 @@ abstract class BeanEditContentPanel extends Panel {
 			@Override
 			protected void onError() {
 				super.onError();
-				RequestCycle.get().find(AjaxRequestTarget.class).add(this);
+				RequestCycle.get().find(AjaxRequestTarget.class).orElse(null).add(this);
 			}
-			
+
 		};
+		if (isLeaveConfirm()) 
+			form.add(AttributeAppender.append("class", "leave-confirm"));
 		form.setOutputMarkupId(true);
 		
 		if (getTitle() != null)
@@ -72,8 +74,9 @@ abstract class BeanEditContentPanel extends Panel {
 			}
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				Form<?> form = getForm();
+				super.onSubmit(target);
 				var errorMessage = onSave(target);
 				if (errorMessage != null) {
 					form.error(errorMessage);
@@ -132,4 +135,8 @@ abstract class BeanEditContentPanel extends Panel {
 		return true;
 	}
 	
+	protected boolean isLeaveConfirm() {
+		return true;
+	}
+
 }

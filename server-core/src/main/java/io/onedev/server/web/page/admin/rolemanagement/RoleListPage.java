@@ -120,7 +120,7 @@ public class RoleListPage extends AdministrationPage {
 				
 				String url = RequestCycle.get().urlFor(RoleListPage.class, params).toString();
 
-				AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class);
+				AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 				if (typing)
 					replaceState(target, url, query);
 				else
@@ -217,7 +217,7 @@ public class RoleListPage extends AdministrationPage {
 						super.onComponentTag(tag);
 						if (!isEnabled()) {
 							tag.put("disabled", "disabled");
-							tag.put("data-tippy-content", _T("This is a built-in role and can not be deleted"));
+							tag.put("data-tippy-content", _T("This is a built-in role and cannot be deleted"));
 						}
 					}
 

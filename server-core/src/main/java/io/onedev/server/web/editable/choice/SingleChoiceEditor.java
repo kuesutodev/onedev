@@ -9,6 +9,9 @@ import java.util.Map;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.ajax.form.AjaxFormComponentUpdatingBehavior;
 import org.apache.wicket.markup.html.form.FormComponent;
+import org.apache.wicket.markup.head.IHeaderResponse;
+import org.apache.wicket.markup.head.JavaScriptHeaderItem;
+import org.apache.wicket.markup.head.OnDomReadyHeaderItem;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
@@ -17,7 +20,8 @@ import org.apache.wicket.util.convert.ConversionException;
 import com.google.common.base.Preconditions;
 
 import io.onedev.server.annotation.ChoiceProvider;
-import io.onedev.server.util.ComponentContext;
+import io.onedev.server.util.ComponentHierarchical;
+import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.ReflectionUtils;
 import io.onedev.server.web.component.stringchoice.StringSingleChoice;
 import io.onedev.server.web.editable.PropertyDescriptor;
@@ -44,12 +48,12 @@ public class SingleChoiceEditor extends PropertyEditor<String> {
 
 			@Override
 			protected List<String> load() {
-				ComponentContext componentContext = new ComponentContext(SingleChoiceEditor.this);			
-				ComponentContext.push(componentContext);
+				HierarchicalContext hierarchicalContext = new HierarchicalContext(new ComponentHierarchical(SingleChoiceEditor.this));			
+				HierarchicalContext.push(hierarchicalContext);
 				try {
 					return (List<String>)ReflectionUtils.invokeStaticMethod(descriptor.getBeanClass(), getChoiceProvider().value());
 				} finally {
-					ComponentContext.pop();
+					HierarchicalContext.pop();
 				}
 			}
 			
@@ -59,13 +63,13 @@ public class SingleChoiceEditor extends PropertyEditor<String> {
 
 			@Override
 			protected Map<String, String> load() {
-				ComponentContext componentContext = new ComponentContext(SingleChoiceEditor.this);				
+				HierarchicalContext hierarchicalContext = new HierarchicalContext(new ComponentHierarchical(SingleChoiceEditor.this));				
 				if (getChoiceProvider().displayNames().length() != 0) {
-					ComponentContext.push(componentContext);
+					HierarchicalContext.push(hierarchicalContext);
 					try {
 						return (Map<String, String>) ReflectionUtils.invokeStaticMethod(descriptor.getBeanClass(), getChoiceProvider().displayNames());
 					} finally {
-						ComponentContext.pop();
+						HierarchicalContext.pop();
 					} 
 				} else {
 					return new HashMap<>();
@@ -78,13 +82,13 @@ public class SingleChoiceEditor extends PropertyEditor<String> {
 
 			@Override
 			protected Map<String, String> load() {
-				ComponentContext componentContext = new ComponentContext(SingleChoiceEditor.this);				
+				HierarchicalContext hierarchicalContext = new HierarchicalContext(new ComponentHierarchical(SingleChoiceEditor.this));				
 				if (getChoiceProvider().descriptions().length() != 0) {
-					ComponentContext.push(componentContext);
+					HierarchicalContext.push(hierarchicalContext);
 					try {
 						return (Map<String, String>) ReflectionUtils.invokeStaticMethod(descriptor.getBeanClass(), getChoiceProvider().descriptions());
 					} finally {
-						ComponentContext.pop();
+						HierarchicalContext.pop();
 					} 
 				} else {
 					return new HashMap<>();
@@ -126,6 +130,14 @@ public class SingleChoiceEditor extends PropertyEditor<String> {
 		});
 		
 		add(input);
+	}
+
+	@Override
+	public void renderHead(IHeaderResponse response) {
+		super.renderHead(response);
+		response.render(JavaScriptHeaderItem.forReference(new ChoiceEditorResourceReference()));
+		response.render(OnDomReadyHeaderItem.forScript(String.format(
+				"onedev.server.choiceEditor.init('%s', '%s');", getMarkupId(), input.getMarkupId())));
 	}
 
 	@Override

@@ -1,17 +1,14 @@
 package io.onedev.server.plugin.sso.solana;
 
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.security.SecureRandom;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.validation.ConstraintValidatorContext;
-import javax.validation.constraints.NotEmpty;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.constraints.NotEmpty;
 
 import org.apache.shiro.authc.AuthenticationException;
-import org.apache.wicket.Session;
 import org.apache.wicket.request.cycle.RequestCycle;
 
 import io.onedev.server.OneDev;
@@ -22,6 +19,7 @@ import io.onedev.server.model.User;
 import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.model.support.administration.sso.SsoAuthenticated;
 import io.onedev.server.model.support.administration.sso.SsoConnector;
+import io.onedev.server.model.support.administration.sso.WalletSsoChallenge;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.validation.Validatable;
@@ -41,11 +39,6 @@ import io.onedev.server.validation.Validatable;
 public class SolanaConnector extends SsoConnector implements Validatable {
 
 	private static final long serialVersionUID = 1L;
-
-	private static final String SESSION_ATTR_NONCE = "solana_siws_nonce";
-	private static final String SESSION_ATTR_DOMAIN = "solana_siws_domain";
-
-	private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
 	private String signInStatement = "Sign in to GSG";
 	
@@ -145,8 +138,8 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 	}
 
 	@Editable(order=500, name="Disable Password Login", group="Access Control",
-		description="When enabled, the password login form will be hidden on the login page. " +
-			"Users will only be able to authenticate via Solana wallet. " +
+		description="When enabled, password authentication is rejected for web login, API/Git Basic auth, and password-based account linking. " +
+			"Linked SSO accounts and access tokens remain usable. Offline recovery: bin/enable-internal-login.sh. " +
 			"WARNING: Make sure you have at least one admin wallet address whitelisted before enabling this!")
 	public boolean isDisablePasswordLogin() {
 		return disablePasswordLogin;
@@ -164,6 +157,11 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 	@Override
 	public boolean isPasswordAuthenticationDisabled() {
 		return disablePasswordLogin;
+	}
+
+	@Override
+	public void enablePasswordAuthentication() {
+		disablePasswordLogin = false;
 	}
 
 	@Editable(order=10000, group="More Settings", description="Image URL for the login button")
@@ -190,11 +188,11 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 	public Set<String> getParsedAllowedChainIds() {
 		Set<String> chainIds = new HashSet<>();
 		if (allowedChainIds != null && !isAllChainsAllowed()) {
-			for (String id : allowedChainIds.split(",")) {
-				String trimmed = id.trim().toLowerCase();
-				if (!trimmed.isEmpty()) {
-					chainIds.add(trimmed);
-				}
+			for (String id : allowedChainIds.split(",", -1)) {
+				String trimmed = id.trim().toLowerCase(Locale.ROOT);
+				if (!Set.of("mainnet", "testnet", "devnet", "localnet").contains(trimmed))
+					throw new AuthenticationException("Allowed Solana chains must be mainnet, testnet, devnet, localnet, or '*' alone");
+				chainIds.add(trimmed);
 			}
 		}
 		return chainIds;
@@ -209,8 +207,9 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 		if (whitelistedAddresses != null && !whitelistedAddresses.isBlank()) {
 			for (String line : whitelistedAddresses.split("\\r?\\n")) {
 				String addr = line.trim();
-				// Solana addresses are Base58, 32-44 characters
-				if (!addr.isEmpty() && addr.length() >= 32 && addr.length() <= 44) {
+				if (!addr.isEmpty()) {
+					if (!SiwsVerifier.isValidAddress(addr))
+						throw new AuthenticationException("Whitelist contains an invalid Solana public key");
 					addresses.add(addr);
 				}
 			}
@@ -221,7 +220,6 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 	/**
 	 * Checks if an address is whitelisted. Returns true if:
 	 * - Whitelist is disabled (enableWhitelist = false), OR
-	 * - Whitelist is enabled but empty (allow all), OR
 	 * - The address is in the whitelist
 	 */
 	public boolean isAddressWhitelisted(String address) {
@@ -230,35 +228,26 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 			return true;
 		}
 		Set<String> whitelist = getParsedWhitelistedAddresses();
-		if (whitelist.isEmpty()) {
-			return true; // Empty whitelist = allow all
-		}
 		return whitelist.contains(address);
 	}
 
 	@Override
 	public String buildAuthUrl(String providerName) {
-		// Generate a cryptographically secure nonce
-		String nonce = generateNonce();
-		
-		// Get the server URL/domain
+		validateConfiguration();
 		String serverUrl = OneDev.getInstance(SettingService.class).getSystemSetting().getServerUrl();
-		String domain = extractDomain(serverUrl);
-		
-		// Store nonce and domain in session for verification later
-		Session.get().bind();
-		Session.get().setAttribute(SESSION_ATTR_NONCE, nonce);
-		Session.get().setAttribute(SESSION_ATTR_DOMAIN, domain);
+		var challenge = WalletSsoChallenge.issue(providerName, serverUrl, nonceExpirationSeconds);
 		
 		// Build URL to the Solana signing page
 		return serverUrl + "/~solana-signin/" + providerName 
-			+ "?nonce=" + nonce 
+			+ "?nonce=" + challenge.getNonce()
 			+ "&statement=" + urlEncode(signInStatement)
 			+ "&expiration=" + nonceExpirationSeconds;
 	}
 
 	@Override
 	public SsoAuthenticated handleAuthResponse(String providerName) {
+		var challenge = WalletSsoChallenge.consume(providerName);
+		validateConfiguration();
 		HttpServletRequest request = (HttpServletRequest) RequestCycle.get()
 			.getRequest().getContainerRequest();
 		
@@ -277,24 +266,17 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 			throw new AuthenticationException("Missing wallet address");
 		}
 		
-		// Retrieve stored nonce and domain from session
-		String expectedNonce = (String) Session.get().getAttribute(SESSION_ATTR_NONCE);
-		String expectedDomain = (String) Session.get().getAttribute(SESSION_ATTR_DOMAIN);
-		
-		if (expectedNonce == null) {
-			throw new AuthenticationException("No pending authentication request. Please try again.");
-		}
-		
 		// Parse the SIWS message
 		SiwsMessage siws = SiwsMessage.parse(message);
 		
 		// Validate the message
-		siws.validate(expectedNonce, expectedDomain);
+		siws.validate(challenge.getNonce(), challenge.getDomain());
+		challenge.validateProof(siws.getNonce(), siws.getDomain(), siws.getUri(), siws.getIssuedAt());
 		
 		// Validate chain ID (skip if wildcard '*' is used)
 		if (!isAllChainsAllowed()) {
 			Set<String> allowed = getParsedAllowedChainIds();
-			if (!allowed.isEmpty() && !allowed.contains(siws.getChainId().toLowerCase())) {
+			if (!allowed.contains(siws.getChainId().toLowerCase(Locale.ROOT))) {
 				throw new AuthenticationException("Unsupported Solana network (Chain ID: " + siws.getChainId() + ")");
 			}
 		}
@@ -314,10 +296,6 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 			throw new AuthenticationException("Address " + address + " is not authorized to access this system. " +
 				"Please contact an administrator to request access.");
 		}
-		
-		// Clear the nonce (single-use)
-		Session.get().removeAttribute(SESSION_ATTR_NONCE);
-		Session.get().removeAttribute(SESSION_ATTR_DOMAIN);
 		
 		// Create shortened display name
 		String shortAddress = address.length() > 8 
@@ -339,34 +317,14 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 		);
 	}
 
-	/**
-	 * Generates a cryptographically secure random nonce.
-	 */
-	private String generateNonce() {
-		byte[] bytes = new byte[16];
-		SECURE_RANDOM.nextBytes(bytes);
-		StringBuilder sb = new StringBuilder();
-		for (byte b : bytes) {
-			sb.append(String.format("%02x", b));
-		}
-		return sb.toString();
-	}
-
-	/**
-	 * Extracts the domain (host) from a URL.
-	 */
-	private String extractDomain(String url) {
-		try {
-			URI uri = new URI(url);
-			String host = uri.getHost();
-			int port = uri.getPort();
-			if (port != -1 && port != 80 && port != 443) {
-				return host + ":" + port;
-			}
-			return host;
-		} catch (URISyntaxException e) {
-			return "localhost";
-		}
+	@Override
+	public void validateConfiguration() {
+		if (nonceExpirationSeconds <= 0)
+			throw new AuthenticationException("Wallet challenge lifetime must be positive");
+		if (!isAllChainsAllowed() && getParsedAllowedChainIds().isEmpty())
+			throw new AuthenticationException("Configure allowed chain IDs or '*' explicitly");
+		if (enableWhitelist && getParsedWhitelistedAddresses().isEmpty())
+			throw new AuthenticationException("An enabled whitelist must contain a valid address");
 	}
 
 	/**
@@ -385,6 +343,13 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 	 */
 	@Override
 	public boolean isValid(ConstraintValidatorContext context) {
+		try {
+			validateConfiguration();
+		} catch (AuthenticationException e) {
+			context.disableDefaultConstraintViolation();
+			context.buildConstraintViolationWithTemplate(e.getMessage()).addConstraintViolation();
+			return false;
+		}
 		if (disablePasswordLogin) {
 			User currentUser = SecurityUtils.getAuthUser();
 			if (currentUser == null) {

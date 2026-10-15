@@ -3,16 +3,16 @@ package io.onedev.server.search.entity.issue;
 import java.util.Collection;
 
 import org.jspecify.annotations.Nullable;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
-import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.util.ProjectScope;
+import io.onedev.server.util.QueryUtils;
 import io.onedev.server.util.criteria.Criteria;
 
 public class FixedInPullRequestCriteria extends Criteria<Issue> {
@@ -38,7 +38,7 @@ public class FixedInPullRequestCriteria extends Criteria<Issue> {
 	
 	public PullRequest getRequest() {
 		if (request == null)
-			request = EntityQuery.getPullRequest(project, value);
+			request = QueryUtils.getPullRequest(project, value);
 		return request;
 	}
 	

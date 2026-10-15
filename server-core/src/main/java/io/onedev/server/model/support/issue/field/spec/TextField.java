@@ -3,7 +3,7 @@ package io.onedev.server.model.support.issue.field.spec;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import io.onedev.server.buildspecmodel.inputspec.textinput.TextInput;
 import io.onedev.server.buildspecmodel.inputspec.textinput.defaultvalueprovider.DefaultValueProvider;
@@ -56,8 +56,8 @@ public class TextField extends FieldSpec {
 	}
 
 	@Override
-	public String getPropertyDef(Map<String, Integer> indexes) {
-		return TextInput.getPropertyDef(this, indexes, pattern, multiline, defaultValueProvider);
+	public String getPropertyDef(Map<String, Integer> indexes, boolean withDefaultValue) {
+		return TextInput.getPropertyDef(this, indexes, pattern, multiline, withDefaultValue?defaultValueProvider:null);
 	}
 
 	@Override

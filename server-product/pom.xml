@@ -7,7 +7,7 @@
 	<parent>
 		<groupId>io.onedev</groupId>
 		<artifactId>server</artifactId>
-		<version>14.1.9</version>
+		<version>16.9.1</version>
 	</parent>
 	<dependencies>
 		<dependency>
@@ -18,6 +18,11 @@
 		<dependency>
 			<groupId>io.onedev</groupId>
 			<artifactId>server-plugin-report-jest</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.onedev</groupId>
+			<artifactId>server-plugin-report-playwright</artifactId>
 			<version>${project.version}</version>
 		</dependency>
 		<dependency>
@@ -118,6 +123,16 @@
 		<dependency>
 			<groupId>io.onedev</groupId>
 			<artifactId>server-plugin-executor-remoteshell</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.onedev</groupId>
+			<artifactId>server-plugin-provisioner-servershell</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.onedev</groupId>
+			<artifactId>server-plugin-provisioner-serverdocker</artifactId>
 			<version>${project.version}</version>
 		</dependency>
 		<dependency>
@@ -277,6 +292,11 @@
 		</dependency>
 		<dependency>
 			<groupId>io.onedev</groupId>
+			<artifactId>server-plugin-pack-cargo</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.onedev</groupId>
 			<artifactId>server-plugin-pack-helm</artifactId>
 			<version>${project.version}</version>
 		</dependency>
@@ -306,8 +326,22 @@
 			<version>${project.version}</version>
 		</dependency>
 	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>io.onedev</groupId>
+				<artifactId>plugin-maven</artifactId>
+				<configuration>
+					<distributionDirectory>${project.basedir}/wrapper/distribution</distributionDirectory>
+					<!-- These generated files are replaced on every package, including incremental builds. -->
+					<distributionCleanupIncludes>boot/**, bin/**, agent/**, conf/wrapper*.conf</distributionCleanupIncludes>
+					<agentConfigurationIncludes>conf/wrapper.conf</agentConfigurationIncludes>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
 	<properties>
-		<executables>bin/*.sh, boot/wrapper-*</executables>
+		<executables>bin/*.sh, boot/wrapper-*, agent/bin/*.sh, agent/boot/wrapper-*</executables>
 		<moduleClass>io.onedev.server.product.ProductModule</moduleClass>
 	</properties>
 	<profiles>

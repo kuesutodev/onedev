@@ -1,14 +1,9 @@
 package io.onedev.server.web.page.help;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.List;
 
-import javax.ws.rs.DELETE;
-import javax.ws.rs.GET;
-import javax.ws.rs.POST;
-import javax.ws.rs.PUT;
-import javax.ws.rs.Path;
+import jakarta.ws.rs.Path;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.markup.html.basic.Label;
@@ -19,7 +14,7 @@ import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
-import edu.emory.mathcs.backport.java.util.Collections;
+import io.onedev.server.exception.NotFoundException;
 import io.onedev.server.web.component.link.ViewStateAwarePageLink;
 
 public class ResourceDetailPage extends ApiHelpPage {
@@ -30,10 +25,11 @@ public class ResourceDetailPage extends ApiHelpPage {
 	
 	public ResourceDetailPage(PageParameters params) {
 		super(params);
+		var className = params.get(PARAM_RESOURCE).toString();
 		try {
-			resourceClass = Class.forName(params.get(PARAM_RESOURCE).toString());
+			resourceClass = Class.forName(className);
 		} catch (ClassNotFoundException e) {
-			throw new RuntimeException(e);
+			throw new NotFoundException("Resource class not found: " + className);
 		}
 	}
 
@@ -50,19 +46,7 @@ public class ResourceDetailPage extends ApiHelpPage {
 
 			@Override
 			protected List<Method> load() {
-				List<Method> methods = new ArrayList<>();
-				
-				for (Method method: resourceClass.getMethods()) {
-					if (method.getAnnotation(GET.class) != null 
-							|| method.getAnnotation(POST.class) != null 
-							|| method.getAnnotation(DELETE.class) != null 
-							|| method.getAnnotation(PUT.class) != null) {
-						methods.add(method);
-					}
-				}
-				
-				Collections.sort(methods, new ApiComparator());
-				return methods;
+				return ApiHelpUtils.getResourceMethods(resourceClass);
 			}
 			
 		}) {

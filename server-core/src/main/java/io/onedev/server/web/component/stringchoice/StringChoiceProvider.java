@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
 import org.json.JSONException;
@@ -67,7 +67,7 @@ public class StringChoiceProvider extends ChoiceProvider<String> {
 		var name = displayNamesModel.getObject().get(choice);
 		if (name == null)
 			name = choice;
-		writer.key("id").value(choice).key("name").value(name);
+		writer.key("id").value(choice).key("text").value(name).key("name").value(name);
 		var description = descriptionsModel.getObject().get(choice);
 		if (description != null)
 			writer.key("description").value(description);

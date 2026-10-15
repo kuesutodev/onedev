@@ -1,12 +1,15 @@
 package io.onedev.server.plugin.executor.servershell;
 
-import static io.onedev.agent.ExecutorUtils.newInfoLogger;
-import static io.onedev.agent.ExecutorUtils.newWarningLogger;
-import static io.onedev.agent.ShellExecutorUtils.testCommands;
+import static io.onedev.agent.AgentUtils.newInfoLogger;
+import static io.onedev.agent.AgentUtils.newWarningLogger;
+import static io.onedev.agent.AgentUtils.testCommands;
+import static io.onedev.agent.job.JobUtils.getBuildDir;
+import static io.onedev.k8shelper.JobHelper.stringifyStepPosition;
 import static io.onedev.k8shelper.KubernetesHelper.cloneRepository;
-import static io.onedev.k8shelper.KubernetesHelper.installGitCert;
+import static io.onedev.k8shelper.KubernetesHelper.initRepository;
 import static io.onedev.k8shelper.KubernetesHelper.replacePlaceholders;
-import static io.onedev.k8shelper.KubernetesHelper.stringifyStepPosition;
+import static io.onedev.k8shelper.KubernetesHelper.setupGitCerts;
+import static io.onedev.k8shelper.JobHelper.buildStepSkipMessage;
 
 import java.io.File;
 import java.io.IOException;
@@ -16,22 +19,26 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
 
-import org.apache.commons.lang.SystemUtils;
+import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.SystemUtils;
 
-import io.onedev.agent.ExecutorUtils;
+import io.onedev.agent.job.JobUtils;
 import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.commons.bootstrap.SecretMasker;
-import io.onedev.commons.loader.AppLoader;
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.TaskLogger;
 import io.onedev.commons.utils.command.Commandline;
+import io.onedev.k8shelper.JobHelper;
 import io.onedev.k8shelper.BuildImageFacade;
+import io.onedev.k8shelper.CacheProvisioner;
 import io.onedev.k8shelper.CheckoutFacade;
-import io.onedev.k8shelper.CloneInfo;
 import io.onedev.k8shelper.CommandFacade;
 import io.onedev.k8shelper.CompositeFacade;
 import io.onedev.k8shelper.LeafFacade;
@@ -45,49 +52,67 @@ import io.onedev.k8shelper.SetupCacheFacade;
 import io.onedev.server.OneDev;
 import io.onedev.server.annotation.Code;
 import io.onedev.server.annotation.Editable;
-import io.onedev.server.annotation.Numeric;
 import io.onedev.server.annotation.OmitName;
+import io.onedev.server.cache.ServerJobCacheProvisioner;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.cluster.ClusterTask;
-import io.onedev.server.git.location.GitLocation;
+import io.onedev.server.git.GitUtils;
 import io.onedev.server.job.JobContext;
-import io.onedev.server.job.JobService;
 import io.onedev.server.job.JobRunnable;
-import io.onedev.server.job.ResourceAllocator;
-import io.onedev.server.job.ServerCacheHelper;
+import io.onedev.server.job.JobService;
+import io.onedev.server.job.JobTerminal;
+import io.onedev.server.job.match.JobMatch;
+import io.onedev.server.job.match.JobMatchContext;
 import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
-import io.onedev.server.plugin.executor.servershell.ServerShellExecutor.TestData;
+import io.onedev.server.service.ResourceService;
 import io.onedev.server.terminal.CommandlineShell;
 import io.onedev.server.terminal.Shell;
-import io.onedev.server.terminal.Terminal;
 import io.onedev.server.web.util.Testable;
 
 @Editable(order=ServerShellExecutor.ORDER, name="Server Shell Executor", description="" +
-		"This executor runs build jobs with OneDev server's shell facility.<br>" +
-		"<b class='text-danger'>WARNING</b>: Jobs running with this executor has same " +
-		"permission as OneDev server process. Make sure it can only be used by trusted jobs")
-public class ServerShellExecutor extends JobExecutor implements Testable<TestData> {
+		"This executor runs build jobs with OneDev server's shell facility")
+public class ServerShellExecutor extends JobExecutor implements Testable<Testable.None> {
 
 	private static final long serialVersionUID = 1L;
 	
 	static final int ORDER = 400;
 	
-	private String concurrency;
-	
+	private Integer concurrency;
+
 	private transient volatile LeafFacade runningStep;
 	
-	private transient volatile File buildHome;
-
 	@Editable(order=1000, description = "" +
 			"Specify max number of jobs this executor can run concurrently. " +
 			"Leave empty to set as CPU cores")
-	@Numeric
-	public String getConcurrency() {
+	@Min(1)
+	public Integer getConcurrency() {
 		return concurrency;
 	}
 
-	public void setConcurrency(String concurrency) {
+	public void setConcurrency(Integer concurrency) {
 		this.concurrency = concurrency;
+	}
+
+	@Editable(order=10000, name="Applicable Jobs", description="""
+			Specify applicable jobs of this executor. 
+			<b class='text-danger'>WARNING</b>: Jobs running with this executor has same privilege as OneDev process. 
+			Please make sure that only trusted jobs can use this executor""")
+	@io.onedev.server.annotation.JobMatch(withProjectCriteria = true, withJobCriteria = true)
+	@NotEmpty
+	public String getJobMatch() {
+		return jobMatch;
+	}
+
+	public void setJobMatch(String jobMatch) {
+		this.jobMatch = jobMatch;
+	}
+
+	@Override
+	public boolean isApplicable(JobMatchContext context) {
+		if (jobMatch != null)
+			return JobMatch.parse(jobMatch, true, true).matches(context);
+		else
+			return false;
 	}
 
 	private ClusterService getClusterService() {
@@ -98,13 +123,13 @@ public class ServerShellExecutor extends JobExecutor implements Testable<TestDat
 		return OneDev.getInstance(JobService.class);
 	}
 	
-	private ResourceAllocator getResourceAllocator() {
-		return OneDev.getInstance(ResourceAllocator.class);
+	private ResourceService getResourceService() {
+		return OneDev.getInstance(ResourceService.class);
 	}
 
-	private int getConcurrencyNumber() {
+	protected int getConcurrencyNumber() {
 		if (getConcurrency() != null)
-			return Integer.parseInt(getConcurrency());
+			return getConcurrency();
 		else
 			return 0;
 	}
@@ -115,13 +140,19 @@ public class ServerShellExecutor extends JobExecutor implements Testable<TestDat
 
 			@Override
 			public boolean run(TaskLogger jobLogger) {
+				return executeJob(jobLogger);
+			}
+
+			private boolean executeJob(TaskLogger jobLogger) {
 				notifyJobRunning(jobContext.getBuildId(), null);
-				checkApplicable();
 				
-				buildHome = new File(Bootstrap.getTempDir(),
-						"onedev-build-" + jobContext.getProjectId() + "-" + jobContext.getBuildNumber() + "-" + jobContext.getSubmitSequence());
-				FileUtils.createDir(buildHome);
-				File workspaceDir = new File(buildHome, "workspace");
+				var buildDir = getBuildDir(Bootstrap.getTempDir(), jobContext.getProjectId(), 
+						jobContext.getBuildNumber(), jobContext.getSubmitSequence());
+				FileUtils.createDir(buildDir);
+				File workDir = new File(buildDir, "work");
+				var cacheProvisioners = new ArrayList<CacheProvisioner>();
+				boolean successful = false;
+				boolean initializationCompleted = false;
 				SecretMasker.push(jobContext.getSecretMasker());
 				try {
 					String localServer = getClusterService().getLocalServerAddress();
@@ -134,24 +165,20 @@ public class ServerShellExecutor extends JobExecutor implements Testable<TestDat
 						throw new ExplicitException("This job requires services, which can only be supported "
 								+ "by docker aware executors");
 					}
-					FileUtils.createDir(workspaceDir);
+					FileUtils.createDir(workDir);
 
-					var cacheHelper = new ServerCacheHelper(buildHome, jobContext, jobLogger);
-					
 					jobLogger.log("Copying job dependencies...");
-					getJobService().copyDependencies(jobContext, workspaceDir);
+					getJobService().copyDependencies(jobContext, workDir);
 
-					File userHome = new File(buildHome, "user");
-					FileUtils.createDir(userHome);
-
-					getJobService().reportJobWorkspace(jobContext, workspaceDir.getAbsolutePath());
+					getJobService().reportJobWorkDir(jobContext, workDir.getAbsolutePath());
 					CompositeFacade entryFacade = new CompositeFacade(jobContext.getActions());
-
-					var successful = entryFacade.execute(new LeafHandler() {
+					var cacheConfigIndex = new AtomicInteger(1);
+					initializationCompleted = true;
+					successful = entryFacade.execute(new LeafHandler() {
 
 						@Override
 						public boolean execute(LeafFacade facade, List<Integer> position) {
-							return ExecutorUtils.runStep(entryFacade, position, jobLogger, () -> {
+							return JobUtils.runStep(position, jobLogger, () -> {
 								runningStep = facade;
 								try {
 									return doExecute(facade, position);
@@ -169,29 +196,30 @@ public class ServerShellExecutor extends JobExecutor implements Testable<TestDat
 											+ "remote docker executor, or kubernetes executor");
 								}
 
-								commandFacade.generatePauseCommand(buildHome);
+								commandFacade.generatePauseCommand(buildDir);
 
-								var commandDir = new File(buildHome, "command");
+								var commandDir = new File(buildDir, "command");
 								FileUtils.createDir(commandDir);
 								File stepScriptFile = new File(commandDir, "step-" + stringifyStepPosition(position) + commandFacade.getScriptExtension());
 								try {
 									FileUtils.writeStringToFile(
 											stepScriptFile,
-											commandFacade.normalizeCommands(replacePlaceholders(commandFacade.getCommands(), buildHome)),
+											commandFacade.normalizeCommands(replacePlaceholders(commandFacade.getCommands(), buildDir)),
 											StandardCharsets.UTF_8);
 								} catch (IOException e) {
 									throw new RuntimeException(e);
 								}
 
-								Commandline interpreter = commandFacade.getScriptInterpreter();
-								Map<String, String> environments = new HashMap<>();
-								environments.put("GIT_HOME", userHome.getAbsolutePath());
-								environments.put("ONEDEV_WORKSPACE", workspaceDir.getAbsolutePath());
-								environments.putAll(commandFacade.getEnvMap());
-								interpreter.workingDir(workspaceDir).environments(environments);
-								interpreter.addArgs(stepScriptFile.getAbsolutePath());
+								Commandline cmdline = new Commandline(commandFacade.getExecutable());
+								cmdline.addArgs(commandFacade.getScriptOptions());
 
-								var result = interpreter.execute(newInfoLogger(jobLogger), newWarningLogger(jobLogger));
+								Map<String, String> envs = new HashMap<>();
+								envs.put("ONEDEV_WORKDIR", workDir.getAbsolutePath());
+								envs.putAll(commandFacade.getEnvMap());
+								cmdline.workingDir(workDir).envs(envs);
+								cmdline.addArgs(stepScriptFile.getAbsolutePath());
+
+								var result = cmdline.execute(newInfoLogger(jobLogger), newWarningLogger(jobLogger));
 								if (result.getReturnCode() != 0) {
 									jobLogger.error("Command exited with code " + result.getReturnCode());
 									return false;
@@ -204,40 +232,39 @@ public class ServerShellExecutor extends JobExecutor implements Testable<TestDat
 								CheckoutFacade checkoutFacade = (CheckoutFacade) facade;
 								jobLogger.log("Checking out code...");
 
-								Commandline git = new Commandline(AppLoader.getInstance(GitLocation.class).getExecutable());
+								var infoLogger = newInfoLogger(jobLogger);
+								var warningLogger = newWarningLogger(jobLogger);
 
-								Map<String, String> environments = new HashMap<>();
-								environments.put("HOME", userHome.getAbsolutePath());
-								git.environments(environments);
+								var git = GitUtils.newGit();
+								checkoutFacade.setupWorkingDir(git, workDir);							
+								initRepository(git, infoLogger, warningLogger);
 
-								checkoutFacade.setupWorkingDir(git, workspaceDir);
+								git.clearArgs();
+								var trustCertsFile = new File(buildDir, "trust-certs.pem");
+								setupGitCerts(git, Bootstrap.getTrustCertsDir(), trustCertsFile,
+									trustCertsFile.getAbsolutePath(), infoLogger, warningLogger);
 
-								File trustCertsFile = new File(buildHome, "trust-certs.pem");
-								installGitCert(git, Bootstrap.getTrustCertsDir(), trustCertsFile,
-										trustCertsFile.getAbsolutePath(),
-										newInfoLogger(jobLogger),
-										newWarningLogger(jobLogger));
-
-								CloneInfo cloneInfo = checkoutFacade.getCloneInfo();
-								cloneInfo.writeAuthData(userHome, git, false,
-										newInfoLogger(jobLogger),
-										newWarningLogger(jobLogger));
-
-								int cloneDepth = checkoutFacade.getCloneDepth();
-
-								cloneRepository(git, jobContext.getProjectGitDir(), cloneInfo.getCloneUrl(), jobContext.getRefName(),
-										jobContext.getCommitId().name(), checkoutFacade.isWithLfs(), checkoutFacade.isWithSubmodules(),
-										cloneDepth, newInfoLogger(jobLogger), newWarningLogger(jobLogger));
+								var cloneInfo = checkoutFacade.getCloneInfo();
+								cloneInfo.setupGitAuth(git, buildDir, buildDir.getAbsolutePath(), infoLogger, warningLogger);
+								
+								var branch = GitUtils.ref2branch(jobContext.getRefName());
+								cloneRepository(git, jobContext.getProjectGitDir(), cloneInfo.getCloneUrl(),
+										branch, jobContext.getCommitId().name(), checkoutFacade.isWithLfs(),
+										checkoutFacade.isWithSubmodules(), checkoutFacade.getCloneDepth(),
+										infoLogger, warningLogger);
 							} else if (facade instanceof SetupCacheFacade) {
 								SetupCacheFacade setupCacheFacade = (SetupCacheFacade) facade;
-								for (var cachePath: setupCacheFacade.getPaths()) {
-									if (new File(cachePath).isAbsolute())
-										throw new ExplicitException("Shell executor does not allow absolute cache path: " + cachePath);
+								for (var path: setupCacheFacade.getCacheConfig().getPaths()) {
+									if (FilenameUtils.getPrefixLength(path) > 0)
+										throw new ExplicitException("Shell executor does not allow absolute cache path: " + path);
 								}
-								cacheHelper.setupCache(setupCacheFacade);
+								var cacheProvisioner = new ServerJobCacheProvisioner(setupCacheFacade.getCacheConfig(), 
+										cacheConfigIndex.getAndIncrement(), jobContext);
+								cacheProvisioner.download(buildDir, jobLogger);
+								cacheProvisioners.add(cacheProvisioner);
 							} else if (facade instanceof ServerSideFacade) {
 								ServerSideFacade serverSideFacade = (ServerSideFacade) facade;
-								return serverSideFacade.execute(buildHome, new ServerSideFacade.Runner() {
+								return serverSideFacade.execute(buildDir, new ServerSideFacade.Runner() {
 
 									@Override
 									public ServerStepResult run(File inputDir, Map<String, String> placeholderValues) {
@@ -254,75 +281,70 @@ public class ServerShellExecutor extends JobExecutor implements Testable<TestDat
 
 						@Override
 						public void skip(LeafFacade facade, List<Integer> position) {
-							jobLogger.notice("Step \"" + entryFacade.getPathAsString(position) + "\" is skipped");
+							jobLogger.log(buildStepSkipMessage(position));
 						}
 
 					}, new ArrayList<>());
 
-					cacheHelper.buildFinished(successful);
-					
 					return successful;
 				} finally {
-					SecretMasker.pop();
-					// Fix https://code.onedev.io/onedev/server/~issues/597
-					if (SystemUtils.IS_OS_WINDOWS && workspaceDir.exists())
-						FileUtils.deleteDir(workspaceDir);
-					synchronized (buildHome) {
-						FileUtils.deleteDir(buildHome);
+					try {
+						if (initializationCompleted)
+							jobLogger.log(JobUtils.buildPhaseMessage(JobHelper.FINALIZATION));
+						if (successful) {
+							for (var cacheProvisioner : cacheProvisioners)
+								cacheProvisioner.upload(buildDir, jobLogger);
+						}
+					} finally {
+						SecretMasker.pop();
+						synchronized (buildDir) {
+							FileUtils.deletePath(buildDir, 5);
+						}
 					}
 				}
 			}
 
 			@Override
 			public void resume(JobContext jobContext) {
-				if (buildHome != null) synchronized (buildHome) {
-					if (buildHome.exists())
-						FileUtils.touchFile(new File(buildHome, "continue"));
-				}
+				var buildDir = getBuildDir(Bootstrap.getTempDir(), jobContext.getProjectId(), 
+						jobContext.getBuildNumber(), jobContext.getSubmitSequence());
+				if (buildDir.exists())
+					FileUtils.touchFile(new File(buildDir, "continue"));
 			}
 
 			@Override
-			public Shell openShell(JobContext jobContext, Terminal terminal) {
-				if (buildHome != null) {
-					Commandline shell;
+			public Shell openShell(JobContext jobContext, JobTerminal terminal) {
+				var buildDir = getBuildDir(Bootstrap.getTempDir(), jobContext.getProjectId(), 
+						jobContext.getBuildNumber(), jobContext.getSubmitSequence());
+				if (buildDir.exists()) {
+					Commandline cmdline;
 					if (runningStep instanceof CommandFacade) {
 						CommandFacade commandStep = (CommandFacade) runningStep;
-						shell = new Commandline(commandStep.getShell(SystemUtils.IS_OS_WINDOWS, null)[0]);
+						cmdline = new Commandline(commandStep.getExecutable());
 					} else if (SystemUtils.IS_OS_WINDOWS) {
-						shell = new Commandline("cmd");
+						cmdline = new Commandline("cmd");
 					} else {
-						shell = new Commandline("sh");
+						cmdline = new Commandline("sh");
 					}
-					shell.workingDir(new File(buildHome, "workspace"));
-					return new CommandlineShell(terminal, shell);
+					cmdline.workingDir(new File(buildDir, "work"));
+					return new CommandlineShell(terminal, cmdline);
 				} else {
-					throw new ExplicitException("Shell not ready");
+					throw new ExplicitException("Job not running");
 				}
 			}
 			
 		});
 		jobLogger.log("Pending resource allocation...");
-		return getResourceAllocator().runServerJob(getName(), getConcurrencyNumber(), 
-				1, runnable);
-	}
-	
-	private void checkApplicable() {
-		if (OneDev.getK8sService() != null) {
-			throw new ExplicitException(""
-					+ "OneDev running inside kubernetes cluster does not support server shell executor. "
-					+ "Please use kubernetes executor instead");
-		} else if (Bootstrap.isInDocker()) {
-			throw new ExplicitException("Server shell executor is only supported when OneDev is installed "
-					+ "directly on bare metal/virtual machine");
+		try {
+			return getResourceService().submitServerTask(null, getName(), getConcurrencyNumber(), 1, runnable).get();
+		} catch (InterruptedException | ExecutionException e) {
+			throw new RuntimeException(e);
 		}
 	}
-
+	
 	@Override
-	public void test(TestData testData, TaskLogger jobLogger) {
-		checkApplicable();
-		
-		Commandline git = new Commandline(AppLoader.getInstance(GitLocation.class).getExecutable());
-		testCommands(git, testData.getCommands(), jobLogger);
+	public void test(None testData, TaskLogger jobLogger) {
+		testCommands(jobLogger);
 	}
 	
 	@Editable(name="Specify Shell/Batch Commands to Run")

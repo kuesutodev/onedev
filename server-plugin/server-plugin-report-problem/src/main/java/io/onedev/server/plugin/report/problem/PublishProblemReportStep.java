@@ -11,6 +11,7 @@ import io.onedev.server.buildspec.step.PublishReportStep;
 import io.onedev.server.codequality.CodeProblem;
 import io.onedev.server.codequality.CodeProblem.Severity;
 import io.onedev.server.codequality.BlobTarget;
+import io.onedev.server.codequality.ProblemReport;
 import io.onedev.server.service.BuildService;
 import io.onedev.server.service.BuildMetricService;
 import io.onedev.server.service.ProjectService;
@@ -20,7 +21,7 @@ import io.onedev.server.persistence.SessionService;
 import io.onedev.server.persistence.dao.Dao;
 import org.apache.commons.lang3.SerializationUtils;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 import java.io.*;
 import java.util.Collection;
 import java.util.List;
@@ -67,11 +68,11 @@ public abstract class PublishProblemReportStep extends PublishReportStep {
 								build.getProject().getId(), reportDir.getParentFile());
 						return aReport;
 					} else {
-						FileUtils.deleteDir(reportDir);
+						FileUtils.deletePath(reportDir);
 						return null;
 					}
 				} catch (Exception e) {
-					FileUtils.deleteDir(reportDir);
+					FileUtils.deletePath(reportDir);
 					throw ExceptionUtils.unchecked(e);
 				}
 			});
@@ -101,7 +102,7 @@ public abstract class PublishProblemReportStep extends PublishReportStep {
 				OneDev.getInstance(Dao.class).persist(metric);
 
 				if (report.getProblems().stream().anyMatch(it -> it.getSeverity().ordinal() <= failThreshold.ordinal())) {
-					logger.error(getReportName() + ": found problems with or severer than " + failThreshold + " severity");
+					logger.error("[" + getReportName() + "]: found problems with severity " + failThreshold + " or higher");
 					return new ServerStepResult(false);
 				} else {
 					return new ServerStepResult(true);

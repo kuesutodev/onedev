@@ -10,22 +10,27 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.validation.constraints.Min;
-import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.Pattern;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.JsonParser;
 
+import dev.langchain4j.http.client.jdk.JdkHttpClientBuilder;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
+import io.onedev.server.OneDev;
 import io.onedev.server.annotation.ChoiceProvider;
 import io.onedev.server.annotation.Editable;
+import io.onedev.server.annotation.Password;
+import io.onedev.server.rest.annotation.Api;
 import io.onedev.server.util.EditContext;
+import nl.altindag.ssl.SSLFactory;
 
 @Editable(order=100)
 public class AiModelSetting implements Serializable {
@@ -36,18 +41,23 @@ public class AiModelSetting implements Serializable {
 
     private static final Logger logger = LoggerFactory.getLogger(AiModelSetting.class);
 
+    @Api(order=100, description="Base URL of OpenAI compatible API endpoint")
     private String baseUrl;
 
+    @Api(order=200, description="API key for authentication. Leave empty for anonymous access")
     private String apiKey;
 
+    @Api(order=300, description="Name of the model to use")
     private String name;
 
+    @Api(order=400, description="Timeout in seconds to get model response")
     private int timeoutSeconds = 30;
 
     @Editable(order=200, name="Base URL", placeholder="https://api.openai.com/v1", description="""
-        Base URL of <b class='text-info'>OpenAI compatible</b> API endpoint. Leave empty to use OpenAI official endpoint. 
+        Base URL of <b class='text-info'>OpenAI compatible</b> API endpoint. 
         <b class='text-danger'>NOTE:</b> Make sure base URL specified here supports HTTP/2 connection. HTTP/1.1 is not 
         supported and will get a connection timeout error""")
+    @NotEmpty
     @Pattern(regexp="https?://.+", message="Base URL should be a valid http/https URL")
     public String getBaseUrl() {
         return baseUrl;
@@ -58,6 +68,7 @@ public class AiModelSetting implements Serializable {
     }
 
     @Editable(order=300, name="API Key", description="Optionally specify API key for authentication")
+    @Password
     public String getApiKey() {
         return apiKey;
     }
@@ -89,6 +100,12 @@ public class AiModelSetting implements Serializable {
         this.timeoutSeconds = timeoutSeconds;
     }
 
+    private static HttpClient.Builder newHttpClientBuilder() {
+        var builder = HttpClient.newBuilder();
+        builder.sslContext(OneDev.getInstance(SSLFactory.class).getSslContext());
+        return builder;
+    }
+
     @SuppressWarnings("unused")
     private static List<String> getModels() {
         var baseUrl = (String) EditContext.get().getInputValue("baseUrl");
@@ -100,7 +117,7 @@ public class AiModelSetting implements Serializable {
         try {
             var modelsUrl = baseUrl.endsWith("/") ? baseUrl + "models" : baseUrl + "/models";
             
-            HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+            HttpClient client = newHttpClientBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
 
             var requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(modelsUrl))
@@ -136,21 +153,31 @@ public class AiModelSetting implements Serializable {
         }
     }
 
+    private static JdkHttpClientBuilder newLangChainHttpClientBuilder() {
+        return new JdkHttpClientBuilder().httpClientBuilder(newHttpClientBuilder());
+    }
+
     public ChatModel getChatModel() {
         return OpenAiChatModel.builder()
+            .httpClientBuilder(newLangChainHttpClientBuilder())
             .apiKey(apiKey)
             .baseUrl(baseUrl)
             .modelName(name)
             .timeout(Duration.ofSeconds(timeoutSeconds))
+            .returnThinking(true)
+            .sendThinking(true)
             .build(); 
     }
 
     public StreamingChatModel getStreamingChatModel() {
         return OpenAiStreamingChatModel.builder()
+            .httpClientBuilder(newLangChainHttpClientBuilder())
             .apiKey(apiKey)
             .baseUrl(baseUrl)
             .modelName(name)
             .timeout(Duration.ofSeconds(timeoutSeconds))
+            .returnThinking(true)
+            .sendThinking(true)
             .build();
     }
 

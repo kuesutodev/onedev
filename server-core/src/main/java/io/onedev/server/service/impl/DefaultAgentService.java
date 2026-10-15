@@ -16,16 +16,16 @@ import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.Root;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Root;
 
-import org.apache.commons.lang.SerializationUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.SerializationUtils;
+import org.apache.commons.lang3.Strings;
 import org.eclipse.jetty.websocket.api.Session;
-import org.hibernate.criterion.Restrictions;
+import io.onedev.server.persistence.dao.Restrictions;
 import org.hibernate.query.Query;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -59,10 +59,10 @@ import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.persistence.dao.EntityCriteria;
 import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.search.entity.EntitySort;
-import io.onedev.server.search.entity.agent.AgentQuery;
 import io.onedev.server.service.AgentAttributeService;
 import io.onedev.server.service.AgentService;
 import io.onedev.server.service.AgentTokenService;
+import io.onedev.server.util.QueryUtils;
 import io.onedev.server.util.criteria.Criteria;
 import io.onedev.server.validation.validator.AttributeNameValidator;
 
@@ -105,7 +105,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 			Properties props = new Properties();
 			props.load(is);
 			for (String dependency: Splitter.on(';').omitEmptyStrings().split(props.getProperty("dependencies")))  
-				agentLibs.add(StringUtils.replace(dependency, ":", "-") + ".jar");
+				agentLibs.add(Strings.CS.replace(dependency, ":", "-") + ".jar");
 			agentVersion = props.getProperty("version");
 			agentLibs.add(props.getProperty("id") + "-" + agentVersion + ".jar");
 		} catch (IOException e) {
@@ -127,11 +127,10 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 		osNames = hazelcastInstance.getMap("agentOsNames");
 		osArchs = hazelcastInstance.getMap("agentOsArchs");
 		
-		var cacheInited = hazelcastInstance.getCPSubsystem().getAtomicLong("agentCacheInited");
+		var cacheInited = clusterService.getAtomicLong("agentCacheInited");
 		clusterService.initWithLead(cacheInited, () -> {
-			@SuppressWarnings("unchecked")
 			Query<Object[]> query = dao.getSession().createQuery(String.format("select %s, %s from Agent",
-					Agent.PROP_OS_NAME, Agent.PROP_OS_ARCH));
+					Agent.PROP_OS_NAME, Agent.PROP_OS_ARCH), Object[].class);
 			for (Object[] row: query.list()) {
 				osNames.put((String) row[0], (String) row[0]);
 				osArchs.put((String) row[1], (String) row[1]);
@@ -220,7 +219,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 		if (prevSession != null) {
 			try {
 				prevSession.disconnect();
-			} catch (IOException ignored) {
+			} catch (RuntimeException ignored) {
 			}
 		}
 		
@@ -240,11 +239,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 	}
 
 	private void removeReferences(Agent agent) {
-		Query<?> query = getSession().createQuery("update Build set agent=null where agent=:agent");
-		query.setParameter("agent", agent);
-		query.executeUpdate();
-
-		query = getSession().createQuery("update DevSession set agent=null where agent=:agent");
+		var query = getSession().createMutationQuery("update Build set agent=null where agent=:agent");
 		query.setParameter("agent", agent);
 		query.executeUpdate();
 	}
@@ -303,16 +298,16 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 		if (query.getCriteria() != null)
 			criteriaQuery.where(query.getCriteria().getPredicate(null, criteriaQuery, root, builder));
 
-		List<javax.persistence.criteria.Order> orders = new ArrayList<>();
+		List<jakarta.persistence.criteria.Order> orders = new ArrayList<>();
 		for (EntitySort sort: query.getSorts()) {
 			if (sort.getDirection() == ASCENDING)
-				orders.add(builder.asc(AgentQuery.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty())));
+				orders.add(builder.asc(QueryUtils.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty())));
 			else
-				orders.add(builder.desc(AgentQuery.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty())));
+				orders.add(builder.desc(QueryUtils.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty())));
 		}
 
 		if (orders.isEmpty())
-			orders.add(builder.asc(AgentQuery.getPath(root, Agent.PROP_NAME)));
+			orders.add(builder.asc(QueryUtils.getPath(root, Agent.PROP_NAME)));
 		criteriaQuery.orderBy(orders);
 		
 		return criteriaQuery;
@@ -355,7 +350,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 					Session session = agentSessions.get(agentId);
 					if (session != null)
 						new Message(MessageTypes.RESTART, new byte[0]).sendBy(session);
-				} catch (Exception e) {
+				} catch (Throwable e) {
 					logger.error("Error restarting agent '" + agentName + "'", e);
 				}
 				return null;
@@ -372,7 +367,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 					Session session = agentSessions.get(agentId);
 					if (session != null)
 						session.disconnect();
-				} catch (Exception e) {
+				} catch (Throwable e) {
 					logger.error("Error disconnecting agent with id '" + agentId + "'", e);
 				}
 				return null;
@@ -401,7 +396,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 							new Message(MessageTypes.STOP, new byte[0]).sendBy(prevSession);
 							prevSession.disconnect();
 						}
-					} catch (Exception e) {
+					} catch (Throwable e) {
 						logger.error("Error disconnecting agent '" + agentName + "'", e);						
 					}
 					return null;
@@ -439,7 +434,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 						byte[] attributeBytes = SerializationUtils.serialize((Serializable) attributes);
 						new Message(MessageTypes.UPDATE_ATTRIBUTES, attributeBytes).sendBy(session);
 					}
-				} catch (Exception e) {
+				} catch (Throwable e) {
 					logger.error("Error updating attributes of agent '" + agentName + "'", e);
 				}
 				return null;
@@ -456,7 +451,7 @@ public class DefaultAgentService extends BaseEntityService<Agent> implements Age
 				Session session = agentSessions.get(agentId);
 				if (session != null) {
 					try {
-						return WebsocketUtils.call(session, new LogRequest(), 60000);
+						return WebsocketUtils.call(session, new LogRequest());
 					} catch (InterruptedException | TimeoutException e) {
 						throw new RuntimeException(e);
 					}

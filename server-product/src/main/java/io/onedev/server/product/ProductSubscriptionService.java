@@ -1,6 +1,6 @@
 package io.onedev.server.product;
 
-import javax.inject.Singleton;
+import jakarta.inject.Singleton;
 
 import org.apache.wicket.Component;
 import org.apache.wicket.markup.html.WebMarkupContainer;

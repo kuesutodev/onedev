@@ -3,7 +3,7 @@ package io.onedev.server.entityreference;
 import java.io.Serializable;
 
 import org.jspecify.annotations.Nullable;
-import javax.validation.ValidationException;
+import jakarta.validation.ValidationException;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
@@ -46,6 +46,8 @@ public abstract class EntityReference implements Serializable {
 			return new IssueReference(project, number);
 		else if (type.equalsIgnoreCase(BuildReference.TYPE))
 			return new BuildReference(project, number);
+		else if (type.equalsIgnoreCase(WorkspaceReference.TYPE))
+			return new WorkspaceReference(project, number);
 		else
 			return new PullRequestReference(project, number);
 	}

@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.commons.codeassist.InputSuggestion;
 import io.onedev.commons.utils.StringUtils;
@@ -15,7 +15,7 @@ import io.onedev.server.annotation.Code;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Interpolative;
 import io.onedev.server.buildspec.BuildSpec;
-import io.onedev.server.buildspec.step.commandinterpreter.DefaultInterpreter;
+import io.onedev.server.buildspec.step.commandinterpreter.PosixInterpreter;
 import io.onedev.server.buildspec.step.commandinterpreter.Interpreter;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.Project;
@@ -123,7 +123,7 @@ public class SSHCommandStep extends CommandStep {
 
 	@Override
 	public String getRunAs() {
-		return null;
+		return "0:0";
 	}
 
 	@Override
@@ -138,7 +138,7 @@ public class SSHCommandStep extends CommandStep {
 
 	@Override
 	public Interpreter getInterpreter() {
-		return new DefaultInterpreter() {
+		return new PosixInterpreter() {
 			@Override
 			public String getCommands() {
 				var commandsBuilder = new StringBuilder();

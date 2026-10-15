@@ -3,7 +3,9 @@ package io.onedev.server.buildspecmodel.inputspec.booleaninput;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.ValidationException;
+import jakarta.validation.ValidationException;
+
+import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Lists;
 
@@ -18,7 +20,7 @@ public class BooleanInput {
 	}
 	
 	public static String getPropertyDef(InputSpec inputSpec, Map<String, Integer> indexes, 
-			DefaultValueProvider defaultValueProvider) {
+			@Nullable DefaultValueProvider defaultValueProvider) {
 		int index = indexes.get(inputSpec.getName());
 		
 		StringBuffer buffer = new StringBuffer();

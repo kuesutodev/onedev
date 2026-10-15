@@ -9,6 +9,8 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import io.onedev.server.OneDev;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.cluster.ClusterTask;
@@ -20,13 +22,15 @@ import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.web.component.link.ViewStateAwarePageLink;
 import io.onedev.server.web.editable.BeanContext;
 import io.onedev.server.web.page.project.ProjectPage;
-import io.onedev.server.web.page.project.dashboard.ProjectDashboardPage;
+import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.page.project.setting.ProjectSettingPage;
 
 public class GitPackConfigPage extends ProjectSettingPage {
 
 	public GitPackConfigPage(PageParameters params) {
 		super(params);
+		if (isProjectDefaults())
+			throw new EntityNotFoundException("Project not found");
 	}
 
 	@Override
@@ -74,6 +78,11 @@ public class GitPackConfigPage extends ProjectSettingPage {
 	}
 
 	@Override
+	protected boolean hasProjectDefaults() {
+		return false;
+	}
+
+	@Override
 	protected Component newProjectTitle(String componentId) {
 		return new Label(componentId, "<span class='text-truncate'>" + _T("Git Pack Config") + "</span>").setEscapeModelStrings(false);
 	}
@@ -83,7 +92,7 @@ public class GitPackConfigPage extends ProjectSettingPage {
 		if (SecurityUtils.canManageProject(project)) 
 			return new ViewStateAwarePageLink<Void>(componentId, GitPackConfigPage.class, paramsOf(project.getId()));
 		else 
-			return new ViewStateAwarePageLink<Void>(componentId, ProjectDashboardPage.class, ProjectPage.paramsOf(project.getId()));
+			return new ViewStateAwarePageLink<Void>(componentId, ProjectOverviewPage.class, ProjectPage.paramsOf(project.getId()));
 	}
 	
 }

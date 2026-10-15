@@ -3,8 +3,8 @@ package io.onedev.server.buildspec.param.spec;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.Valid;
-import javax.validation.constraints.NotNull;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 
 import io.onedev.server.buildspecmodel.inputspec.groupchoiceinput.GroupChoiceInput;
 import io.onedev.server.buildspecmodel.inputspec.groupchoiceinput.choiceprovider.AllGroups;
@@ -48,8 +48,8 @@ public class GroupChoiceParam extends ParamSpec {
 	}
 
 	@Override
-	public String getPropertyDef(Map<String, Integer> indexes) {
-		return GroupChoiceInput.getPropertyDef(this, indexes, choiceProvider, defaultValueProvider);
+	public String getPropertyDef(Map<String, Integer> indexes, boolean withDefaultValue) {
+		return GroupChoiceInput.getPropertyDef(this, indexes, choiceProvider, withDefaultValue?defaultValueProvider:null);
 	}
 
 	@Editable

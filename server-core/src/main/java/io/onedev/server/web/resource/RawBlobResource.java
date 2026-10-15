@@ -1,23 +1,16 @@
 package io.onedev.server.web.resource;
 
-import com.google.common.base.Splitter;
-import io.onedev.commons.utils.ExplicitException;
-import io.onedev.k8shelper.KubernetesHelper;
-import io.onedev.server.OneDev;
-import io.onedev.server.cluster.ClusterService;
-import io.onedev.server.service.ProjectService;
-import io.onedev.server.exception.ExceptionUtils;
-import io.onedev.server.git.Blob;
-import io.onedev.server.git.BlobIdent;
-import io.onedev.server.git.GitUtils;
-import io.onedev.server.git.LfsObject;
-import io.onedev.server.model.Project;
-import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.util.IOUtils;
-import io.onedev.server.util.LongRange;
-import io.onedev.server.web.mapper.ProjectMapperUtils;
-import io.onedev.server.web.util.MimeUtils;
-import io.onedev.server.web.util.WicketUtils;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
+import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.ws.rs.core.HttpHeaders;
+
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.client.utils.URIBuilder;
 import org.apache.shiro.authz.UnauthorizedException;
@@ -27,27 +20,35 @@ import org.apache.wicket.request.resource.ContentDisposition;
 import org.eclipse.jetty.io.EofException;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.jspecify.annotations.Nullable;
-import javax.persistence.EntityNotFoundException;
-import javax.ws.rs.core.HttpHeaders;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
-import java.net.URISyntaxException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
+import io.onedev.k8shelper.KubernetesHelper;
+import io.onedev.server.OneDev;
+import io.onedev.server.cluster.ClusterService;
+import io.onedev.server.exception.ExceptionUtils;
+import io.onedev.server.exception.NotAcceptableException;
+import io.onedev.server.git.Blob;
+import io.onedev.server.git.BlobIdent;
+import io.onedev.server.git.GitUtils;
+import io.onedev.server.git.LfsObject;
+import io.onedev.server.model.Project;
+import io.onedev.server.security.SecurityUtils;
+import io.onedev.server.service.ProjectService;
+import io.onedev.server.util.IOUtils;
+import io.onedev.server.util.LongRange;
+import io.onedev.server.web.mapper.ProjectMapperUtils;
+import io.onedev.server.web.util.MimeUtils;
+import io.onedev.server.web.util.WicketUtils;
 
 public class RawBlobResource extends AbstractResource {
 
 	private static final long serialVersionUID = 1L;
 	
 	private static final String PARAM_DISPOSITION = "disposition";
+	private static final String PARAM_REVISION = "revision";
+	private static final String PARAM_FILE = "file";
 	
 	private static final Logger logger = LoggerFactory.getLogger(RawBlobResource.class);
 
@@ -60,23 +61,12 @@ public class RawBlobResource extends AbstractResource {
 		if (project == null)
 			throw new EntityNotFoundException("Project not found: " + projectPath);
 		
-		List<String> revisionAndPathSegments = new ArrayList<>();
-		for (int i = 0; i < params.getIndexedCount(); i++) {
-			String segment = params.get(i).toString();
-			if (segment.contains(".."))
-				throw new ExplicitException("Invalid request path");
-			if (segment.length() != 0)
-				revisionAndPathSegments.add(segment);
-		}
-
-		BlobIdent blobIdent = new BlobIdent(project, revisionAndPathSegments);
-
-		String revision = blobIdent.revision;
-		String path = blobIdent.path;
+		String revision = params.get(PARAM_REVISION).toOptionalString();
+		String path = GitUtils.normalizePath(params.get(PARAM_FILE).toOptionalString());
 		if (StringUtils.isBlank(revision) || StringUtils.isBlank(path))
-			throw new IllegalArgumentException("Revision and path should be specified");
+			throw new NotAcceptableException("Revision and path should be specified");
 
-		if (!SecurityUtils.canReadCode(project))
+		if (!SecurityUtils.canReadFile(project, path))
 			throw new UnauthorizedException();
 
 		final Blob blob = project.getBlob(new BlobIdent(revision, path, 0), true);
@@ -101,8 +91,13 @@ public class RawBlobResource extends AbstractResource {
 		}
 		
 		String disposition = params.get(PARAM_DISPOSITION).toOptionalString();
-		if (disposition != null)
-			response.setContentDisposition(ContentDisposition.valueOf(disposition));
+		if (disposition != null) {
+			try {
+				response.setContentDisposition(ContentDisposition.valueOf(disposition));
+			} catch (IllegalArgumentException e) {
+				throw new NotAcceptableException("Invalid content disposition: " + disposition);
+			}
+		}
 		
 		response.setWriteCallback(new WriteCallback() {
 
@@ -192,15 +187,8 @@ public class RawBlobResource extends AbstractResource {
 		if (disposition != null)
 			params.add(PARAM_DISPOSITION, disposition.name());
 		
-		int index = 0;
-		for (String segment: Splitter.on("/").split(blobIdent.revision)) {
-			params.set(index, segment);
-			index++;
-		}
-		for (String segment: Splitter.on("/").split(blobIdent.path)) {
-			params.set(index, segment);
-			index++;
-		}
+		params.set(PARAM_REVISION, blobIdent.revision);
+		params.set(PARAM_FILE, blobIdent.path);
 
 		return params;
 	}

@@ -5,8 +5,8 @@ import static io.onedev.server.web.translation.Translation._T;
 import java.lang.reflect.Method;
 import java.util.Set;
 
-import javax.validation.ConstraintViolation;
-import javax.validation.Validator;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.ajax.AjaxRequestTarget;
@@ -22,9 +22,11 @@ import org.apache.wicket.validation.INullAcceptingValidator;
 import org.jspecify.annotations.Nullable;
 
 import io.onedev.commons.loader.AppLoader;
+import io.onedev.server.OneDev;
+import io.onedev.server.SubscriptionService;
 import io.onedev.server.annotation.OmitName;
-import io.onedev.server.util.ComponentContext;
-import io.onedev.server.web.util.WicketUtils;
+import io.onedev.server.util.ComponentHierarchical;
+import io.onedev.server.util.HierarchicalContext;
 
 public abstract class PropertyEditor<T> extends ValueEditor<T> {
 
@@ -41,7 +43,7 @@ public abstract class PropertyEditor<T> extends ValueEditor<T> {
 		super.onInitialize();
 
 		add((INullAcceptingValidator<T>) validatable -> {
-			ComponentContext.push(new ComponentContext(PropertyEditor.this));
+			HierarchicalContext.push(new HierarchicalContext(new ComponentHierarchical(PropertyEditor.this)));
 			try {
 				Validator validator = AppLoader.getInstance(Validator.class);
 				Set<?> violations = validator.validateValue(
@@ -51,7 +53,7 @@ public abstract class PropertyEditor<T> extends ValueEditor<T> {
 					error(_T(violation.getMessage()));
 				}
 			} finally {
-				ComponentContext.pop();
+				HierarchicalContext.pop();
 			}
 		});
 		
@@ -73,7 +75,7 @@ public abstract class PropertyEditor<T> extends ValueEditor<T> {
 			
 		}));
 		
-		if (descriptor.isSubscriptionRequired() && !WicketUtils.isSubscriptionActive())
+		if (descriptor.isSubscriptionRequired() && !OneDev.getInstance(SubscriptionService.class).isSubscriptionActive())
 			add(AttributeAppender.append("class", "disabled"));
 		setOutputMarkupId(true);
 	}
@@ -125,7 +127,7 @@ public abstract class PropertyEditor<T> extends ValueEditor<T> {
 
 			@Override
 			protected String load() {
-				ComponentContext.push(new ComponentContext(PropertyEditor.this));
+				HierarchicalContext.push(new HierarchicalContext(new ComponentHierarchical(PropertyEditor.this)));
 				try {
 					Method getter = descriptor.getPropertyGetter();
 					
@@ -137,7 +139,7 @@ public abstract class PropertyEditor<T> extends ValueEditor<T> {
 					else 
 						return "";
 				} finally {
-					ComponentContext.pop();
+					HierarchicalContext.pop();
 				}
 			}
 			

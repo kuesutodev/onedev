@@ -2,10 +2,10 @@ package io.onedev.server.service.impl;
 
 import java.util.List;
 
-import javax.inject.Singleton;
+import jakarta.inject.Singleton;
 
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Restrictions;
+import io.onedev.server.persistence.dao.Order;
+import io.onedev.server.persistence.dao.Restrictions;
 
 import io.onedev.server.model.SsoProvider;
 import io.onedev.server.persistence.annotation.Sessional;
@@ -19,6 +19,8 @@ public class DefaultSsoProviderService extends BaseEntityService<SsoProvider> im
 	@Transactional
 	@Override
 	public void createOrUpdate(SsoProvider ssoProvider) {
+		if (ssoProvider.getConnector().isWalletConnector())
+			ssoProvider.getConnector().validateConfiguration();
 		dao.persist(ssoProvider);
 	}
 	

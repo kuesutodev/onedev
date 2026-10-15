@@ -14,6 +14,7 @@ import java.io.OutputStreamWriter;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -41,7 +42,6 @@ import org.apache.wicket.extensions.markup.html.repeater.data.grid.ICellPopulato
 import org.apache.wicket.extensions.markup.html.repeater.data.table.AbstractColumn;
 import org.apache.wicket.extensions.markup.html.repeater.data.table.DataTable;
 import org.apache.wicket.extensions.markup.html.repeater.data.table.IColumn;
-import org.apache.wicket.extensions.markup.html.repeater.data.table.NavigationToolbar;
 import org.apache.wicket.extensions.markup.html.repeater.data.table.NoRecordsToolbar;
 import org.apache.wicket.extensions.markup.html.repeater.util.SortableDataProvider;
 import org.apache.wicket.feedback.FencedFeedbackPanel;
@@ -56,12 +56,11 @@ import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.link.ResourceLink;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
-import org.apache.wicket.markup.html.navigation.paging.PagingNavigator;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.markup.repeater.Item;
-import org.apache.wicket.markup.repeater.RepeatingView;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import io.onedev.server.SubscriptionService;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
@@ -73,7 +72,6 @@ import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Sets;
 
-import edu.emory.mathcs.backport.java.util.Collections;
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
 import io.onedev.server.buildspecmodel.inputspec.Input;
@@ -118,6 +116,7 @@ import io.onedev.server.web.ajaxlistener.AttachAjaxIndicatorListener.AttachMode;
 import io.onedev.server.web.behavior.ChangeObserver;
 import io.onedev.server.web.behavior.IssueQueryBehavior;
 import io.onedev.server.web.behavior.NoRecordsBehavior;
+import io.onedev.server.web.component.datatable.ListNavigationToolbar;
 import io.onedev.server.web.component.datatable.selectioncolumn.SelectionColumn;
 import io.onedev.server.web.component.floating.FloatingPanel;
 import io.onedev.server.web.component.issue.IssueStateBadge;
@@ -129,15 +128,14 @@ import io.onedev.server.web.component.issue.progress.IssueProgressPanel;
 import io.onedev.server.web.component.issue.progress.QueriedIssuesProgressPanel;
 import io.onedev.server.web.component.issue.title.IssueTitlePanel;
 import io.onedev.server.web.component.link.DropdownLink;
-import io.onedev.server.web.component.link.copytoclipboard.CopyToClipboardLink;
 import io.onedev.server.web.component.menu.MenuItem;
 import io.onedev.server.web.component.menu.MenuLink;
 import io.onedev.server.web.component.modal.ModalLink;
 import io.onedev.server.web.component.modal.ModalPanel;
 import io.onedev.server.web.component.modal.confirm.ConfirmModalPanel;
-import io.onedev.server.web.component.pagenavigator.OnePagingNavigator;
 import io.onedev.server.web.component.project.selector.ProjectSelector;
 import io.onedev.server.web.component.savedquery.SavedQueriesClosed;
+import io.onedev.server.web.component.savedquery.SavedQueriesLink;
 import io.onedev.server.web.component.savedquery.SavedQueriesOpened;
 import io.onedev.server.web.component.sortedit.SortEditPanel;
 import io.onedev.server.web.component.user.ident.Mode;
@@ -150,7 +148,6 @@ import io.onedev.server.web.page.project.issues.list.ProjectIssueListPage;
 import io.onedev.server.web.util.Cursor;
 import io.onedev.server.web.util.LoadableDetachableDataProvider;
 import io.onedev.server.web.util.QuerySaveSupport;
-import io.onedev.server.web.util.WicketUtils;
 import io.onedev.server.web.util.paginghistory.PagingHistorySupport;
 import io.onedev.server.xodus.VisitInfoService;
 
@@ -167,7 +164,6 @@ public abstract class IssueListPanel extends Panel {
 		
 	};
 	
-	private Component countLabel;
 	
 	private DataTable<Issue, Void> issuesTable;
 	
@@ -182,7 +178,7 @@ public abstract class IssueListPanel extends Panel {
 	private TextField<String> queryInput;
 	
 	private boolean querySubmitted = true;
-	
+		
 	public IssueListPanel(String id, IModel<String> queryModel) {
 		super(id);
 		this.queryStringModel = queryModel;
@@ -202,6 +198,11 @@ public abstract class IssueListPanel extends Panel {
 
 	private AuditService getAuditService() {
 		return OneDev.getInstance(AuditService.class);
+	}
+
+	@Nullable
+	private Issue findIssueWithWorkspaces(Collection<Issue> issues) {
+		return issues.stream().filter(it -> !it.getWorkspaces().isEmpty()).findFirst().orElse(null);
 	}
 	
 	@Override
@@ -255,7 +256,6 @@ public abstract class IssueListPanel extends Panel {
 	
 	private void doQuery(AjaxRequestTarget target) {
 		issuesTable.setCurrentPage(0);
-		target.add(countLabel);
 		target.add(body);
 		if (selectionColumn != null)
 			selectionColumn.getSelections().clear();
@@ -268,7 +268,7 @@ public abstract class IssueListPanel extends Panel {
 	protected void onInitialize() {
 		super.onInitialize();
 
-		add(new AjaxLink<Void>("showSavedQueries") {
+		add(new SavedQueriesLink("showSavedQueries") {
 
 			@Override
 			public void onEvent(IEvent<?> event) {
@@ -281,7 +281,7 @@ public abstract class IssueListPanel extends Panel {
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(getQuerySaveSupport() != null && !getQuerySaveSupport().isSavedQueriesVisible());
+				setVisible(getQuerySaveSupport() != null);
 			}
 
 			@Override
@@ -310,7 +310,7 @@ public abstract class IssueListPanel extends Panel {
 				if (!querySubmitted)
 					tag.put("data-tippy-content", _T("Query not submitted"));
 				else if (queryModel.getObject() == null)
-					tag.put("data-tippy-content", _T("Can not save malformed query"));
+					tag.put("data-tippy-content", _T("Cannot save malformed query"));
 			}
 
 			@Override
@@ -336,7 +336,7 @@ public abstract class IssueListPanel extends Panel {
 					public void setObject(EntityQuery<Issue> object) {
 						IssueListPanel.this.getFeedbackMessages().clear();
 						queryStringModel.setObject(object.toString());
-						var target = RequestCycle.get().find(AjaxRequestTarget.class);
+						var target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 						target.add(queryInput);
 						doQuery(target);
 					}
@@ -383,7 +383,7 @@ public abstract class IssueListPanel extends Panel {
 							query = new IssueQuery();
 						query.setSorts(object);
 						queryStringModel.setObject(query.toString());
-						AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class);
+						AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 						target.add(queryInput);
 						doQuery(target);
 					}
@@ -450,7 +450,7 @@ public abstract class IssueListPanel extends Panel {
 		if (getProject() != null)
 			option.withCurrentProjectCriteria(true);
 		
-		queryInput.add(new IssueQueryBehavior(new AbstractReadOnlyModel<Project>() {
+		queryInput.add(new IssueQueryBehavior(new IModel<Project>() {
 
 			@Override
 			public Project getObject() {
@@ -467,6 +467,11 @@ public abstract class IssueListPanel extends Panel {
 				target.add(saveQueryLink);
 			}
 			
+			@Override
+			protected boolean isSelectOnFocus() {
+				return true;
+			}
+
 		});
 		
 		queryInput.add(new AjaxFormComponentUpdatingBehavior("clear") {
@@ -483,8 +488,8 @@ public abstract class IssueListPanel extends Panel {
 		queryForm.add(new AjaxButton("submit") {
 
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-				super.onSubmit(target, form);
+			protected void onSubmit(AjaxRequestTarget target) {
+				super.onSubmit(target);
 				IssueListPanel.this.getFeedbackMessages().clear();
 				doQuery(target);
 			}
@@ -584,8 +589,8 @@ public abstract class IssueListPanel extends Panel {
 				form.add(new AjaxButton("save") {
 
 					@Override
-					protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
-						super.onSubmit(target, form);
+					protected void onSubmit(AjaxRequestTarget target) {
+						super.onSubmit(target);
 						modal.close();
 						if (getProject() != null) {
 							var oldAuditContent = getAuditContent(getProject());
@@ -693,7 +698,7 @@ public abstract class IssueListPanel extends Panel {
 							var issues = new ArrayList<Issue>();
 							for (@SuppressWarnings("unchecked") var it = (Iterator<Issue>) dataProvider.iterator(0, issuesTable.getItemCount()); it.hasNext(); ) {
 								var issue = it.next();
-								if (issue.getProject().isTimeTracking() && issue.getTotalEstimatedTime() != 0 && WicketUtils.isSubscriptionActive()) {
+								if (issue.getProject().isTimeTracking() && issue.getTotalEstimatedTime() != 0 && OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 									withTimeTracking = true;
 								}
 								issues.add(issue);
@@ -775,7 +780,7 @@ public abstract class IssueListPanel extends Panel {
 							var issues = new ArrayList<Issue>();
 							for (@SuppressWarnings("unchecked") var it = (Iterator<Issue>) dataProvider.iterator(0, issuesTable.getItemCount()); it.hasNext(); ) {
 								var issue = it.next();
-								if (issue.getProject().isTimeTracking() && issue.getTotalEstimatedTime() != 0 && WicketUtils.isSubscriptionActive()) {
+								if (issue.getProject().isTimeTracking() && issue.getTotalEstimatedTime() != 0 && OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 									withTimeTracking = true;
 								}
 								issues.add(issue);
@@ -847,7 +852,7 @@ public abstract class IssueListPanel extends Panel {
 
 				if (getProject() != null && getProject().isTimeTracking() 
 						&& SecurityUtils.canManageIssues(getProject()) 
-						&& WicketUtils.isSubscriptionActive()) {
+						&& OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 					menuItems.add(new MenuItem() {
 
 						@Override
@@ -923,7 +928,6 @@ public abstract class IssueListPanel extends Panel {
 										protected void onUpdated(AjaxRequestTarget target) {
 											modal.close();
 											selectionColumn.getSelections().clear();
-											target.add(countLabel);
 											target.add(body);
 											onBatchUpdated(target);
 										}
@@ -944,7 +948,7 @@ public abstract class IssueListPanel extends Panel {
 										@Override
 										protected IssueQuery getIssueQuery() {
 											if (queryModel.getObject() != null)
-												return (IssueQuery) queryModel.getObject();
+												return queryModel.getObject();
 											else
 												return null;
 										}
@@ -1156,10 +1160,18 @@ public abstract class IssueListPanel extends Panel {
 
 										@Override
 										protected void onConfirm(AjaxRequestTarget target) {
+											Collection<Issue> issues = new ArrayList<>();
+											for (IModel<Issue> each : selectionColumn.getSelections())
+												issues.add(each.getObject());
+											var issueWithWorkspaces = findIssueWithWorkspaces(issues);
+											if (issueWithWorkspaces != null) {
+												Session.get().error(MessageFormat.format(
+														_T("Unable to delete issue \"{0}\" as it has workspaces"),
+														issueWithWorkspaces.getReference().toString(getProject())));
+												target.add(body);
+												return;
+											}
 											getTransactionService().run(()-> {
-												Collection<Issue> issues = new ArrayList<>();
-												for (IModel<Issue> each : selectionColumn.getSelections())
-													issues.add(each.getObject());
 												getIssueService().delete(issues, getProject());
 												for (var issue: issues) {
 													var oldAuditContent = VersionedXmlDoc.fromBean(issue).toXML();
@@ -1167,7 +1179,6 @@ public abstract class IssueListPanel extends Panel {
 												}													
 											});
 											selectionColumn.getSelections().clear();
-											target.add(countLabel);
 											target.add(body);
 											onBatchDeleted(target);
 										}
@@ -1210,7 +1221,7 @@ public abstract class IssueListPanel extends Panel {
 
 				if (getProject() != null && getProject().isTimeTracking() 
 						&& SecurityUtils.canManageIssues(getProject())
-						&& WicketUtils.isSubscriptionActive()) {
+						&& OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 					menuItems.add(new MenuItem() {
 
 						@Override
@@ -1287,7 +1298,6 @@ public abstract class IssueListPanel extends Panel {
 										protected void onUpdated(AjaxRequestTarget target) {
 											modal.close();
 											selectionColumn.getSelections().clear();
-											target.add(countLabel);
 											target.add(body);
 											onBatchUpdated(target);
 										}
@@ -1523,10 +1533,18 @@ public abstract class IssueListPanel extends Panel {
 
 										@Override
 										protected void onConfirm(AjaxRequestTarget target) {
+											Collection<Issue> issues = new ArrayList<>();
+											for (Iterator<Issue> it = (Iterator<Issue>) dataProvider.iterator(0, issuesTable.getItemCount()); it.hasNext(); )
+												issues.add(it.next());
+											var issueWithWorkspaces = findIssueWithWorkspaces(issues);
+											if (issueWithWorkspaces != null) {
+												Session.get().error(MessageFormat.format(
+														_T("Unable to delete issue \"{0}\" as it has workspaces"),
+														issueWithWorkspaces.getReference().toString(getProject())));
+												target.add(body);
+												return;
+											}
 											getTransactionService().run(()-> {
-												Collection<Issue> issues = new ArrayList<>();
-												for (Iterator<Issue> it = (Iterator<Issue>) dataProvider.iterator(0, issuesTable.getItemCount()); it.hasNext(); )
-													issues.add(it.next());
 												getIssueService().delete(issues, getProject());
 												for (var issue: issues) {
 													var oldAuditContent = VersionedXmlDoc.fromBean(issue).toXML();
@@ -1535,19 +1553,18 @@ public abstract class IssueListPanel extends Panel {
 											});
 											dataProvider.detach();
 											selectionColumn.getSelections().clear();
-											target.add(countLabel);
 											target.add(body);
 											onBatchDeleted(target);
 										}
 
 										@Override
 										protected String getConfirmMessage() {
-											return _T("Type <code>yes</code> below to delete all queried issues");
+											return _T("Type <code>delete ALL issues</code> below to delete all queried issues");
 										}
 
 										@Override
 										protected String getConfirmInput() {
-											return "yes";
+											return "delete ALL issues";
 										}
 
 									};
@@ -1787,7 +1804,7 @@ public abstract class IssueListPanel extends Panel {
 			
 		});
 		
-		if (getProject() != null && getProject().isTimeTracking() && WicketUtils.isSubscriptionActive()) {
+		if (getProject() != null && getProject().isTimeTracking() && OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
 			add(new DropdownLink("showProgress") {
 				@Override
 				protected Component newContent(String id, FloatingPanel dropdown) {
@@ -1808,22 +1825,6 @@ public abstract class IssueListPanel extends Panel {
 			add(new WebMarkupContainer("showProgress").setVisible(false));			
 		}
 		
-		add(countLabel = new Label("count", new AbstractReadOnlyModel<String>() {
-			@Override
-			public String getObject() {
-				if (dataProvider.size() > 1)
-					return MessageFormat.format(_T("found {0} issues"), dataProvider.size());
-				else
-					return _T("found 1 issue");
-			} 
-
-		}) {
-			@Override
-			protected void onConfigure() {
-				super.onConfigure();
-				setVisible(dataProvider.size() != 0);
-			}
-		}.setOutputMarkupPlaceholderTag(true));
 		
 		dataProvider = new LoadableDetachableDataProvider<>() {
 
@@ -1951,9 +1952,6 @@ public abstract class IssueListPanel extends Panel {
 					
 				});
 				
-				fragment.add(new CopyToClipboardLink("copy",
-						Model.of(issue.getTitle() + " (" + issue.getReference().toString(getProject()) + ")")));
-
 				fragment.add(new AjaxLink<Void>("pin") {
 
 					@Override
@@ -2039,7 +2037,6 @@ public abstract class IssueListPanel extends Panel {
 					} else {
 						fieldsView.add(new FieldValuesPanel(fieldsView.newChildId(), Mode.AVATAR_AND_NAME, true) {
 
-							@SuppressWarnings("deprecation")
 							@Override
 							protected AttachAjaxIndicatorListener getInplaceEditAjaxIndicator() {
 								return new AttachAjaxIndicatorListener(
@@ -2071,7 +2068,7 @@ public abstract class IssueListPanel extends Panel {
 					fragment.add(new WebMarkupContainer("user").setVisible(false));
 				fragment.add(new Label("activity", lastActivity.getDescription()));
 				fragment.add(new Label("date", DateUtils.formatAge(lastActivity.getDate()))
-						.add(new AttributeAppender("title", DateUtils.formatDateTime(lastActivity.getDate()))));
+						.add(new AttributeAppender("data-tippy-content", DateUtils.formatDateTime(lastActivity.getDate()))));
 
 				fragment.add(new ListView<Issue>("linkedIssues", new LoadableDetachableModel<>() {
 
@@ -2153,14 +2150,7 @@ public abstract class IssueListPanel extends Panel {
 		
 		if (getPagingHistorySupport() != null)
 			issuesTable.setCurrentPage(getPagingHistorySupport().getCurrentPage());
-		issuesTable.addBottomToolbar(new NavigationToolbar(issuesTable) {
-
-			@Override
-			protected PagingNavigator newPagingNavigator(String navigatorId, DataTable<?, ?> table) {
-				return new OnePagingNavigator(navigatorId, table, getPagingHistorySupport());
-			}
-			
-		});
+		issuesTable.addBottomToolbar(new ListNavigationToolbar(issuesTable, getPagingHistorySupport()));
 		issuesTable.addBottomToolbar(new NoRecordsToolbar(issuesTable));
 		issuesTable.add(new NoRecordsBehavior());
 
@@ -2217,7 +2207,7 @@ public abstract class IssueListPanel extends Panel {
 	
 	protected void onBatchDeleted(AjaxRequestTarget target) {
 	}
-		
+			
 	@Override
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
@@ -2225,4 +2215,3 @@ public abstract class IssueListPanel extends Panel {
 	}
 	
 }
-

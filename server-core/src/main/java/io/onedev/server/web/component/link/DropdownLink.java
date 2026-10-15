@@ -96,13 +96,16 @@ public abstract class DropdownLink extends AjaxLink<Void> {
 				protected void onClosed() {
 					super.onClosed();
 
-					AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class);
+					AjaxRequestTarget target = RequestCycle.get().find(AjaxRequestTarget.class).orElse(null);
 					if (target != null) {
 						var markupId = DropdownLink.this.getMarkupId(true);
-						String script = String.format(""
-								+ "$('#%s').removeClass('dropdown-open');"
-								+ "$('#%s').closest('.dropdown-aware').removeClass('dropdown-aware-open');", 
-								markupId, markupId);
+						String script = String.format("""
+								var $dropdown = $('#%s');
+								$dropdown.removeClass('dropdown-open');
+								var $dropdownAware = $dropdown.closest('.dropdown-aware');
+								if ($dropdownAware.find(".dropdown-open").length == 0) 
+									$dropdownAware.removeClass('dropdown-aware-open');""",
+								markupId);
 						target.appendJavaScript(script);
 					}
 					

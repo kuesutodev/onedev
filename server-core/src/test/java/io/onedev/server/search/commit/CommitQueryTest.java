@@ -1,7 +1,7 @@
 package io.onedev.server.search.commit;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.Collection;
@@ -11,7 +11,7 @@ import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 
@@ -26,6 +26,8 @@ import io.onedev.server.git.service.RefFacade;
 import io.onedev.server.model.EmailAddress;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.User;
+import io.onedev.server.model.support.administration.SystemSetting;
+import io.onedev.server.service.SettingService;
 
 public class CommitQueryTest extends AbstractGitTest {
 
@@ -52,6 +54,12 @@ public class CommitQueryTest extends AbstractGitTest {
 			}
 			
 		});
+
+		SettingService settingService = mock(SettingService.class);
+		SystemSetting systemSetting = mock(SystemSetting.class);
+		when(OneDev.getInstance(SettingService.class)).thenReturn(settingService);
+		when(settingService.getSystemSetting()).thenReturn(systemSetting);
+		when(systemSetting.getNoreplyEmailDomain()).thenReturn(SystemSetting.DEFAULT_NOREPLY_EMAIL_DOMAIN);
 		
 		Project project = new Project() {
 
@@ -95,7 +103,6 @@ public class CommitQueryTest extends AbstractGitTest {
 		
 		User user = new User();
 		EmailAddress emailAddress = new EmailAddress();
-		emailAddress.setGit(true);
 		emailAddress.setPrimary(true);
 		emailAddress.setOwner(user);
 		emailAddress.setVerificationCode(null);

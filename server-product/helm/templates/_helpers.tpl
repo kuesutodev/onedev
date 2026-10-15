@@ -67,6 +67,25 @@ Return the ServiceAccount name
 {{- end -}}
 
 {{/*
+Return and validate the configured ingress controller
+*/}}
+{{- define "ods.ingressController" -}}
+{{- $controller := default "nginx" .Values.ingress.controller -}}
+{{- if not (has $controller (list "nginx" "traefik")) -}}
+{{- fail (printf "unsupported ingress controller %q: expected nginx or traefik" $controller) -}}
+{{- end -}}
+{{- $controller -}}
+{{- end -}}
+
+{{/*
+Return the name of the buffering middleware created along with the Traefik IngressRoute
+*/}}
+{{- define "ods.traefikMiddlewareName" -}}
+{{- $middleware := .Values.ingress.traefik.middleware | default dict -}}
+{{- printf "%s-%s" (include "ods.fullname" .) (default "buffering" $middleware.name) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/*
 Return the target Kubernetes version
 */}}
 {{- define "ods.kubeVersion" -}}
@@ -109,7 +128,6 @@ Set dilect and driver env variables based database type
 {{- $dbTypeMap := dict "mysql" (dict "dialect" "org.hibernate.dialect.MySQL5InnoDBDialect" "driver" "com.mysql.cj.jdbc.Driver")
                      "postgresql" (dict "dialect" "io.onedev.server.persistence.PostgreSQLDialect" "driver" "org.postgresql.Driver")
                      "mariadb" (dict "dialect" "org.hibernate.dialect.MySQL5InnoDBDialect" "driver" "org.mariadb.jdbc.Driver")
-                     "mssql" (dict "dialect" "org.hibernate.dialect.SQLServer2012Dialect" "driver" "com.microsoft.sqlserver.jdbc.SQLServerDriver")
    -}}
 {{- with index $dbTypeMap $dbType }}
   - name: hibernate_dialect

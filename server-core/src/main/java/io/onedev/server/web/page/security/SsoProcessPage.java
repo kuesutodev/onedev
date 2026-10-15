@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-import javax.inject.Inject;
+import jakarta.inject.Inject;
 
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.UsernamePasswordToken;
@@ -38,6 +38,7 @@ import io.onedev.server.model.EmailAddress;
 import io.onedev.server.model.SsoAccount;
 import io.onedev.server.model.SsoProvider;
 import io.onedev.server.model.User;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.model.support.administration.sso.SsoAuthenticated;
 import io.onedev.server.persistence.TransactionService;
 import io.onedev.server.security.AuthenticatingService;
@@ -51,6 +52,7 @@ import io.onedev.server.service.SsoProviderService;
 import io.onedev.server.service.UserService;
 import io.onedev.server.util.Path;
 import io.onedev.server.util.PathNode;
+import io.onedev.server.web.WebSession;
 import io.onedev.server.web.component.tabbable.ActionTab;
 import io.onedev.server.web.component.tabbable.Tab;
 import io.onedev.server.web.component.tabbable.Tabbable;
@@ -109,6 +111,16 @@ public class SsoProcessPage extends SimplePage {
 	
 	public SsoProcessPage(PageParameters params) {
 		super(params);
+
+		// Upstream redirects existing logins, but the fork also uses this route to link wallets.
+		if (getLoginUser() != null && !SsoAccountHelper.isLinkRequest(getLoginUser(),
+				(Long) getSession().getAttribute(SESSION_ATTR_LINK_MODE))) {
+			String redirectUrlAfterLogin = (String) getSession().getAttribute(SESSION_ATTR_REDIRECT_URL);
+			if (StringUtils.isNotBlank(redirectUrlAfterLogin))
+				throw new RedirectToUrlException(redirectUrlAfterLogin);		
+			else
+				throw new RestartResponseException(HomePage.class);
+		}
 		
 		stage = params.get(PARAM_STAGE).toString();
 		
@@ -140,16 +152,13 @@ public class SsoProcessPage extends SimplePage {
 				
 				// Check if this is a link mode request (user is already logged in and wants to link account)
 				Long linkUserId = (Long) Session.get().getAttribute(SESSION_ATTR_LINK_MODE);
-				if (linkUserId == null) {
-					var currentUser = SecurityUtils.getAuthUser();
-					if (currentUser != null && currentUser.getType() == ORDINARY && !currentUser.isDisabled())
-						linkUserId = currentUser.getId();
-				}
 				if (linkUserId != null) {
 					final Long resolvedLinkUserId = linkUserId;
 					Session.get().setAttribute(SESSION_ATTR_LINK_MODE, null); // Clear the flag
 					
 					transactionService.run(() -> {
+						if (!SsoAccountHelper.isLinkRequest(SecurityUtils.getAuthUser(), resolvedLinkUserId))
+							throw new AuthenticationException(_T("Please sign in again before linking an SSO account"));
 						User userToLink = userService.load(resolvedLinkUserId);
 						
 						// Check if this SSO subject is already linked to another account
@@ -182,11 +191,7 @@ public class SsoProcessPage extends SimplePage {
 						if (user.getType() != ORDINARY || user.isDisabled()) {
 							ssoAccountService.delete(ssoAccount);
 						} else {
-							// Skip email reconciliation for wallet-based placeholder emails
-							// These are auto-generated as address@evm.local or address@solana.local
-							if (authenticated.getEmail() != null 
-									&& !authenticated.getEmail().endsWith("@evm.local") 
-									&& !authenticated.getEmail().endsWith("@solana.local")) {
+							if (SsoAccountHelper.canReconcileEmail(getProvider().getConnector(), authenticated.getEmail())) {
 								var emailAddress = emailAddressService.findByValue(authenticated.getEmail());
 								if (emailAddress == null) {
 									emailAddress = new EmailAddress();
@@ -212,6 +217,9 @@ public class SsoProcessPage extends SimplePage {
 					if (authenticated.getEmail() != null) {
 						var emailAddress = emailAddressService.findByValue(authenticated.getEmail());
 						if (emailAddress != null) {
+							// A removed wallet link must not be recreated from its retained placeholder.
+							if (!SsoAccountHelper.canReconcileEmail(getProvider().getConnector(), authenticated.getEmail()))
+								throw new AuthenticationException("This wallet is not linked. Sign in to your account and link it explicitly.");
 							var user = emailAddress.getOwner();
 							if (emailAddress.isVerified()) {
 								if (user.getType() != ORDINARY) {
@@ -277,6 +285,8 @@ public class SsoProcessPage extends SimplePage {
 			throw new AuthenticationException(_T("Unsolicited OIDC authentication response"));
 
 		SecurityUtils.getSubject().runAs(user.getPrincipals());
+		WebSession.get().setSsoLogoutUrl(
+				getProvider().getConnector().buildLogoutUrl(getProvider().getName()));
 
 		throw new RedirectToUrlException(redirectUrlAfterLogin);	
 	}
@@ -352,7 +362,6 @@ public class SsoProcessPage extends SimplePage {
 							emailAddress.setValue(bean.getEmailAddress());
 						}
 						emailAddress.setPrimary(true);
-						emailAddress.setGit(true);
 						emailAddress.setOwner(user);
 
 						var ssoAccount = new SsoAccount();
@@ -397,7 +406,7 @@ public class SsoProcessPage extends SimplePage {
 					var aUser = transactionService.call(() -> {
 						var token = new UsernamePasswordToken(bean.getUserName(), bean.getPassword(), false);
 						var user = (User) authenticatingService.getAuthenticationInfo(token);
-						if (authenticated.getEmail() != null) {
+						if (SsoAccountHelper.canReconcileEmail(getProvider().getConnector(), authenticated.getEmail())) {
 							var emailAddress = new EmailAddress();
 							emailAddress.setValue(authenticated.getEmail());
 							emailAddress.setVerificationCode(null);

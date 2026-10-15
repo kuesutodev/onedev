@@ -20,7 +20,7 @@ import org.dom4j.DocumentException;
 import org.dom4j.Element;
 import org.dom4j.io.SAXReader;
 
-import javax.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotEmpty;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
@@ -37,7 +37,7 @@ public class PublishCheckstyleReportStep extends PublishProblemReportStep {
 	
 	private int tabWidth = 8;
 	
-	@Editable(order=100, description="Specify checkstyle result xml file relative to <a href='https://docs.onedev.io/concepts#job-workspace'>job workspace</a>, "
+	@Editable(order=100, description="Specify checkstyle result xml file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, "
 			+ "for instance, <tt>target/checkstyle-result.xml</tt>. "
 			+ "Refer to <a href='https://checkstyle.org/'>checkstyle documentation</a> "
 			+ "on how to generate the result xml file. Use * or ? for pattern match")

@@ -6,8 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.apache.commons.lang3.SystemUtils;
 
@@ -46,7 +46,7 @@ public class InstanceArchiveRestoreExecutor {
 	}
 
 	private ProcessBuilder buildProcess(File archiveFile, File logFile) {
-		FileUtils.deleteFile(logFile);
+		FileUtils.deletePath(logFile);
 		var script = getScriptFile();
 		if (!script.exists())
 			throw new ExplicitException("Restore script not found: " + script.getAbsolutePath());
@@ -55,7 +55,7 @@ public class InstanceArchiveRestoreExecutor {
 		if (SystemUtils.IS_OS_WINDOWS)
 			builder = new ProcessBuilder("cmd", "/c", script.getAbsolutePath(), archiveFile.getAbsolutePath());
 		else
-			builder = new ProcessBuilder("sh", script.getAbsolutePath(), archiveFile.getAbsolutePath());
+			builder = new ProcessBuilder("bash", script.getAbsolutePath(), archiveFile.getAbsolutePath());
 
 		builder.directory(Bootstrap.installDir);
 		builder.redirectErrorStream(true);

@@ -3,7 +3,7 @@ package io.onedev.server.buildspec.param.spec;
 import java.util.List;
 import java.util.Map;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 
 import io.onedev.server.buildspecmodel.inputspec.integerinput.IntegerInput;
 import io.onedev.server.buildspecmodel.inputspec.integerinput.defaultvalueprovider.DefaultValueProvider;
@@ -49,8 +49,8 @@ public class IntegerParam extends ParamSpec {
 	}
 
 	@Override
-	public String getPropertyDef(Map<String, Integer> indexes) {
-		return IntegerInput.getPropertyDef(this, indexes, minValue, maxValue, defaultValueProvider);
+	public String getPropertyDef(Map<String, Integer> indexes, boolean withDefaultValue) {
+		return IntegerInput.getPropertyDef(this, indexes, minValue, maxValue, withDefaultValue?defaultValueProvider:null);
 	}
 
 	@Override

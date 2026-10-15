@@ -4,7 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.tika.mime.MimeTypes;
 import org.apache.wicket.request.resource.AbstractResource;
@@ -54,7 +54,7 @@ public class AgentLibResource extends AbstractResource {
 							TarUtils.tar(tempDir, os, false);
 						}
 					} finally {
-						FileUtils.deleteDir(tempDir);
+						FileUtils.deletePath(tempDir);
 					}
 				}				
 				

@@ -5,18 +5,18 @@ import static io.onedev.server.security.SecurityUtils.canModifyOrDelete;
 import static io.onedev.server.security.SecurityUtils.getUser;
 import static io.onedev.server.security.SecurityUtils.isAdministrator;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.validation.constraints.NotNull;
-import javax.ws.rs.Consumes;
-import javax.ws.rs.DELETE;
-import javax.ws.rs.GET;
-import javax.ws.rs.POST;
-import javax.ws.rs.Path;
-import javax.ws.rs.PathParam;
-import javax.ws.rs.Produces;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.validation.constraints.NotNull;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 import org.apache.shiro.authz.UnauthorizedException;
 
@@ -44,7 +44,7 @@ public class IssueCommentResource {
 	@GET
 	public IssueComment getComment(@PathParam("commentId") Long commentId) {
 		IssueComment comment = commentService.load(commentId);
-    	if (!SecurityUtils.canAccessProject(comment.getIssue().getProject()))  
+    	if (!SecurityUtils.canAccessIssue(comment.getIssue()))  
 			throw new UnauthorizedException();
     	return comment;
 	}
@@ -52,8 +52,7 @@ public class IssueCommentResource {
 	@Api(order=200, description="Create new issue comment")
 	@POST
 	public Long createComment(@NotNull IssueComment comment) {
-		if (!canAccessIssue(comment.getIssue()) 
-				|| !isAdministrator() && !comment.getUser().equals(getUser())) {
+		if (!canAccessIssue(comment.getIssue()) || !isAdministrator() && !comment.getUser().equals(getUser())) {
 			throw new UnauthorizedException();
 		}
 		commentService.create(comment);

@@ -1,9 +1,6 @@
 package io.onedev.server.model;
 
 import static com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY;
-import static io.onedev.server.ai.PullRequestHelper.getDetail;
-import static io.onedev.server.ai.ToolUtils.convertToJson;
-import static io.onedev.server.ai.ToolUtils.getDiffTools;
 import static io.onedev.server.model.AbstractEntity.PROP_NUMBER;
 import static io.onedev.server.model.PullRequest.PROP_CLOSE_DAY;
 import static io.onedev.server.model.PullRequest.PROP_CLOSE_MONTH;
@@ -12,7 +9,6 @@ import static io.onedev.server.model.PullRequest.PROP_COMMENT_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_CONFUSED_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_EYES_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_HEART_COUNT;
-import static io.onedev.server.model.PullRequest.PROP_ROCKET_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_SMILE_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_STATUS;
 import static io.onedev.server.model.PullRequest.PROP_SUBMIT_DATE;
@@ -22,6 +18,7 @@ import static io.onedev.server.model.PullRequest.PROP_SUBMIT_WEEK;
 import static io.onedev.server.model.PullRequest.PROP_TADA_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_THUMBS_DOWN_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_THUMBS_UP_COUNT;
+import static io.onedev.server.model.PullRequest.PROP_TICK_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_TITLE;
 import static io.onedev.server.model.PullRequest.PROP_UUID;
 import static io.onedev.server.model.support.TimeGroups.PROP_DAY;
@@ -52,23 +49,21 @@ import java.util.Stack;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import javax.persistence.AttributeOverride;
-import javax.persistence.AttributeOverrides;
-import javax.persistence.CascadeType;
-import javax.persistence.Column;
-import javax.persistence.Embedded;
-import javax.persistence.Entity;
-import javax.persistence.FetchType;
-import javax.persistence.Index;
-import javax.persistence.JoinColumn;
-import javax.persistence.ManyToOne;
-import javax.persistence.OneToMany;
-import javax.persistence.Table;
-import javax.persistence.UniqueConstraint;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.shiro.authz.UnauthorizedException;
-import org.apache.shiro.subject.Subject;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.hibernate.annotations.DynamicUpdate;
@@ -76,19 +71,13 @@ import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
 
-import dev.langchain4j.agent.tool.ToolSpecification;
 import io.onedev.server.OneDev;
-import io.onedev.server.ai.PullRequestHelper;
-import io.onedev.server.ai.TaskTool;
-import io.onedev.server.ai.ToolExecutionResult;
 import io.onedev.server.attachment.AttachmentStorageSupport;
 import io.onedev.server.entityreference.EntityReference;
 import io.onedev.server.entityreference.PullRequestReference;
-import io.onedev.server.exception.PullRequestReviewRejectedException;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.CommitMessageError;
 import io.onedev.server.git.service.GitService;
@@ -106,25 +95,23 @@ import io.onedev.server.model.support.pullrequest.MergeStrategy;
 import io.onedev.server.rest.annotation.Api;
 import io.onedev.server.search.entity.SortField;
 import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.service.PullRequestReviewService;
 import io.onedev.server.service.PullRequestService;
 import io.onedev.server.service.UserService;
 import io.onedev.server.util.BranchSemantic;
-import io.onedev.server.util.ComponentContext;
+import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.ProjectAndBranch;
 import io.onedev.server.web.asset.emoji.Emojis;
 import io.onedev.server.web.util.PullRequestAware;
 import io.onedev.server.web.util.TextUtils;
-import io.onedev.server.web.util.WicketUtils;
 import io.onedev.server.xodus.VisitInfoService;
 
 @Entity
 @Table(
 		indexes={
 				@Index(columnList=PROP_TITLE), @Index(columnList=PROP_UUID), 
-				@Index(columnList=PROP_NUMBER), @Index(columnList="o_targetProject_id"), 
+				@Index(columnList=PROP_NUMBER), @Index(columnList="targetProject_id"),
 				@Index(columnList=PROP_SUBMIT_DATE), @Index(columnList= LastActivity.COLUMN_DATE), 
-				@Index(columnList="o_sourceProject_id"), @Index(columnList="o_submitter_id"), 
+				@Index(columnList="sourceProject_id"), @Index(columnList="submitter_id"),
 				@Index(columnList=MergePreview.COLUMN_HEAD_COMMIT_HASH), @Index(columnList=PROP_SUBMIT_MONTH), 
 				@Index(columnList=PROP_SUBMIT_WEEK), @Index(columnList=PROP_SUBMIT_DAY), 
 				@Index(columnList=PROP_CLOSE_MONTH), @Index(columnList=PROP_CLOSE_WEEK), 
@@ -132,9 +119,10 @@ import io.onedev.server.xodus.VisitInfoService;
 				@Index(columnList=PROP_THUMBS_UP_COUNT), @Index(columnList=PROP_THUMBS_DOWN_COUNT),
 				@Index(columnList=PROP_SMILE_COUNT), @Index(columnList=PROP_TADA_COUNT),
 				@Index(columnList=PROP_CONFUSED_COUNT), @Index(columnList=PROP_HEART_COUNT),
-				@Index(columnList=PROP_ROCKET_COUNT), @Index(columnList=PROP_EYES_COUNT),
-				@Index(columnList=PROP_COMMENT_COUNT), @Index(columnList="o_numberScope_id")},
-		uniqueConstraints={@UniqueConstraint(columnNames={"o_numberScope_id", PROP_NUMBER})})
+				@Index(columnList=PROP_EYES_COUNT),
+				@Index(columnList=PROP_TICK_COUNT),
+				@Index(columnList=PROP_COMMENT_COUNT), @Index(columnList="numberScope_id")},
+		uniqueConstraints={@UniqueConstraint(columnNames={"numberScope_id", PROP_NUMBER})})
 //use dynamic update in order not to overwrite other edits while background threads change update date
 @DynamicUpdate
 public class PullRequest extends ProjectBelonging 
@@ -145,7 +133,7 @@ public class PullRequest extends ProjectBelonging
 	public static final int MAX_TITLE_LEN = 255;
 	
 	public static final int MAX_DESCRIPTION_LEN = 100000;
-	
+
 	public static final String NAME_STATUS = "Status";
 	
 	public static final String NAME_TARGET_PROJECT = "Target Project";
@@ -169,6 +157,8 @@ public class PullRequest extends ProjectBelonging
 	public static final String NAME_TITLE = "Title";
 	
 	public static final String PROP_TITLE = "title";
+
+	public static final String PROP_WORK_IN_PROGRESS = "workInProgress";
 	
 	public static final String NAME_LABEL = "Label";
 	
@@ -206,13 +196,13 @@ public class PullRequest extends ProjectBelonging
 
 	public static final String PROP_HEART_COUNT = "heartCount";
 
-	public static final String NAME_ROCKET_COUNT = "Reaction: Rocket Count";
-
-	public static final String PROP_ROCKET_COUNT = "rocketCount";
-
 	public static final String NAME_EYES_COUNT = "Reaction: Eyes Count";
 	
 	public static final String PROP_EYES_COUNT = "eyesCount";
+
+	public static final String NAME_TICK_COUNT = "Reaction: Tick Count";
+	
+	public static final String PROP_TICK_COUNT = "tickCount";
 
 	public static final String PROP_SUBMITTER = "submitter";
 	
@@ -268,8 +258,8 @@ public class PullRequest extends ProjectBelonging
 			NAME_SOURCE_PROJECT, NAME_SOURCE_BRANCH, NAME_LABEL, NAME_DESCRIPTION, 
 			NAME_COMMENT, NAME_SUBMIT_DATE, NAME_LAST_ACTIVITY_DATE, NAME_CLOSE_DATE, 
 			NAME_MERGE_STRATEGY, NAME_COMMENT_COUNT, NAME_THUMBS_UP_COUNT, NAME_THUMBS_DOWN_COUNT, 
-			NAME_SMILE_COUNT, NAME_TADA_COUNT, NAME_CONFUSED_COUNT, NAME_HEART_COUNT, 
-			NAME_ROCKET_COUNT, NAME_EYES_COUNT);
+			NAME_SMILE_COUNT, NAME_TADA_COUNT, 			NAME_CONFUSED_COUNT, NAME_HEART_COUNT, 
+			NAME_EYES_COUNT, NAME_TICK_COUNT);
 
 	public static final Map<String, SortField<PullRequest>> SORT_FIELDS = new LinkedHashMap<>();
 	static {
@@ -289,8 +279,8 @@ public class PullRequest extends ProjectBelonging
 		SORT_FIELDS.put(NAME_TADA_COUNT, new SortField<>(PROP_TADA_COUNT, DESCENDING));
 		SORT_FIELDS.put(NAME_CONFUSED_COUNT, new SortField<>(PROP_CONFUSED_COUNT, DESCENDING));
 		SORT_FIELDS.put(NAME_HEART_COUNT, new SortField<>(PROP_HEART_COUNT, DESCENDING));
-		SORT_FIELDS.put(NAME_ROCKET_COUNT, new SortField<>(PROP_ROCKET_COUNT, DESCENDING));
 		SORT_FIELDS.put(NAME_EYES_COUNT, new SortField<>(PROP_EYES_COUNT, DESCENDING));
+		SORT_FIELDS.put(NAME_TICK_COUNT, new SortField<>(PROP_TICK_COUNT, DESCENDING));
 	}
 	
 	private static ThreadLocal<Stack<PullRequest>> stack = withInitial(Stack::new);
@@ -311,6 +301,8 @@ public class PullRequest extends ProjectBelonging
 	@Api(order=100)
 	@Column(nullable=false, length=MAX_TITLE_LEN)
 	private String title;
+
+	private boolean workInProgress;
 	
 	@Column(length=MAX_DESCRIPTION_LEN)
 	@Api(description = "May be empty")
@@ -390,10 +382,10 @@ public class PullRequest extends ProjectBelonging
 	private int confusedCount;
 	
 	private int heartCount;
-	
-	private int rocketCount;
-	
+
 	private int eyesCount;
+
+	private int tickCount;
 
 	@JsonProperty(access = READ_ONLY)
 	private int descriptionRevisionCount;
@@ -427,6 +419,9 @@ public class PullRequest extends ProjectBelonging
 	
 	@OneToMany(mappedBy="request", cascade=CascadeType.REMOVE)
 	private Collection<PullRequestComment> comments = new ArrayList<>();
+
+	@OneToMany(mappedBy="request")
+	private Collection<Workspace> workspaces = new ArrayList<>();
 
 	@OneToMany(mappedBy="request", cascade=CascadeType.REMOVE)
 	private Collection<PullRequestChange> changes = new ArrayList<>();
@@ -625,6 +620,14 @@ public class PullRequest extends ProjectBelonging
 
 	public void setChanges(Collection<PullRequestChange> changes) {
 		this.changes = changes;
+	}
+
+	public Collection<Workspace> getWorkspaces() {
+		return workspaces;
+	}
+
+	public void setWorkspaces(Collection<Workspace> workspaces) {
+		this.workspaces = workspaces;
 	}
 
 	public Collection<PullRequestReaction> getReactions() {
@@ -981,6 +984,11 @@ public class PullRequest extends ProjectBelonging
 		}
 		return null;
 	}
+
+	public boolean isReviewer(User user) {
+		var review = getReview(user);
+		return review != null && review.getStatus() != PullRequestReview.Status.EXCLUDED;
+	}
 	
 	public boolean canCommentOnCommit(String commitHash) {
 		if (commitHash.equals(baseCommitHash))
@@ -1078,6 +1086,9 @@ public class PullRequest extends ProjectBelonging
 				for (RevCommit commit: update.getCommits())
 					fixedIssueIds.addAll(getProject().parseFixedIssueIds(commit.getFullMessage()));
 			}
+			fixedIssueIds.addAll(getProject().parseFixedIssueIds(getTitle()));
+			if (getDescription() != null)
+				fixedIssueIds.addAll(getProject().parseFixedIssueIds(getDescription()));
 		}
 		return fixedIssueIds;
 	}
@@ -1156,10 +1167,9 @@ public class PullRequest extends ProjectBelonging
 		if (!stack.get().isEmpty()) { 
 			return stack.get().peek();
 		} else {
-			ComponentContext componentContext = ComponentContext.get();
-			if (componentContext != null) {
-				PullRequestAware pullRequestAware = WicketUtils.findInnermost(
-						componentContext.getComponent(), PullRequestAware.class);
+			var hierarchicalContext = HierarchicalContext.get();
+			if (hierarchicalContext != null) {
+				PullRequestAware pullRequestAware = hierarchicalContext.findData(PullRequestAware.class);
 				if (pullRequestAware != null) 
 					return pullRequestAware.getPullRequest();
 			}
@@ -1212,12 +1222,14 @@ public class PullRequest extends ProjectBelonging
 	
 	public String getDefaultMergeCommitMessage() {
 		if (getMergeStrategy() != SQUASH_SOURCE_BRANCH_COMMITS) {
-			return _T("Merges pull request") + " #" + getNumber() + "\n\n" + getTitle();
+			return "Merges PR #" + getNumber() + " from " + getSourceBranch()
+					+ " into " + getTargetBranch() + "\n\n" + getTitle();
 		} else {
 			var commitMessage = getTitle();
 			if (getDescription() != null)
 				commitMessage += "\n\n" + getDescription();
-			commitMessage += "\n\n" + _T("Merges pull request") + " #" + getNumber();
+			commitMessage += "\n\n" + "Merges PR #" + getNumber() + " from " + getSourceBranch()
+					+ " into " + getTargetBranch();
 			return commitMessage;
 		}
 	}
@@ -1243,8 +1255,7 @@ public class PullRequest extends ProjectBelonging
 			return _T("Source project no longer exists");
 		if (getSource().getObjectName(false) == null)
 			return _T("Source branch no longer exists");
-		PullRequestService manager = OneDev.getInstance(PullRequestService.class);
-		PullRequest request = manager.findEffective(getTarget(), getSource());
+		PullRequest request = getPullRequestService().findEffective(getTarget(), getSource());
 		if (request != null) {
 			if (request.isOpen())
 				return _T("Another pull request already open for this change");
@@ -1392,14 +1403,6 @@ public class PullRequest extends ProjectBelonging
 		this.heartCount = heartCount;
 	}
 
-	public int getRocketCount() {
-		return rocketCount;
-	}
-
-	public void setRocketCount(int rocketCount) {
-		this.rocketCount = rocketCount;
-	}
-
 	public int getEyesCount() {
 		return eyesCount;
 	}
@@ -1407,10 +1410,21 @@ public class PullRequest extends ProjectBelonging
 	public void setEyesCount(int eyesCount) {
 		this.eyesCount = eyesCount;
 	}
+
+	public int getTickCount() {
+		return tickCount;
+	}
+
+	public void setTickCount(int tickCount) {
+		this.tickCount = tickCount;
+	}
 	
 	public boolean isWorkInProgress() {
-		var lowerTitle = title.toLowerCase();
-		return lowerTitle.startsWith("wip") || lowerTitle.startsWith("[wip]");
+		return workInProgress;
+	}
+
+	public void setWorkInProgress(boolean workInProgress) {
+		this.workInProgress = workInProgress;
 	}
 
 	// Remove issue number suffix if there is any
@@ -1453,9 +1467,6 @@ public class PullRequest extends ProjectBelonging
 
 	public String getTitlePrefix(BranchSemantic sourceBranchSemantic) {
 		var prefixBuilder = new StringBuilder();
-		if (sourceBranchSemantic.isWorkInProgress()) {
-			prefixBuilder.append("[WIP] ");
-		}
 		if (sourceBranchSemantic.getWorkType() != null) {
 			prefixBuilder.append(sourceBranchSemantic.getWorkType()).append(": ");
 		}
@@ -1471,152 +1482,21 @@ public class PullRequest extends ProjectBelonging
 		return title.trim();
 	}
 
-	@Nullable
-	public String generateTitleFromCommits() {
-		var commits = getLatestUpdate().getCommits();
-		if (commits.size() == 1) {
-			return cleanTitle(commits.get(0).getShortMessage());
-		} else {
-			return null;
-		}
+	public String generateTitleFromSingleCommit(RevCommit commit) {
+		return cleanTitle(commit.getShortMessage());
 	}
 	
 	@Nullable
-	public String generateDescriptionFromCommits() {
-		var commits = getLatestUpdate().getCommits();
-		if (commits.size() == 1) {
-			var commit = commits.get(0);
-			var shortMessage = commit.getShortMessage();
-			var description = commit.getFullMessage().substring(shortMessage.length()).trim();
-			if (description.length() == 0)
-				description = null;
-			return description;
-		} else {
-			return null;
-		}
-	}
-
-	public List<TaskTool> getTools(boolean includeReviewActions) {
-		var projectId = getProject().getId();
-		var requestId = getId();
-		var oldCommitId = ObjectId.fromString(getBaseCommitHash());
-		var newCommitId = ObjectId.fromString(getLatestUpdate().getHeadCommitHash());
-
-		var tools = new ArrayList<TaskTool>();
-		tools.add(new TaskTool() {
-
-			@Override
-			public ToolSpecification getSpecification() {
-				return ToolSpecification.builder()
-					.name("getCurrentPullRequest")
-					.description("Get info of current OneDev pull request in json format")
-					.build();
-			}
-
-			@Override
-			public ToolExecutionResult execute(Subject subject, JsonNode arguments) {	
-				var request = getPullRequest(requestId);
-				var project = request.getProject();
-				if (!SecurityUtils.canReadCode(subject, project))
-					throw new UnauthorizedException();
-				return new ToolExecutionResult(convertToJson(getDetail(project, request)), false);
-			}
-			
-		});
-		tools.add(new TaskTool() {
-
-			@Override
-			public ToolSpecification getSpecification() {
-				return ToolSpecification.builder()
-					.name("getCurrentPullRequestComments")
-					.description("Get comments of current OneDev pull request in json format")
-					.build();
-			}
-
-			@Override
-			public ToolExecutionResult execute(Subject subject, JsonNode arguments) {	
-				var request = getPullRequest(requestId);
-				if (!SecurityUtils.canReadCode(subject, request.getProject()))
-					throw new UnauthorizedException();
-				return new ToolExecutionResult(convertToJson(PullRequestHelper.getComments(request)), false);
-			}
-			
-		});
-		
-		if (includeReviewActions) {
-			tools.add(new TaskTool() {
-
-				@Override
-				public ToolSpecification getSpecification() {
-					return ToolSpecification.builder()
-						.name("approvePullRequest")
-						.description("Approve current OneDev pull request")
-						.build();
-				}
-
-				@Override
-				public ToolExecutionResult execute(Subject subject, JsonNode arguments) {
-					var request = getPullRequest(requestId);
-					var user = SecurityUtils.getUser(subject);
-					if (!SecurityUtils.canReadCode(subject, request.getProject()) || user == null)
-						throw new UnauthorizedException();
-
-					try {
-						getPullRequestReviewService().review(user, request, true, null);
-						return new ToolExecutionResult(convertToJson(Map.of("successful", true)), false);
-					} catch (PullRequestReviewRejectedException e) {
-						var data = Map.of(
-							"successful", false, 
-							"failReason", "You are not a reviewer and is not allowed to approve this pull request. Add your option as comment instead");
-						return new ToolExecutionResult(convertToJson(data), false);
-					}
-				}
-
-			});
-			tools.add(new TaskTool() {
-
-				@Override
-				public ToolSpecification getSpecification() {
-					return ToolSpecification.builder()
-						.name("requestChangesForPullRequest")
-						.description("Request changes for current OneDev pull request")
-						.build();
-				}
-
-				@Override
-				public ToolExecutionResult execute(Subject subject, JsonNode arguments) {
-					var request = getPullRequest(requestId);
-					var user = SecurityUtils.getUser(subject);
-					if (!SecurityUtils.canReadCode(subject, request.getProject()) || user == null)
-						throw new UnauthorizedException();
-
-					try {
-						getPullRequestReviewService().review(user, request, false, null);
-						return new ToolExecutionResult(convertToJson(Map.of("successful", true)), false);
-					} catch (PullRequestReviewRejectedException e) {
-						var data = Map.of(
-							"successful", false, 
-							"failReason", "You are not a reviewer and is not allowed to request changes for this pull request. Add your option as comment instead");
-						return new ToolExecutionResult(convertToJson(data), false);
-					}
-				}
-
-			});
-		}
-		tools.addAll(getDiffTools(projectId, oldCommitId, newCommitId, requestId));
-		return tools;
+	public String generateDescriptionFromSingleCommit(RevCommit commit) {
+		var shortMessage = commit.getShortMessage();
+		var description = commit.getFullMessage().substring(shortMessage.length()).trim();
+		if (description.length() == 0)
+			description = null;
+		return description;
 	}
 
 	private static PullRequestService getPullRequestService() {
 		return OneDev.getInstance(PullRequestService.class);
-	}
-
-	private static PullRequestReviewService getPullRequestReviewService() {
-		return OneDev.getInstance(PullRequestReviewService.class);
-	}
-
-	private static PullRequest getPullRequest(Long requestId) {
-		return getPullRequestService().load(requestId);
 	}
 
 }

@@ -2,48 +2,39 @@ package io.onedev.server.service.impl;
 
 import static io.onedev.commons.utils.FileUtils.cleanDir;
 import static io.onedev.commons.utils.LockUtils.read;
-import static io.onedev.k8shelper.KubernetesHelper.BEARER;
-import static io.onedev.server.git.CommandUtils.callWithClusterCredential;
+import static io.onedev.server.git.GitUtils.callWithClusterCredential;
 import static io.onedev.server.git.GitUtils.getDefaultBranch;
 import static io.onedev.server.git.GitUtils.getReachableCommits;
 import static io.onedev.server.git.GitUtils.isValid;
 import static io.onedev.server.git.GitUtils.setDefaultBranch;
 import static io.onedev.server.model.Project.ATTACHMENT_DIR;
 import static io.onedev.server.model.Project.SHARE_TEST_DIR;
-import static io.onedev.server.model.Project.SITE_DIR;
+import static io.onedev.server.model.Project.SITES_DIR;
 import static io.onedev.server.model.Project.SORT_FIELDS;
-import static io.onedev.server.model.Project.getSiteLockName;
+import static io.onedev.server.model.Project.getSitesLockName;
 import static io.onedev.server.replica.ProjectReplica.Type.BACKUP;
 import static io.onedev.server.replica.ProjectReplica.Type.PRIMARY;
 import static io.onedev.server.replica.ProjectReplica.Type.REDUNDANT;
 import static io.onedev.server.search.entity.EntitySort.Direction.ASCENDING;
-import static io.onedev.server.util.DirectoryVersionUtils.FILE_VERSION;
-import static io.onedev.server.util.DirectoryVersionUtils.increaseVersion;
-import static io.onedev.server.util.DirectoryVersionUtils.isVersionFile;
-import static io.onedev.server.util.DirectoryVersionUtils.readVersion;
-import static io.onedev.server.util.DirectoryVersionUtils.writeVersion;
-import static io.onedev.server.util.IOUtils.BUFFER_SIZE;
+import static io.onedev.server.util.SiteSyncUtils.readVersion;
+import static io.onedev.server.util.SiteSyncUtils.writeVersion;
 import static io.onedev.server.util.criteria.Criteria.forManyValues;
 import static io.onedev.server.web.translation.Translation._T;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Comparator.naturalOrder;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
-import static javax.ws.rs.core.HttpHeaders.AUTHORIZATION;
-import static javax.ws.rs.core.Response.Status.NO_CONTENT;
 import static org.eclipse.jgit.lib.Constants.R_HEADS;
 
-import java.io.BufferedOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.ObjectStreamException;
 import java.io.Serializable;
 import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -58,23 +49,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.locks.Lock;
 import java.util.function.Consumer;
 
-import org.jspecify.annotations.Nullable;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.CriteriaQuery;
-import javax.persistence.criteria.From;
-import javax.persistence.criteria.Order;
-import javax.persistence.criteria.Path;
-import javax.persistence.criteria.Predicate;
-import javax.persistence.criteria.Root;
-import javax.ws.rs.client.Client;
-import javax.ws.rs.client.ClientBuilder;
-import javax.ws.rs.client.Invocation;
-import javax.ws.rs.client.WebTarget;
-import javax.ws.rs.core.MediaType;
-import javax.ws.rs.core.Response;
-
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.shiro.subject.Subject;
@@ -88,9 +63,9 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.hibernate.Session;
-import org.hibernate.criterion.Restrictions;
 import org.hibernate.query.Query;
-import org.hibernate.query.criteria.internal.path.SingularAttributePath;
+import org.hibernate.query.sqm.tree.domain.SqmPath;
+import org.jspecify.annotations.Nullable;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.ScheduleBuilder;
 import org.slf4j.Logger;
@@ -108,10 +83,8 @@ import io.onedev.commons.utils.ExceptionUtils;
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.LockUtils;
-import io.onedev.commons.utils.TarUtils;
 import io.onedev.commons.utils.command.Commandline;
 import io.onedev.commons.utils.command.LineConsumer;
-import io.onedev.k8shelper.KubernetesHelper;
 import io.onedev.server.StorageService;
 import io.onedev.server.attachment.AttachmentService;
 import io.onedev.server.cluster.ClusterService;
@@ -119,7 +92,9 @@ import io.onedev.server.cluster.ClusterTask;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.event.Listen;
 import io.onedev.server.event.ListenerRegistry;
-import io.onedev.server.event.cluster.ConnectionEvent;
+import io.onedev.server.event.cluster.NodeConnected;
+import io.onedev.server.event.cluster.NodeDisconnected;
+import io.onedev.server.event.cluster.NodeEvent;
 import io.onedev.server.event.entity.EntityPersisted;
 import io.onedev.server.event.entity.EntityRemoved;
 import io.onedev.server.event.project.ActiveServerChanged;
@@ -131,7 +106,7 @@ import io.onedev.server.event.system.SystemStarted;
 import io.onedev.server.event.system.SystemStarting;
 import io.onedev.server.event.system.SystemStopped;
 import io.onedev.server.event.system.SystemStopping;
-import io.onedev.server.git.CommandUtils;
+import io.onedev.server.exception.NotAcceptableException;
 import io.onedev.server.git.GitTask;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.command.CloneCommand;
@@ -143,13 +118,13 @@ import io.onedev.server.model.Build;
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.Iteration;
 import io.onedev.server.model.LinkSpec;
-import io.onedev.server.model.Pack;
-import io.onedev.server.model.PackBlob;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.ProjectLastActivityDate;
+import io.onedev.server.model.ProjectNumberCounter;
 import io.onedev.server.model.PullRequest;
 import io.onedev.server.model.User;
 import io.onedev.server.model.UserAuthorization;
+import io.onedev.server.model.Workspace;
 import io.onedev.server.model.support.administration.GlobalProjectSetting;
 import io.onedev.server.model.support.code.BranchProtection;
 import io.onedev.server.model.support.code.GitPackConfig;
@@ -159,11 +134,11 @@ import io.onedev.server.persistence.TransactionService;
 import io.onedev.server.persistence.annotation.Sessional;
 import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.persistence.dao.EntityCriteria;
+import io.onedev.server.persistence.dao.Restrictions;
 import io.onedev.server.replica.ProjectReplica;
 import io.onedev.server.search.entity.EntityQuery;
 import io.onedev.server.search.entity.EntitySort;
 import io.onedev.server.search.entity.issue.IssueQueryUpdater;
-import io.onedev.server.search.entity.project.ProjectQuery;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.security.permission.AccessProject;
 import io.onedev.server.service.AuditService;
@@ -182,8 +157,9 @@ import io.onedev.server.service.UserAuthorizationService;
 import io.onedev.server.service.UserService;
 import io.onedev.server.taskschedule.SchedulableTask;
 import io.onedev.server.taskschedule.TaskScheduler;
-import io.onedev.server.util.IOUtils;
 import io.onedev.server.util.ProjectNameReservation;
+import io.onedev.server.util.QueryUtils;
+import io.onedev.server.util.SiteSyncUtils;
 import io.onedev.server.util.artifact.ArtifactInfo;
 import io.onedev.server.util.artifact.DirectoryInfo;
 import io.onedev.server.util.artifact.FileInfo;
@@ -196,8 +172,19 @@ import io.onedev.server.util.facade.ProjectFacade;
 import io.onedev.server.util.patternset.PatternSet;
 import io.onedev.server.util.usage.Usage;
 import io.onedev.server.web.avatar.AvatarService;
+import io.onedev.server.workspace.WorkspaceService;
 import io.onedev.server.xodus.CommitInfoService;
 import io.onedev.server.xodus.VisitInfoService;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.ws.rs.core.MediaType;
 
 @Singleton
 public class DefaultProjectService extends BaseEntityService<Project>
@@ -283,6 +270,9 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	private PackBlobService packBlobService;
 
 	@Inject
+	private WorkspaceService workspaceService;
+
+	@Inject
 	private ProjectLabelService labelService;
 
 	@Inject
@@ -330,6 +320,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	@Override
 	public void update(Project project) {
 		Preconditions.checkState(!project.isNew());
+		checkProjectParent(project);
 		String oldPath = project.getPath();
 		String newPath = project.calcPath();
 		if (!newPath.equals(oldPath)) {
@@ -362,6 +353,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	@Override
 	public void create(User user, Project project) {
 		Preconditions.checkState(project.isNew());
+		checkProjectParent(project);
 		Project parent = project.getParent();
 		if (parent != null && parent.isNew()) {
 			create(user, parent);
@@ -373,6 +365,9 @@ public class DefaultProjectService extends BaseEntityService<Project>
 		project.setLastActivityDate(lastEventDate);
 		lastEventDateService.create(lastEventDate);
 		dao.persist(project);
+		var numberCounter = new ProjectNumberCounter();
+		numberCounter.setProject(project);
+		dao.persist(numberCounter);
 
 		UserAuthorization authorization = new UserAuthorization();
 		authorization.setProject(project);
@@ -408,7 +403,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	public void on(EntityPersisted event) {
 		if (event.getEntity() instanceof Project) {
 			ProjectFacade facade = ((Project) event.getEntity()).getFacade();
-			transactionService.runAfterCommit(() -> cache.put(facade.getId(), facade));
+			if (facade.getId() > 0)
+				transactionService.runAfterCommit(() -> cache.put(facade.getId(), facade));
 		}
 	}
 	
@@ -424,7 +420,11 @@ public class DefaultProjectService extends BaseEntityService<Project>
 				if (replicasOfProject != null) {
 					for (var server: replicasOfProject.keySet()) {
 						clusterService.submitToServer(server, () -> {
-							markStorageForDelete(projectId);
+							try {
+								markStorageForDelete(projectId);
+							} catch (Throwable e) {
+								logger.error("Error marking project storage for delete", e);
+							}
 							return null;
 						});
 					}
@@ -460,49 +460,51 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			Collection<Project> forkChildren = fork.getForkDescendants();
 			forkChildren.add(fork);
 			for (Project forkChild : forkChildren) {
-				Query<?> query = getSession().createQuery(String.format("update Issue set %s=:fork where %s=:descendant",
+				var query = getSession().createMutationQuery(String.format("update Issue set %s=:fork where %s=:descendant",
 						Issue.PROP_NUMBER_SCOPE, Issue.PROP_PROJECT));
 				query.setParameter("fork", fork);
 				query.setParameter("descendant", forkChild);
 				query.executeUpdate();
 
-				query = getSession().createQuery(String.format("update Build set %s=:fork where %s=:descendant",
+				query = getSession().createMutationQuery(String.format("update Build set %s=:fork where %s=:descendant",
 						Build.PROP_NUMBER_SCOPE, Build.PROP_PROJECT));
 				query.setParameter("fork", fork);
 				query.setParameter("descendant", forkChild);
 				query.executeUpdate();
 
-				query = getSession().createQuery(String.format("update PullRequest set %s=:fork where %s=:descendant",
+				query = getSession().createMutationQuery(String.format("update PullRequest set %s=:fork where %s=:descendant",
 						PullRequest.PROP_NUMBER_SCOPE, PullRequest.PROP_TARGET_PROJECT));
 				query.setParameter("fork", fork);
 				query.setParameter("descendant", forkChild);
 				query.executeUpdate();
-			}
-		}
 
-		Query<?> query = getSession().createQuery(String.format("update Project set %s=null where %s=:forkedFrom",
-				Project.PROP_FORKED_FROM, Project.PROP_FORKED_FROM));
-		query.setParameter("forkedFrom", project);
-		query.executeUpdate();
+				query = getSession().createMutationQuery(String.format("update Workspace set %s=:fork where %s=:descendant", 
+					Workspace.PROP_NUMBER_SCOPE, Workspace.PROP_PROJECT));
+				query.setParameter("fork", fork);
+				query.setParameter("descendant", forkChild);
+				query.executeUpdate();
+			}
+			fork.setForkedFrom(null);
+		}
 
 		var user = userService.getSystem();
 		for (PullRequest request: project.getOutgoingRequests()) {
 			if (!request.getTargetProject().equals(project) && request.isOpen())
 				pullRequestService.discard(user, request, "Source project is deleted.");
+			// Bulk updates leave managed requests referencing the project when Hibernate flushes.
+			request.setSourceProject(null);
 		}
 
-		query = getSession().createQuery(String.format("update PullRequest set %s=null where %s=:sourceProject",
-				PullRequest.PROP_SOURCE_PROJECT, PullRequest.PROP_SOURCE_PROJECT));
-		query.setParameter("sourceProject", project);
-		query.executeUpdate();
+		for (var workspace: project.getWorkspaces())
+			workspaceService.delete(workspace);
 
-		for (Build build : project.getBuilds())
+		for (var build : project.getBuilds())
 			buildService.delete(build);
 
-		for (Pack pack : project.getPacks())
+		for (var pack : project.getPacks())
 			packService.delete(pack);
 
-		for (PackBlob packBlob : project.getPackBlobs())
+		for (var packBlob : project.getPackBlobs())
 			packBlobService.delete(packBlob);
 
 		dao.remove(project);
@@ -545,6 +547,13 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			return null;
 	}
 
+	private void checkProjectParent(Project project) {
+		for (var parent = project.getParent(); parent != null; parent = parent.getParent()) {
+			if (Project.DEFAULT_ID.equals(parent.getId()))
+				throw new ExplicitException("Project defaults cannot be used as a parent project");
+		}
+	}
+
 	@Sessional
 	@Override
 	public Project setup(Subject subject, String path) {
@@ -562,6 +571,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 					criteria.add(Restrictions.isNull(Project.PROP_PARENT));
 				criteria.add(Restrictions.eq(Project.PROP_NAME, name));
 				child = find(criteria);
+				if (child != null && Project.DEFAULT_ID.equals(child.getId()))
+					throw new ExplicitException("Project defaults cannot be used as an import target or parent project");
 				if (child == null) {
 					if (project == null && !SecurityUtils.canCreateRootProjects(subject))
 						throw new UnauthorizedException(_T("Not authorized to create root project"));
@@ -631,6 +642,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			} else {
 				var remoteUrl = clusterService.getServerUrl(fromActiveServer) + "/" + fromPath;
 				callWithClusterCredential(git -> {
+					git.clearArgs();
 					new CloneCommand(toGitDir, remoteUrl) {
 
 						@Override
@@ -646,6 +658,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 
 				if (withLfs) {
 					callWithClusterCredential(git -> {
+						git.clearArgs();
 						new LfsFetchAllCommand(toGitDir, remoteUrl) {
 
 							@Override
@@ -659,7 +672,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 				}
 			}
 
-			HookUtils.checkHooks(toGitDir);
+			HookUtils.checkReceiveHooks(toGitDir);
 			checkGitConfig(toId, gitPackConfig);
 			commitInfoService.cloneInfo(fromId, toId);
 			avatarService.copyProjectAvatar(fromId, toId);
@@ -679,7 +692,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			new CloneCommand(gitDir, repositoryUrl).mirror(true).noLfs(true).run();
 			storageService.initLfsDir(projectId);
 			new LfsFetchAllCommand(gitDir, repositoryUrl).run();
-			HookUtils.checkHooks(gitDir);
+			HookUtils.checkReceiveHooks(gitDir);
 			checkGitConfig(projectId, project.getGitPackConfig());
 			return null;
 		});
@@ -703,8 +716,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 							}
 						}
 					});
-				} catch (Exception e) {
-					logger.error("Error posting ref updated event", e);
+				} catch (Throwable t) {
+					logger.error("Error posting ref updated event", t);
 				}					
 				return null;				
 			});
@@ -716,7 +729,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 		File gitDir = getGitDir(projectId);
 		if (gitDir.listFiles().length == 0) {
 			logger.info("Initializing git repository in '" + gitDir + "'...");
-			try (Git git = Git.init().setDirectory(gitDir).setBare(true).call()) {
+			try (Git git = Git.init().setInitialBranch("main").setDirectory(gitDir).setBare(true).call()) {
 			} catch (Exception e) {
 				throw ExceptionUtils.unchecked(e);
 			}
@@ -725,7 +738,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			logger.warn("Directory '" + gitDir + "' is not a valid git repository, reinitializing...");
 			cleanDir(gitDir);
 			storageService.initLfsDir(projectId);
-			try (Git git = Git.init().setDirectory(gitDir).setBare(true).call()) {
+			try (Git git = Git.init().setInitialBranch("main").setDirectory(gitDir).setBare(true).call()) {
 			} catch (Exception e) {
 				throw ExceptionUtils.unchecked(e);
 			}
@@ -802,10 +815,6 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			cache.put(project.getId(), project.getFacade());
 		}
 
-		Map<Long, ProjectLastActivityDate> lastEventDates = new HashMap<>();
-		for (ProjectLastActivityDate lastEventDate : lastEventDateService.query())
-			lastEventDates.put(lastEventDate.getId(), lastEventDate);
-
 		logger.info("Checking projects...");
 		
 		replicas = hazelcastInstance.getMap("projectReplicas");
@@ -816,7 +825,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 		for (var projectDir: getProjectsDir().listFiles()) {
 			if (new File(projectDir, DELETE_MARK).exists()) {
 				logger.info("Deleting directory marked for deletion: " + projectDir);
-				FileUtils.deleteDir(projectDir);
+				FileUtils.deletePath(projectDir);
 				continue;
 			}
 			if (!NumberUtils.isDigits(projectDir.getName())) 
@@ -826,7 +835,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			if (project != null) {
 				logger.debug("Checking project (path: {})...", project.getPath());
 				checkGitDir(projectId);
-				HookUtils.checkHooks(getGitDir(projectId));
+				HookUtils.checkReceiveHooks(getGitDir(projectId));
 				checkGitConfig(projectId, project.getGitPackConfig());
 				
 				LinkedHashMap<String, ProjectReplica> newReplicasOfProject;
@@ -859,8 +868,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	}
 
 	@Listen
-	public void on(ConnectionEvent event) {
-		if (clusterService.isLeaderServer()) {
+	public void on(NodeEvent event) {
+		if (clusterService.isLeaderServer() && (event instanceof NodeConnected nodeConnected && nodeConnected.isRecovered() || event instanceof NodeDisconnected nodeDisconnected && nodeDisconnected.isAbnormal())) {
 			logger.info("Updating active servers upon cluster member change...");
 			updateActiveServers();
 		}
@@ -876,7 +885,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 				return new File(remoteDir, SHARE_TEST_DIR + "/" + testFile.getName()).exists();
 			});
 		} finally {
-			FileUtils.deleteFile(testFile);
+			FileUtils.deletePath(testFile);
 		}
 	}
 
@@ -972,6 +981,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	@Transactional
 	@Override
 	public void deleteBranch(Project project, String branchName) {
+		if (workspaceService.count(project, branchName) > 0) 
+			throw new NotAcceptableException("Cannot delete this branch as it has workspaces");
 		onDeleteBranch(project, branchName);
 		gitService.deleteBranch(project, branchName);
 	}
@@ -999,19 +1010,22 @@ public class DefaultProjectService extends BaseEntityService<Project>
 
 	@Override
 	public List<Project> query() {
-		return query(true);
+		EntityCriteria<Project> criteria = newCriteria();
+		criteria.add(Restrictions.gt(Project.PROP_ID, 0L));
+		criteria.setCacheable(true);
+		return query(criteria);
 	}
 
 	@Override
 	public int count() {
-		return count(true);
+		return cache.size();
 	}
 
 	private Order getOrder(EntitySort sort, CriteriaBuilder builder, From<Project, Project> root) {
 		if (sort.getDirection() == ASCENDING)
-			return builder.asc(ProjectQuery.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty()));
+			return builder.asc(QueryUtils.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty()));
 		else
-			return builder.desc(ProjectQuery.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty()));
+			return builder.desc(QueryUtils.getPath(root, SORT_FIELDS.get(sort.getField()).getProperty()));
 	}
 
 	@SuppressWarnings("rawtypes")
@@ -1036,18 +1050,18 @@ public class DefaultProjectService extends BaseEntityService<Project>
 
 		var found = false;
 		for (var order: orders) {
-			if (order.getExpression() instanceof SingularAttributePath) {
-				var expr = (SingularAttributePath) order.getExpression();
-				if (expr.getAttribute().getName().equals(ProjectLastActivityDate.PROP_VALUE) 
-						&& expr.getPathSource() instanceof SingularAttributePath 
-						&& ((SingularAttributePath) expr.getPathSource()).getAttribute().getName().equals(Project.PROP_LAST_ACTIVITY_DATE)) {
+			if (order.getExpression() instanceof SqmPath) {
+				var expr = (SqmPath) order.getExpression();
+				if (expr.getReferencedPathSource().getPathName().equals(ProjectLastActivityDate.PROP_VALUE)
+						&& expr.getLhs() instanceof SqmPath
+						&& ((SqmPath) expr.getLhs()).getReferencedPathSource().getPathName().equals(Project.PROP_LAST_ACTIVITY_DATE)) {
 					found = true;
 					break;
 				}
 			}
 		}
 		if (!found)
-			orders.add(builder.desc(ProjectQuery.getPath(root, Project.PROP_LAST_ACTIVITY_DATE + "." + ProjectLastActivityDate.PROP_VALUE)));	
+			orders.add(builder.desc(QueryUtils.getPath(root, Project.PROP_LAST_ACTIVITY_DATE + "." + ProjectLastActivityDate.PROP_VALUE)));	
 		
 		criteriaQuery.orderBy(orders);
 
@@ -1057,6 +1071,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	private Predicate[] getPredicates(Subject subject, @Nullable Criteria<Project> criteria, CriteriaQuery<?> query,
 									  From<Project, Project> from, CriteriaBuilder builder) {
 		List<Predicate> predicates = new ArrayList<>();
+		predicates.add(builder.gt(from.get(Project.PROP_ID), 0));
 		if (!SecurityUtils.isAdministrator(subject)) {
 			Collection<Project> projects = SecurityUtils.getAuthorizedProjects(subject, new AccessProject());
 			if (!projects.isEmpty()) {
@@ -1312,8 +1327,17 @@ public class DefaultProjectService extends BaseEntityService<Project>
 
 			@Override
 			public ArtifactInfo call() {
-				return read(Project.getSiteLockName(projectId), () -> {
-					File siteArtifact = new File(getSiteDir(projectId), siteArtifactPath);
+				return read(Project.getSitesLockName(projectId), () -> {
+					var sitesDir = getSitesDir(projectId);
+					if (!siteArtifactPath.isEmpty()) {
+						// Match the stored name exactly, even on a case-insensitive filesystem,
+						// so a case alias cannot bypass case-sensitive site permissions.
+						var siteName = StringUtils.substringBefore(siteArtifactPath, "/");
+						var matches = sitesDir.list((dir, name) -> name.equals(siteName));
+						if (matches == null || matches.length == 0)
+							return null;
+					}
+					File siteArtifact = new File(sitesDir, siteArtifactPath);
 					if (siteArtifact.exists()) {
 						if (siteArtifact.isFile()) {
 							String mediaType = Files.probeContentType(siteArtifact.toPath());
@@ -1321,7 +1345,34 @@ public class DefaultProjectService extends BaseEntityService<Project>
 								mediaType = MediaType.APPLICATION_OCTET_STREAM;
 							return new FileInfo(siteArtifactPath, siteArtifact.lastModified(), siteArtifact.length(), mediaType);
 						} else {
-							return new DirectoryInfo(siteArtifactPath, siteArtifact.lastModified(), null);
+							List<ArtifactInfo> children = new ArrayList<>();
+							File[] childFiles = siteArtifact.listFiles();
+							if (childFiles != null) {
+								for (File child : childFiles) {
+									if (!SiteSyncUtils.isVersionFile(child)
+											&& !child.getName().equals(".DS_Store")) {
+										String relativePath = siteArtifactPath.isEmpty() ? child.getName()
+												: siteArtifactPath + "/" + child.getName();
+										if (child.isFile()) {
+											children.add(new FileInfo(relativePath, child.lastModified(),
+													child.length(), null));
+										} else {
+											children.add(new DirectoryInfo(relativePath, child.lastModified(), null));
+										}
+									}
+								}
+								children.sort((Comparator<ArtifactInfo>) (o1, o2) -> {
+									if (o1 instanceof FileInfo && o2 instanceof FileInfo
+											|| o1 instanceof DirectoryInfo && o2 instanceof DirectoryInfo) {
+										return o1.getPath().compareTo(o2.getPath());
+									} else if (o1 instanceof FileInfo) {
+										return 1;
+									} else {
+										return -1;
+									}
+								});
+							}
+							return new DirectoryInfo(siteArtifactPath, siteArtifact.lastModified(), children);
 						}
 					} else {
 						return null;
@@ -1355,7 +1406,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 									FileUtils.createDir(projectDir);
 									initGit(projectId, project.getGitPackConfig());
 								} else {
-									FileUtils.deleteFile(new File(projectDir, DELETE_MARK));
+									FileUtils.deletePath(new File(projectDir, DELETE_MARK));
 								}
 								newReplica.saveType(projectDir);
 								return readVersion(projectDir);
@@ -1385,7 +1436,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	private void initGit(Long projectId, GitPackConfig gitPackConfig) {
 		checkGitDir(projectId);
 		var gitDir = getGitDir(projectId);
-		HookUtils.checkHooks(gitDir);
+		HookUtils.checkReceiveHooks(gitDir);
 		checkGitConfig(projectId, gitPackConfig);
 	}
 	
@@ -1405,14 +1456,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	
 	@Override
 	public void directoryModified(Long projectId, File directory) {
-		var projectDir = getProjectDir(projectId);
-		var projectPath = projectDir.toPath();	
-		var currentPath = directory.toPath();
-		while (currentPath.startsWith(projectPath)) {
-			var currentDir = currentPath.toFile();
-			increaseVersion(currentDir);
-			currentPath = currentPath.getParent();
-		}
+		SiteSyncUtils.bumpVersions(getProjectDir(projectId), directory);
+		
 		updateReplicaVersion(projectId);
 		
 		var replicasOfProject = replicas.get(projectId);
@@ -1539,7 +1584,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 				clusterService.submitToServer(server, () -> {
 					try {
 						requestToSyncReplica(projectId, syncWithServer);
-					} catch (Exception e) {
+					} catch (Throwable e) {
 						logger.error("Error requesting replica sync of project with id '" + projectId + "'", e);
 					}
 					return null;
@@ -1589,108 +1634,22 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	@Override
 	public void syncDirectory(Long projectId, String path, Consumer<String> childSyncer, String activeServer) {
 		var directory = new File(getProjectDir(projectId), path);
-		
-		long remoteVersion = clusterService.runOnServer(activeServer, () -> readVersion(new File(getProjectDir(projectId), path)));
-		long version = readVersion(directory);
-		
-		if (version < remoteVersion) {
-			Collection<String> remoteChildren = clusterService.runOnServer(activeServer, () -> {
-				var children = new HashSet<String>();
-				for (var file: new File(getProjectDir(projectId), path).listFiles()) {
-					if (!isVersionFile(file))
-						children.add(file.getName());
-				}
-				return children;
-			});								
-			
-			FileUtils.createDir(directory);
-			for (var file: directory.listFiles()) {
-				if (!isVersionFile(file)) {
-					if (remoteChildren.remove(file.getName()))
-						childSyncer.accept(file.getName());
-					else if (file.isFile())
-						FileUtils.deleteFile(file);
-					else
-						FileUtils.deleteDir(file);
-				}
-			}
-			for (var child: remoteChildren)
-				childSyncer.accept(child);
-			
-			writeVersion(directory, remoteVersion);
-		}
+		var sitePath = Bootstrap.getSiteDir().toPath().relativize(directory.toPath()).toString();
+		SiteSyncUtils.syncDirectory(activeServer, sitePath, childSyncer, true);
 	}
 
 	@Override
 	public void syncDirectory(Long projectId, String path, String readLock, String activeServer) {
 		var directory = new File(getProjectDir(projectId), path);
-		long version = readVersion(directory);
-
-		long remoteVersion = clusterService.runOnServer(activeServer, () -> {
-			return readVersion(new File(getProjectDir(projectId), path));
-		});
-
-		if (version < remoteVersion) {
-			FileUtils.cleanDir(directory);
-			Client client = ClientBuilder.newClient();
-			try {
-				String fromServerUrl = clusterService.getServerUrl(activeServer);
-				WebTarget target = client.target(fromServerUrl).path("/~api/cluster/project-files")
-						.queryParam("projectId", projectId)
-						.queryParam("path", path)
-						.queryParam("patterns", "** -" + FILE_VERSION)
-						.queryParam("readLock", readLock);
-				Invocation.Builder builder = target.request();
-				builder.header(AUTHORIZATION,
-						BEARER + " " + clusterService.getCredential());
-
-				try (Response response = builder.get()) {
-					KubernetesHelper.checkStatus(response);
-					try (InputStream is = response.readEntity(InputStream.class)) {
-						TarUtils.untar(is, directory, false);
-					} catch (IOException e) {
-						throw new RuntimeException(e);
-					}
-				}
-			} finally {
-				client.close();
-			}
-			writeVersion(directory, remoteVersion);
-		}
+		var sitePath = Bootstrap.getSiteDir().toPath().relativize(directory.toPath()).toString();
+		SiteSyncUtils.syncDirectory(activeServer, sitePath, true, readLock, null);
 	}
 
 	@Override
 	public void syncFile(Long projectId, String path, String readLock, String activeServer) {
 		var file = new File(getProjectDir(projectId), path);
-		Client client = ClientBuilder.newClient();
-		try {
-			String fromServerUrl = clusterService.getServerUrl(activeServer);
-			WebTarget target = client.target(fromServerUrl).path("/~api/cluster/project-file")
-					.queryParam("projectId", projectId)
-					.queryParam("path", path)
-					.queryParam("readLock", readLock);
-			Invocation.Builder builder = target.request();
-			builder.header(AUTHORIZATION,
-					BEARER + " " + clusterService.getCredential());
-			try (Response response = builder.get()) {
-				if (response.getStatus() == NO_CONTENT.getStatusCode()) {
-					if (file.exists())
-						FileUtils.deleteFile(file);
-				} else {
-					FileUtils.createDir(file.getParentFile());
-					KubernetesHelper.checkStatus(response);
-					try (
-							var is = response.readEntity(InputStream.class);
-							var os = new BufferedOutputStream(new FileOutputStream(file), BUFFER_SIZE)) {
-						IOUtils.copy(is, os, BUFFER_SIZE);
-					} catch (IOException e) {
-						throw new RuntimeException(e);
-					}
-				}
-			}
-		} finally {
-			client.close();
-		}
+		var sitePath = Bootstrap.getSiteDir().toPath().relativize(file.toPath()).toString();
+		SiteSyncUtils.syncFile(activeServer, sitePath, true, readLock, null);
 	}
 	
 	private BatchWorker getSyncWorker(Long projectId) {
@@ -1716,7 +1675,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 							visitInfoService.syncVisitInfo(projectId, syncWithServer);
 							packBlobService.syncPacks(projectId, syncWithServer);
 							
-							syncDirectory(projectId, SITE_DIR, getSiteLockName(projectId), syncWithServer);
+							syncDirectory(projectId, SITES_DIR, getSitesLockName(projectId), syncWithServer);
 							
 							writeVersion(projectDir, remoteVersion);
 							logger.debug("Project synced (project: {}, server: {})", project.getPath(), syncWithServer);
@@ -1739,10 +1698,10 @@ public class DefaultProjectService extends BaseEntityService<Project>
 					var withLfs = clusterService.runOnServer(activeServer, () -> hasLfsObjects(projectId));
 
 					if (remoteDefaultBranch != null) {
-						CommandUtils.callWithClusterCredential(new GitTask<>() {
+						GitUtils.callWithClusterCredential(new GitTask<>() {
 
 							private void fetch(Commandline git, String fetchUrl) {
-								git.addArgs("fetch", "--force", fetchUrl, "refs/*:refs/*", "-pP");
+								git.args("fetch", "--force", fetchUrl, "refs/*:refs/*", "-pP");
 								git.execute(new LineConsumer() {
 									@Override
 									public void consume(String line) {
@@ -1764,39 +1723,39 @@ public class DefaultProjectService extends BaseEntityService<Project>
 								git.workingDir(repository.getDirectory());
 								var fetchUrl = clusterService.getServerUrl(activeServer) + "/" + cache.get(projectId).getPath();
 								fetch(git, fetchUrl);
-								git.clearArgs();
 
 								if (withLfs) {
 									var lfsDir = storageService.initLfsDir(projectId);
-									if (isSharedDir(lfsDir, activeServer, projectId, "git/lfs")) {
-										fetch(git, fetchUrl);
-									} else {
+									if (!isSharedDir(lfsDir, activeServer, projectId, "git/lfs")) {
 										var sinceCommitIds = readLfsSinceCommits(projectId);
 										var untilCommitIds = new HashSet<ObjectId>();
 										for (Ref ref: repository.getRefDatabase().getRefs())
 											untilCommitIds.add(ref.getObjectId());
 
+										git.clearArgs();
 										if (sinceCommitIds.isEmpty()) {
 											new LfsFetchAllCommand(git.workingDir(), fetchUrl) {
+												
 												@Override
 												protected Commandline newGit() {
 													return git;
 												}
+
 											}.run();
 										} else {
 											var fetchCommitIds = getReachableCommits(repository, sinceCommitIds, untilCommitIds)
 													.stream().map(AnyObjectId::copy).collect(toList());
 											new LfsFetchCommand(git.workingDir(), fetchUrl, fetchCommitIds) {
+
 												@Override
 												protected Commandline newGit() {
 													return git;
 												}
+
 											}.run();
 										}
 										writeLfsSinceCommits(projectId, untilCommitIds);
 									}
-								} else {
-									fetch(git, fetchUrl);
 								}
 								return null;
 							}
@@ -1863,8 +1822,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	}
 
 	@Override
-	public File getSiteDir(Long projectId) {
-		return getSubDir(projectId, SITE_DIR);
+	public File getSitesDir(Long projectId) {
+		return getSubDir(projectId, SITES_DIR);
 	}
 
 	@Override
@@ -1907,7 +1866,11 @@ public class DefaultProjectService extends BaseEntityService<Project>
 									if (!newReplicasOfProject.equals(replicasOfProject)) {
 										if (replicas.replace(projectId, replicasOfProject, newReplicasOfProject)) {
 											redundantServers.forEach(it -> clusterService.submitToServer(it, () -> {
-												markStorageForDelete(projectId);
+												try {
+													markStorageForDelete(projectId);
+												} catch (Throwable e) {
+													logger.error("Error marking project storage directory for deletion", e);
+												}
 												return null;
 											}));									
 											break;

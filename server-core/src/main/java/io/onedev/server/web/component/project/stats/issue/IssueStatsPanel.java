@@ -17,7 +17,6 @@ import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.model.AbstractReadOnlyModel;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
@@ -45,7 +44,11 @@ public class IssueStatsPanel extends Panel {
 		this.statsModel = statsModel;
 	}
 	
-	private long getTotalCount() {
+	protected boolean isShowTotal() {
+		return true;
+	}
+
+	public long getTotalCount() {
 		return getStats().values().stream().collect(Collectors.summingLong(Long::longValue));
 	}
 	
@@ -59,8 +62,16 @@ public class IssueStatsPanel extends Panel {
 
 		IssueQuery query = new IssueQuery(new ProjectIsCurrentCriteria());
 		PageParameters params = ProjectIssueListPage.paramsOf(getProject(), query.toString(), 0);
-		Link<Void> issuesLink = new BookmarkablePageLink<Void>("issues", ProjectIssueListPage.class, params);
-		issuesLink.add(new Label("label", new AbstractReadOnlyModel<String>() {
+		Link<Void> issuesLink = new BookmarkablePageLink<Void>("issues", ProjectIssueListPage.class, params) {
+
+			@Override
+			protected void onConfigure() {
+				super.onConfigure();
+				setVisible(isShowTotal());
+			}
+
+		};
+		issuesLink.add(new Label("label", new IModel<String>() {
 
 			@Override
 			public String getObject() {				

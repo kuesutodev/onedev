@@ -12,8 +12,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import javax.inject.Inject;
-import javax.servlet.http.Cookie;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.Cookie;
 
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.wicket.Component;
@@ -31,8 +31,7 @@ import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.TextArea;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.markup.repeater.RepeatingView;
-import org.apache.wicket.model.AbstractReadOnlyModel;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
@@ -58,6 +57,7 @@ import io.onedev.server.web.behavior.DisplayNoneBehavior;
 import io.onedev.server.web.behavior.OnTypingDoneBehavior;
 import io.onedev.server.web.component.MultilineLabel;
 import io.onedev.server.web.component.floating.FloatingPanel;
+import io.onedev.server.web.component.link.copytoclipboard.CopyToClipboardLink;
 import io.onedev.server.web.component.markdown.MarkdownViewer;
 import io.onedev.server.web.component.menu.MenuItem;
 import io.onedev.server.web.component.menu.MenuLink;
@@ -309,7 +309,7 @@ public class ChatPanel extends Panel {
 			}
 
 		};
-		respondingContainer.add(new MarkdownViewer("content", new AbstractReadOnlyModel<String>() {
+		respondingContainer.add(new MarkdownViewer("content", new IModel<String>() {
 
 			@Override
 			public String getObject() {
@@ -352,7 +352,7 @@ public class ChatPanel extends Panel {
 			@Override
 			public void setObject(String object) {		
 				if (object != null && object.length() > ChatMessage.MAX_CONTENT_LEN)		
-					getSession().error(MessageFormat.format(_T("Message is too long. Max {0} characters"), ChatMessage.MAX_CONTENT_LEN));
+					getSession().error(MessageFormat.format(_T("Message is too long. Max {0} characters"), String.valueOf(ChatMessage.MAX_CONTENT_LEN)));
 				else
 					WebSession.get().setChatInput(object);
 			}
@@ -369,7 +369,9 @@ public class ChatPanel extends Panel {
 		form.add(new AjaxButton("submit") {
 						
 			@Override
-			protected void onSubmit(AjaxRequestTarget target, Form<?> form) {
+			protected void onSubmit(AjaxRequestTarget target) {
+				// Submit button is only enabled when input is not empty, so we can safely 
+				// assume that WebSession.get().getChatInput() is not null at this point
 				var input = WebSession.get().getChatInput().trim();
 				var chat = getActiveChat();
 				ChatMessage request = new ChatMessage();
@@ -469,7 +471,7 @@ public class ChatPanel extends Panel {
 				chat = chatService.get(activeChatId);
 			else
 				chat = WebSession.get().getAnonymousChats().get(activeChatId);			
-			if (chat != null && chat.getAi().equals(getActiveAI()))
+			if (chat != null && !getEntitledAis().isEmpty() && chat.getAi().equals(getActiveAI()))
 				return chat;
 		}
 		return null;		
@@ -492,7 +494,6 @@ public class ChatPanel extends Panel {
 			return Collections.emptyList();
 	}
 
-	@SuppressWarnings("deprecation")
 	private void showNewMessages(IPartialPageRequestHandler handler) {
 		long prevLastMessageId;
 		if (messagesView.size() != 0)
@@ -524,6 +525,9 @@ public class ChatPanel extends Panel {
 		} else {
 			messageContainer.add(new MarkdownViewer("content", Model.of(message.getContent()), null));
 		}
+		messageContainer.add(new CopyToClipboardLink("copy", Model.of(message.getContent()))
+				.setVisible(!message.isError() && !message.isRequest() 
+						&& !message.getContent().contains("Conversation cancelled")));
 
 		if (message.isError()) 
 			messageContainer.add(AttributeAppender.append("class", "error"));
@@ -549,8 +553,6 @@ public class ChatPanel extends Panel {
 		Cookie cookie = request.getCookie("chat.width");
 		if (cookie != null) 
 			add(AttributeAppender.append("style", "width:" + cookie.getValue() + "px;"));
-		else
-			add(AttributeAppender.append("style", "width:400px;"));				
 		super.onBeforeRender();
 	}
 

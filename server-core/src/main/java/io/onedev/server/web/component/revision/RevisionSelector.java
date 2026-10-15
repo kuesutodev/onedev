@@ -10,7 +10,7 @@ import io.onedev.server.git.service.RefFacade;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.User;
 import io.onedev.server.security.SecurityUtils;
-import io.onedev.server.web.behavior.InputChangeBehavior;
+import io.onedev.server.web.behavior.InputBehavior;
 import io.onedev.server.web.behavior.infinitescroll.InfiniteScrollBehavior;
 import io.onedev.server.web.component.createtag.CreateTagPanel;
 import io.onedev.server.web.component.link.ViewStateAwareAjaxLink;
@@ -33,7 +33,7 @@ import org.apache.wicket.markup.html.WebMarkupContainer;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.TextField;
 import org.apache.wicket.markup.html.panel.Panel;
-import org.apache.wicket.markup.repeater.RepeatingView;
+import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.*;
 import org.eclipse.jgit.errors.AmbiguousObjectException;
 import org.eclipse.jgit.errors.IncorrectObjectTypeException;
@@ -143,7 +143,7 @@ public abstract class RevisionSelector extends Panel {
 	protected void onInitialize() {
 		super.onInitialize();
 
-		add(new Label("title", new AbstractReadOnlyModel<>() {
+		add(new Label("title", new IModel<>() {
 			@Override
 			public Object getObject() {
 				return getTitle();
@@ -192,10 +192,10 @@ public abstract class RevisionSelector extends Panel {
 		feedback.setOutputMarkupPlaceholderTag(true);
 		add(feedback);
 		
-		revField.add(new InputChangeBehavior() {
+		revField.add(new InputBehavior() {
 			
 			@Override
-			protected void onInputChange(AjaxRequestTarget target) {
+			protected void onInput(AjaxRequestTarget target) {
 				revInput = revField.getInput();
 				newItemsView(target);
 			}
@@ -457,7 +457,7 @@ public abstract class RevisionSelector extends Panel {
 			if (projectModel.getObject().getRevCommit(revision, false) != null) {
 				onSelect(target, revision);
 			} else {
-				feedbackMessage = "Can not find commit of revision " + revision + "";
+				feedbackMessage = "Cannot find commit of revision " + revision + "";
 				target.add(feedback);
 			}
 		} catch (Exception e) {

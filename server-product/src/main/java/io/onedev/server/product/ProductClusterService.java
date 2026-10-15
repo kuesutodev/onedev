@@ -12,8 +12,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import org.jspecify.annotations.Nullable;
 
@@ -23,9 +23,9 @@ import com.hazelcast.config.JoinConfig;
 import com.hazelcast.config.NetworkConfig;
 import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
-import com.hazelcast.cp.IAtomicLong;
 
 import io.onedev.server.ServerConfig;
+import io.onedev.server.cluster.ClusterAtomicLong;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.cluster.ClusterTask;
 import io.onedev.server.replica.ProjectReplica;
@@ -96,7 +96,7 @@ public class ProductClusterService implements ClusterService {
 	}
 
 	@Override
-	public void initWithLead(IAtomicLong data, Callable<Long> initializer) {
+	public void initWithLead(ClusterAtomicLong data, Callable<Long> initializer) {
 		if (data.get() == 0) {
 			try {
 				data.compareAndSet(0, initializer.call());

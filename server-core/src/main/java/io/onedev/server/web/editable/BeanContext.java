@@ -8,7 +8,7 @@ import java.util.Set;
 import org.apache.wicket.Component;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
-import org.hibernate.proxy.HibernateProxyHelper;
+import io.onedev.server.util.HibernateProxyHelper;
 
 import com.google.common.collect.Sets;
 
@@ -48,10 +48,10 @@ public class BeanContext implements Serializable {
 	private void checkBeanEditable() {
 		Class<?> beanClass = descriptor.getBeanClass();
 		if (beanClass.getAnnotation(Editable.class) == null) {
-			throw new RuntimeException("Can not edit bean " + beanClass 
+			throw new RuntimeException("Cannot edit bean " + beanClass 
 				+ " as it is not annotated with @Editable");
 		} else if (!ClassUtils.isConcrete(beanClass)) {
-			throw new RuntimeException("Can not edit bean " + beanClass 
+			throw new RuntimeException("Cannot edit bean " + beanClass 
 				+ " as it is not concrete");
 		}
 		
