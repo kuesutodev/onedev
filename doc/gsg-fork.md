@@ -11,8 +11,8 @@
 - Target **commit** / peeled `v16.9.1`: `c39ab0606823bbb3b93bd8e797288b4f12e13b01`.
 - Annotated tag object: `2c6f0a36b2a0758d12b15ac0f84e771b5be8c481`. A tag object is not the
   commit hash; use `git rev-parse 'v16.9.1^{commit}'` or `'MERGE_HEAD^{commit}'` to compare commits.
-- Integration: `git merge --no-commit --no-ff v16.9.1`. Review state is an **uncommitted merge**.
-  The eventual merge commit retains upstream history and all eight original fork commits.
+- Integration: `git merge --no-commit --no-ff v16.9.1`, committed as `db2e7e9ffe`.
+  The merge commit retains upstream history and all eight original fork commits.
 
 The owner selected preservation of fork features, identities, and configuration, with upstream
 migrations/incompatibilities accepted. This is source/package qualification, not production upgrade
