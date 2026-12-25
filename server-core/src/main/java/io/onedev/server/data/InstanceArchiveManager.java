@@ -13,6 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
@@ -21,6 +24,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -64,6 +68,12 @@ public class InstanceArchiveManager {
 
 	private static final int STREAM_BUFFER_BYTES = 65_536;
 
+	private static final Set<PosixFilePermission> OWNER_DIR_PERMS =
+			PosixFilePermissions.fromString("rwx------");
+
+	private static final Set<PosixFilePermission> OWNER_FILE_PERMS =
+			PosixFilePermissions.fromString("rw-------");
+
 	private final DataService dataService;
 
 	private final ObjectMapper objectMapper;
@@ -90,7 +100,8 @@ public class InstanceArchiveManager {
 	}
 
 	public void exportArchive(File archiveFile, RepositoryArchiveMode repositoryMode) {
-		var tempDir = FileUtils.createTempDir("instance-archive");
+		var tempDir = createPrivateTempDir("instance-archive");
+		var zipStageDir = createPrivateTempDir("instance-archive-zip");
 		try {
 			var dbDir = new File(tempDir, DB_DIR);
 			var siteDir = new File(tempDir, SITE_DIR);
@@ -105,16 +116,26 @@ public class InstanceArchiveManager {
 			copyIfExists(new File(Bootstrap.installDir, "site/" + LIB_DIR), libDir);
 
 			writeManifest(tempDir, dbDir, projectsDir, assetsDir, libDir, repositoryMode);
-			ZipUtils.zip(tempDir, archiveFile, null);
+			// Ant Zip treats an existing 0-byte file as an archive to update and fails;
+			// build inside an owner-only staging directory first, chmod 0600, then move into place.
+			var stagedZip = new File(zipStageDir, "instance-archive.zip");
+			ZipUtils.zip(tempDir, stagedZip, null);
+			enforcePrivatePermissions(stagedZip.toPath(), false);
+			File parent = archiveFile.getAbsoluteFile().getParentFile();
+			if (parent != null && !parent.exists())
+				FileUtils.createDir(parent);
+			Files.move(stagedZip.toPath(), archiveFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			enforcePrivatePermissions(archiveFile.toPath(), false);
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		} finally {
+			FileUtils.deletePath(zipStageDir);
 			FileUtils.deletePath(tempDir);
 		}
 	}
 
 	public InstanceArchiveManifest restoreArchive(File archiveFile) {
-		var tempDir = FileUtils.createTempDir("restore-archive");
+		var tempDir = createPrivateTempDir("restore-archive");
 		try {
 			extractArchiveSafely(archiveFile, tempDir);
 			var manifest = readManifest(tempDir);
@@ -129,7 +150,7 @@ public class InstanceArchiveManager {
 	}
 
 	public InstanceArchiveManifest verifyArchive(File archiveFile) {
-		var tempDir = FileUtils.createTempDir("verify-archive");
+		var tempDir = createPrivateTempDir("verify-archive");
 		try {
 			extractArchiveSafely(archiveFile, tempDir);
 			var manifest = readManifest(tempDir);
@@ -139,6 +160,76 @@ public class InstanceArchiveManager {
 		} finally {
 			FileUtils.deletePath(tempDir);
 		}
+	}
+
+	public File createPrivateTempDir(String prefix) {
+		try {
+			Path baseDir = resolvePrivateTempRoot();
+			Path dir;
+			if (supportsPosix(baseDir)) {
+				dir = Files.createTempDirectory(baseDir, prefix + "-",
+						PosixFilePermissions.asFileAttribute(OWNER_DIR_PERMS));
+			} else {
+				dir = Files.createTempDirectory(baseDir, prefix + "-");
+			}
+			enforcePrivatePermissions(dir, true);
+			return dir.toFile();
+		} catch (IOException e) {
+			throw new RuntimeException("Failed to create private staging directory", e);
+		}
+	}
+
+	public File createPrivateTempFile(String prefix, String suffix) {
+		try {
+			Path baseDir = resolvePrivateTempRoot();
+			Path file;
+			if (supportsPosix(baseDir)) {
+				file = Files.createTempFile(baseDir, prefix + "-", suffix,
+						PosixFilePermissions.asFileAttribute(OWNER_FILE_PERMS));
+			} else {
+				file = Files.createTempFile(baseDir, prefix + "-", suffix);
+			}
+			enforcePrivatePermissions(file, false);
+			return file.toFile();
+		} catch (IOException e) {
+			throw new RuntimeException("Failed to create private staging file", e);
+		}
+	}
+
+	private Path resolvePrivateTempRoot() throws IOException {
+		if (Bootstrap.installDir != null && Bootstrap.installDir.isDirectory()) {
+			Path installTemp = Bootstrap.installDir.toPath().resolve("temp");
+			if (!Files.exists(installTemp, LinkOption.NOFOLLOW_LINKS)) {
+				if (supportsPosix(Bootstrap.installDir.toPath())) {
+					Files.createDirectories(installTemp,
+							PosixFilePermissions.asFileAttribute(OWNER_DIR_PERMS));
+				} else {
+					Files.createDirectories(installTemp);
+				}
+			}
+			enforcePrivatePermissions(installTemp, true);
+			return installTemp;
+		}
+		return Path.of(System.getProperty("java.io.tmpdir"));
+	}
+
+	static void enforcePrivatePermissions(Path path, boolean directory) throws IOException {
+		if (supportsPosix(path)) {
+			Files.setPosixFilePermissions(path, directory ? OWNER_DIR_PERMS : OWNER_FILE_PERMS);
+		} else {
+			File file = path.toFile();
+			file.setReadable(false, false);
+			file.setWritable(false, false);
+			file.setExecutable(false, false);
+			file.setReadable(true, true);
+			file.setWritable(true, true);
+			if (directory)
+				file.setExecutable(true, true);
+		}
+	}
+
+	private static boolean supportsPosix(Path path) {
+		return Files.getFileAttributeView(path, PosixFileAttributeView.class) != null;
 	}
 
 	void extractArchiveSafely(File archiveFile, File targetDir) {

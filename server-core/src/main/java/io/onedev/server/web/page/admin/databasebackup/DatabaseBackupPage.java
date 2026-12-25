@@ -80,7 +80,7 @@ public class DatabaseBackupPage extends AdministrationPage {
 
 					@Override
 					public void writeData(Attributes attributes) throws IOException {
-						File tempDir = FileUtils.createTempDir("backup");
+						File tempDir = OneDev.getInstance(InstanceArchiveManager.class).createPrivateTempDir("backup");
 						try {
 							DataService databaseManager = OneDev.getInstance(DataService.class);
 							databaseManager.exportData(tempDir);
@@ -117,9 +117,10 @@ public class DatabaseBackupPage extends AdministrationPage {
 
 					@Override
 					public void writeData(Attributes attributes) throws IOException {
-						File tempFile = FileUtils.createTempFile("instance-backup", ".zip");
+						var archiveManager = OneDev.getInstance(InstanceArchiveManager.class);
+						File tempFile = archiveManager.createPrivateTempFile("instance-backup", ".zip");
 						try {
-							OneDev.getInstance(InstanceArchiveManager.class).exportArchive(tempFile, repositoryMode);
+							archiveManager.exportArchive(tempFile, repositoryMode);
 							Files.copy(tempFile.toPath(), attributes.getResponse().getOutputStream());
 						} finally {
 							FileUtils.deletePath(tempFile);

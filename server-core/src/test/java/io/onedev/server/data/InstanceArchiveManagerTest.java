@@ -5,10 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -128,6 +134,35 @@ class InstanceArchiveManagerTest {
 		assertEquals("original-project", Files.readString(siteDir.resolve("projects/1/keep.txt")));
 		assertEquals("original-logo", Files.readString(siteDir.resolve("assets/logo.svg")));
 		assertFalse(Files.exists(siteDir.resolve("lib/escape.jar")));
+	}
+
+	@Test
+	void enforcesOwnerOnlyPermissionsOnPrivateStagingAndExportedArchives() throws Exception {
+		var dataService = mock(DataService.class);
+		doAnswer(invocation -> {
+			File exportDir = invocation.getArgument(0);
+			Files.writeString(exportDir.toPath().resolve("Settings.xml"), "<secret/>");
+			return null;
+		}).when(dataService).exportData(any(File.class));
+
+		var exportManager = new InstanceArchiveManager(dataService, mapper);
+		var stagingDir = exportManager.createPrivateTempDir("perm-check");
+		var exportedZip = temporary.resolve("backups/private-backup.zip").toFile();
+		try {
+			assertTrue(stagingDir.toPath().startsWith(temporary.resolve("temp")));
+			exportManager.exportArchive(exportedZip, RepositoryArchiveMode.FULL);
+			assertTrue(exportedZip.isFile());
+			if (Files.getFileAttributeView(exportedZip.toPath(), PosixFileAttributeView.class) != null) {
+				assertEquals("rwx------",
+						PosixFilePermissions.toString(Files.getPosixFilePermissions(stagingDir.toPath())));
+				assertEquals("rwx------",
+						PosixFilePermissions.toString(Files.getPosixFilePermissions(temporary.resolve("temp"))));
+				assertEquals("rw-------",
+						PosixFilePermissions.toString(Files.getPosixFilePermissions(exportedZip.toPath())));
+			}
+		} finally {
+			Files.deleteIfExists(stagingDir.toPath());
+		}
 	}
 
 	private File archive(String version, RepositoryArchiveMode mode, boolean corrupt) throws Exception {
