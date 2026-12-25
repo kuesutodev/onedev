@@ -22,6 +22,7 @@ public final class WalletSsoChallenge implements Serializable {
 	private final String nonce;
 	private final String domain;
 	private final String uri;
+	private final int lifetimeSeconds;
 	private final Instant issuedAt;
 	private final Instant expiresAt;
 	private final Long linkUserId;
@@ -37,6 +38,7 @@ public final class WalletSsoChallenge implements Serializable {
 		this.provider = provider;
 		this.uri = serverUrl;
 		this.domain = origin.getRawAuthority();
+		this.lifetimeSeconds = lifetime;
 		this.issuedAt = now;
 		this.expiresAt = now.plusSeconds(lifetime);
 		this.linkUserId = linkUserId;
@@ -54,6 +56,17 @@ public final class WalletSsoChallenge implements Serializable {
 				throw new AuthenticationException("Sign in again before linking a wallet");
 			var challenge = new WalletSsoChallenge(provider, serverUrl, lifetime, linkUserId, Instant.now());
 			session.setAttribute(SESSION_KEY, challenge);
+			return challenge;
+		}
+	}
+
+	public static WalletSsoChallenge getRequired(String provider) {
+		var session = Session.get();
+		synchronized (session) {
+			var challenge = (WalletSsoChallenge) session.getAttribute(SESSION_KEY);
+			if (challenge == null || challenge.consumed || !challenge.provider.equals(provider))
+				throw new AuthenticationException("No pending wallet authentication. Please try again.");
+			challenge.checkDeadline(Instant.now());
 			return challenge;
 		}
 	}
@@ -107,5 +120,13 @@ public final class WalletSsoChallenge implements Serializable {
 
 	public String getDomain() {
 		return domain;
+	}
+
+	public String getUri() {
+		return uri;
+	}
+
+	public int getLifetimeSeconds() {
+		return lifetimeSeconds;
 	}
 }

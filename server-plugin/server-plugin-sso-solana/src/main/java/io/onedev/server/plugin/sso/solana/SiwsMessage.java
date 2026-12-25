@@ -32,18 +32,17 @@ public class SiwsMessage implements Serializable {
 
 	private static final long serialVersionUID = 1L;
 
-	// Regex pattern for parsing SIWS messages
+	// Strict SIWS single-line-statement structure after CRLF-to-LF form transport normalization
 	private static final Pattern SIWS_PATTERN = Pattern.compile(
-		"^(?<domain>[^\\s]+) wants you to sign in with your Solana account:\\s*" +
-		"(?<address>[1-9A-HJ-NP-Za-km-z]{32,44})\\s+" +
-		"(?<statement>.*?)\\s+" +
-		"URI: (?<uri>[^\\s]+)\\s+" +
-		"Version: (?<version>\\d+)\\s+" +
-		"Chain ID: (?<chainId>[a-zA-Z:]+)\\s+" +
-		"Nonce: (?<nonce>[a-zA-Z0-9]+)\\s+" +
-		"Issued At: (?<issuedAt>[^\\n]+)" +
-		"(?:\\s+Expiration Time: (?<expirationTime>[^\\n]+))?\\s*$",
-		Pattern.DOTALL
+		"^(?<domain>[^\\s\\r\\n]+) wants you to sign in with your Solana account:\\n" +
+		"(?<address>[1-9A-HJ-NP-Za-km-z]{32,44})\\n\\n" +
+		"(?<statement>[^\\r\\n]+)\\n\\n" +
+		"URI: (?<uri>[^\\s\\r\\n]+)\\n" +
+		"Version: (?<version>\\d+)\\n" +
+		"Chain ID: (?<chainId>[a-zA-Z:]+)\\n" +
+		"Nonce: (?<nonce>[a-zA-Z0-9]+)\\n" +
+		"Issued At: (?<issuedAt>[^\\s\\r\\n]+)" +
+		"(?:\\nExpiration Time: (?<expirationTime>[^\\s\\r\\n]+))?$"
 	);
 
 	private String domain;
@@ -84,7 +83,12 @@ public class SiwsMessage implements Serializable {
 			throw new AuthenticationException("SIWS message cannot be empty");
 		}
 
-		Matcher matcher = SIWS_PATTERN.matcher(message.trim());
+		String normalized = message.replace("\r\n", "\n");
+		if (normalized.indexOf('\r') >= 0) {
+			throw new AuthenticationException("Invalid carriage return in SIWS message");
+		}
+
+		Matcher matcher = SIWS_PATTERN.matcher(normalized);
 		if (!matcher.matches()) {
 			throw new AuthenticationException("Invalid SIWS message format");
 		}

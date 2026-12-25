@@ -24,6 +24,7 @@ import org.web3j.utils.Numeric;
 import io.onedev.server.OneDev;
 import io.onedev.server.model.SsoProvider;
 import io.onedev.server.model.support.administration.SystemSetting;
+import io.onedev.server.model.support.administration.sso.WalletSsoChallenge;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.service.impl.DefaultSsoProviderService;
@@ -61,8 +62,9 @@ class EvmConnectorSecurityTest {
 
 	private SiweMessage proof() {
 		var url = connector.buildAuthUrl("wallet");
-		var nonce = url.substring(url.indexOf("?nonce=") + 7).split("&")[0];
-		return new SiweMessage("git.example", address, "Sign in to GSG", "https://git.example",
+		assertEquals("https://git.example/~evm-signin/wallet", url);
+		var nonce = WalletSsoChallenge.getRequired("wallet").getNonce();
+		return new SiweMessage("git.example", address, connector.getSignInStatement(), "https://git.example",
 				"1", 1, nonce, Instant.now(), null);
 	}
 
@@ -102,6 +104,13 @@ class EvmConnectorSecurityTest {
 		proof();
 		submit(old);
 		assertThrows(AuthenticationException.class, () -> connector.handleAuthResponse("wallet"));
+		var tamperedStatement = proof();
+		tamperedStatement.setStatement("Approve token drain");
+		submit(tamperedStatement);
+		assertThrows(AuthenticationException.class, () -> connector.handleAuthResponse("wallet"));
+		connector.setSignInStatement("Line 1\nLine 2");
+		assertThrows(AuthenticationException.class, () -> connector.buildAuthUrl("wallet"));
+		connector.setSignInStatement("Sign in to GSG");
 	}
 
 	@Test

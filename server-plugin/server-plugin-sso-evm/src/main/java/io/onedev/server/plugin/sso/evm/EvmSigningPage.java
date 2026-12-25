@@ -1,5 +1,7 @@
 package io.onedev.server.plugin.sso.evm;
 
+import org.apache.shiro.authc.AuthenticationException;
+import org.apache.wicket.RestartResponseException;
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.html.basic.Label;
@@ -7,7 +9,10 @@ import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
 import io.onedev.server.OneDev;
-import io.onedev.server.service.SettingService;
+import io.onedev.server.model.SsoProvider;
+import io.onedev.server.model.support.administration.sso.WalletSsoChallenge;
+import io.onedev.server.service.SsoProviderService;
+import io.onedev.server.web.page.security.LoginPage;
 import io.onedev.server.web.page.security.SsoProcessPage;
 import io.onedev.server.web.page.simple.SimplePage;
 
@@ -32,19 +37,27 @@ public class EvmSigningPage extends SimplePage {
 	public EvmSigningPage(PageParameters params) {
 		super(params);
 		
-		this.providerName = params.get("provider").toString();
-		this.nonce = params.get("nonce").toString();
-		this.statement = params.get("statement").toOptionalString();
-		this.expiration = params.get("expiration").toInt(300);
-		
-		// Build callback URL
-		String serverUrl = OneDev.getInstance(SettingService.class).getSystemSetting().getServerUrl();
-		this.callbackUrl = serverUrl + "/" + SsoProcessPage.MOUNT_PATH + "/" 
-			+ SsoProcessPage.STAGE_CALLBACK + "/" + providerName;
-		
-		// Extract domain from server URL
-		this.uri = serverUrl;
-		this.domain = extractDomain(serverUrl);
+		this.providerName = params.get("provider").toOptionalString();
+		if (this.providerName == null || this.providerName.isBlank())
+			throw new RestartResponseException(new LoginPage("Invalid wallet SSO provider"));
+
+		try {
+			SsoProvider provider = OneDev.getInstance(SsoProviderService.class).find(this.providerName);
+			if (provider == null || !(provider.getConnector() instanceof EvmConnector evmConnector))
+				throw new AuthenticationException("Unable to find EVM wallet SSO provider: " + this.providerName);
+			evmConnector.validateConfiguration();
+			WalletSsoChallenge challenge = WalletSsoChallenge.getRequired(this.providerName);
+
+			this.nonce = challenge.getNonce();
+			this.statement = evmConnector.getSignInStatement();
+			this.expiration = challenge.getLifetimeSeconds();
+			this.uri = challenge.getUri();
+			this.domain = challenge.getDomain();
+			this.callbackUrl = this.uri + "/" + SsoProcessPage.MOUNT_PATH + "/"
+					+ SsoProcessPage.STAGE_CALLBACK + "/" + this.providerName;
+		} catch (AuthenticationException e) {
+			throw new RestartResponseException(new LoginPage(e.getMessage()));
+		}
 	}
 	
 	@Override
@@ -62,15 +75,6 @@ public class EvmSigningPage extends SimplePage {
 		// Add the callback form (action will be set by JavaScript)
 		Form<Void> callbackForm = new Form<>("callbackForm");
 		add(callbackForm);
-	}
-
-	private String extractDomain(String url) {
-		try {
-			java.net.URI uri = new java.net.URI(url);
-			return uri.getRawAuthority();
-		} catch (Exception e) {
-			return "localhost";
-		}
 	}
 
 	/**

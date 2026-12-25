@@ -21,6 +21,7 @@ import org.mockito.MockedStatic;
 import io.onedev.server.OneDev;
 import io.onedev.server.model.SsoProvider;
 import io.onedev.server.model.support.administration.SystemSetting;
+import io.onedev.server.model.support.administration.sso.WalletSsoChallenge;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.service.impl.DefaultSsoProviderService;
@@ -58,9 +59,10 @@ class SolanaConnectorSecurityTest {
 
 	private String proof() {
 		var url = connector.buildAuthUrl("wallet");
-		var nonce = url.substring(url.indexOf("?nonce=") + 7).split("&")[0];
+		assertEquals("https://git.example/~solana-signin/wallet", url);
+		var nonce = WalletSsoChallenge.getRequired("wallet").getNonce();
 		return "git.example wants you to sign in with your Solana account:\n" + address
-				+ "\n\nSign in to GSG\n\nURI: https://git.example\nVersion: 1\nChain ID: mainnet\nNonce: "
+				+ "\n\n" + connector.getSignInStatement() + "\n\nURI: https://git.example\nVersion: 1\nChain ID: mainnet\nNonce: "
 				+ nonce + "\nIssued At: " + Instant.now();
 	}
 
@@ -95,6 +97,11 @@ class SolanaConnectorSecurityTest {
 		assertThrows(AuthenticationException.class, () -> connector.handleAuthResponse("wallet"));
 		submit(proof());
 		assertThrows(AuthenticationException.class, () -> connector.handleAuthResponse("other-provider"));
+		submit(proof().replace("Sign in to GSG", "Approve token drain"));
+		assertThrows(AuthenticationException.class, () -> connector.handleAuthResponse("wallet"));
+		connector.setSignInStatement("Line 1\nLine 2");
+		assertThrows(AuthenticationException.class, () -> connector.buildAuthUrl("wallet"));
+		connector.setSignInStatement("Sign in to GSG");
 	}
 
 	@Test

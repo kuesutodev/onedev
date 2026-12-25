@@ -243,13 +243,10 @@ public class EvmConnector extends SsoConnector implements Validatable {
 	public String buildAuthUrl(String providerName) {
 		validateConfiguration();
 		String serverUrl = OneDev.getInstance(SettingService.class).getSystemSetting().getServerUrl();
-		var challenge = WalletSsoChallenge.issue(providerName, serverUrl, nonceExpirationSeconds);
+		WalletSsoChallenge.issue(providerName, serverUrl, nonceExpirationSeconds);
 		
-		// Build URL to the Web3 signing page
-		return serverUrl + "/~evm-signin/" + providerName 
-			+ "?nonce=" + challenge.getNonce()
-			+ "&statement=" + urlEncode(signInStatement)
-			+ "&expiration=" + nonceExpirationSeconds;
+		// Challenge parameters stay server-side in WalletSsoChallenge rather than URL query strings
+		return serverUrl + "/~evm-signin/" + providerName;
 	}
 
 	@Override
@@ -276,6 +273,9 @@ public class EvmConnector extends SsoConnector implements Validatable {
 		// Validate the message
 		siwe.validate(challenge.getNonce(), challenge.getDomain());
 		challenge.validateProof(siwe.getNonce(), siwe.getDomain(), siwe.getUri(), siwe.getIssuedAt());
+		if (!signInStatement.equals(siwe.getStatement())) {
+			throw new AuthenticationException("Wallet sign-in statement mismatch");
+		}
 		
 		// Validate chain ID (skip if wildcard '*' is used)
 		if (!isAllChainsAllowed()) {
@@ -326,23 +326,15 @@ public class EvmConnector extends SsoConnector implements Validatable {
 
 	@Override
 	public void validateConfiguration() {
+		if (signInStatement == null || signInStatement.isBlank()
+				|| signInStatement.indexOf('\r') >= 0 || signInStatement.indexOf('\n') >= 0)
+			throw new AuthenticationException("Wallet sign-in statement must be a single non-empty line");
 		if (nonceExpirationSeconds <= 0)
 			throw new AuthenticationException("Wallet challenge lifetime must be positive");
 		if (!isAllChainsAllowed() && getParsedAllowedChainIds().isEmpty())
 			throw new AuthenticationException("Configure allowed chain IDs or '*' explicitly");
 		if (enableWhitelist && getParsedWhitelistedAddresses().isEmpty())
 			throw new AuthenticationException("An enabled whitelist must contain a valid address");
-	}
-
-	/**
-	 * URL-encodes a string.
-	 */
-	private String urlEncode(String value) {
-		try {
-			return java.net.URLEncoder.encode(value, "UTF-8");
-		} catch (Exception e) {
-			return value;
-		}
 	}
 
 	/**
