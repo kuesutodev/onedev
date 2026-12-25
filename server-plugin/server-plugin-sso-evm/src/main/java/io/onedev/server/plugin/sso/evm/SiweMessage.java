@@ -18,21 +18,20 @@ public class SiweMessage implements Serializable {
 
 	private static final long serialVersionUID = 1L;
 
-	// Regex pattern for parsing SIWE messages
-	// Made more flexible to handle different line endings and optional fields
+	// Strict EIP-4361 single-line-statement structure after CRLF-to-LF form transport normalization
 	private static final Pattern SIWE_PATTERN = Pattern.compile(
-		"^(?<domain>[^\\s]+) wants you to sign in with your Ethereum account:\\s*" +
-		"(?<address>0x[a-fA-F0-9]{40})\\s+" +
-		"(?<statement>.*?)\\s+" +
-		"URI: (?<uri>[^\\s]+)\\s+" +
-		"Version: (?<version>\\d+)\\s+" +
-		"Chain ID: (?<chainId>\\d+)\\s+" +
-		"Nonce: (?<nonce>[a-zA-Z0-9]+)\\s+" +
-		"Issued At: (?<issuedAt>[^\\n]+)" +
-		"(?:\\s+Expiration Time: (?<expirationTime>[^\\n]+))?\\s*$",
-		Pattern.DOTALL
+		"^(?<domain>[^\\s\\r\\n]+) wants you to sign in with your Ethereum account:\\n" +
+		"(?<address>0x[a-fA-F0-9]{40})\\n\\n" +
+		"(?<statement>[^\\r\\n]+)\\n\\n" +
+		"URI: (?<uri>[^\\s\\r\\n]+)\\n" +
+		"Version: (?<version>\\d+)\\n" +
+		"Chain ID: (?<chainId>\\d+)\\n" +
+		"Nonce: (?<nonce>[a-zA-Z0-9]+)\\n" +
+		"Issued At: (?<issuedAt>[^\\s\\r\\n]+)" +
+		"(?:\\nExpiration Time: (?<expirationTime>[^\\s\\r\\n]+))?$"
 	);
 
+	private String rawMessage;
 	private String domain;
 	private String address;
 	private String statement;
@@ -75,13 +74,20 @@ public class SiweMessage implements Serializable {
 			throw new AuthenticationException("SIWE message cannot be empty");
 		}
 
-		Matcher matcher = SIWE_PATTERN.matcher(message.trim());
+		// HTML form submission normalizes LF to CRLF; restore exact LF signed wire format without trimming
+		String normalized = message.replace("\r\n", "\n");
+		if (normalized.indexOf('\r') >= 0) {
+			throw new AuthenticationException("Invalid carriage return in SIWE message");
+		}
+
+		Matcher matcher = SIWE_PATTERN.matcher(normalized);
 		if (!matcher.matches()) {
 			throw new AuthenticationException("Invalid SIWE message format");
 		}
 
 		try {
 			SiweMessage siwe = new SiweMessage();
+			siwe.rawMessage = normalized;
 			siwe.domain = matcher.group("domain");
 			siwe.address = matcher.group("address");
 			siwe.statement = matcher.group("statement");
@@ -100,6 +106,14 @@ public class SiweMessage implements Serializable {
 		} catch (NumberFormatException e) {
 			throw new AuthenticationException("Invalid chain ID in SIWE message");
 		}
+	}
+
+	/**
+	 * Returns the exact LF-normalized wire message when parsed from a signed payload,
+	 * or reconstructs the canonical EIP-4361 message if constructed or mutated programmatically.
+	 */
+	public String getSignedMessage() {
+		return rawMessage != null ? rawMessage : toMessage();
 	}
 
 	private static Instant parseTimestamp(String timestamp) throws AuthenticationException {
@@ -219,38 +233,47 @@ public class SiweMessage implements Serializable {
 	// Setters
 
 	public void setDomain(String domain) {
+		this.rawMessage = null;
 		this.domain = domain;
 	}
 
 	public void setAddress(String address) {
+		this.rawMessage = null;
 		this.address = address;
 	}
 
 	public void setStatement(String statement) {
+		this.rawMessage = null;
 		this.statement = statement;
 	}
 
 	public void setUri(String uri) {
+		this.rawMessage = null;
 		this.uri = uri;
 	}
 
 	public void setVersion(String version) {
+		this.rawMessage = null;
 		this.version = version;
 	}
 
 	public void setChainId(long chainId) {
+		this.rawMessage = null;
 		this.chainId = chainId;
 	}
 
 	public void setNonce(String nonce) {
+		this.rawMessage = null;
 		this.nonce = nonce;
 	}
 
 	public void setIssuedAt(Instant issuedAt) {
+		this.rawMessage = null;
 		this.issuedAt = issuedAt;
 	}
 
 	public void setExpirationTime(Instant expirationTime) {
+		this.rawMessage = null;
 		this.expirationTime = expirationTime;
 	}
 

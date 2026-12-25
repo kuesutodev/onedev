@@ -9,7 +9,6 @@ import org.web3j.crypto.ECDSASignature;
 import org.web3j.crypto.Hash;
 import org.web3j.crypto.Keys;
 import org.web3j.crypto.Sign;
-import org.web3j.crypto.Sign.SignatureData;
 import org.web3j.utils.Numeric;
 
 /**
@@ -33,7 +32,7 @@ public class SiweVerifier {
 	 */
 	public static boolean verify(SiweMessage message, String signature) {
 		try {
-			String recoveredAddress = recoverAddress(message.toMessage(), signature);
+			String recoveredAddress = recoverAddress(message.getSignedMessage(), signature);
 			return recoveredAddress.equalsIgnoreCase(message.getAddress());
 		} catch (Exception e) {
 			return false;
@@ -42,7 +41,7 @@ public class SiweVerifier {
 
 	/**
 	 * Recovers the Ethereum address that produced the given signature.
-	 * Uses EIP-191 personal sign format.
+	 * Uses EIP-191 personal sign format and enforces EIP-2 low-s canonical ECDSA recovery.
 	 * 
 	 * @param message The original message that was signed
 	 * @param signature The hex-encoded signature (with or without 0x prefix)
@@ -51,6 +50,10 @@ public class SiweVerifier {
 	 */
 	public static String recoverAddress(String message, String signature) throws AuthenticationException {
 		try {
+			if (message == null || signature == null || !signature.matches("^(?:0x)?[0-9a-fA-F]{130}$")) {
+				throw new AuthenticationException("Invalid signature encoding: expected 65-byte hex signature");
+			}
+
 			// Parse signature bytes
 			byte[] signatureBytes = Numeric.hexStringToByteArray(signature);
 			
@@ -58,23 +61,34 @@ public class SiweVerifier {
 				throw new AuthenticationException("Invalid signature length: expected 65 bytes");
 			}
 
-			// Split signature into r, s, v components
-			byte[] r = Arrays.copyOfRange(signatureBytes, 0, 32);
-			byte[] s = Arrays.copyOfRange(signatureBytes, 32, 64);
-			byte v = signatureBytes[64];
+			// Split signature into r, s, and unsigned v components
+			byte[] rBytes = Arrays.copyOfRange(signatureBytes, 0, 32);
+			byte[] sBytes = Arrays.copyOfRange(signatureBytes, 32, 64);
+			int v = signatureBytes[64] & 0xFF;
 
-			// Handle different v value formats
-			// Some wallets return v as 0/1, others as 27/28
-			if (v < 27) {
+			// Normalize EIP-191 recovery ID (accept only 0/1 or 27/28)
+			if (v == 0 || v == 1) {
 				v += 27;
+			}
+			if (v != 27 && v != 28) {
+				throw new AuthenticationException("Invalid signature recovery ID");
+			}
+
+			BigInteger curveOrder = Sign.CURVE_PARAMS.getN();
+			BigInteger r = new BigInteger(1, rBytes);
+			BigInteger s = new BigInteger(1, sBytes);
+			ECDSASignature ecSig = new ECDSASignature(r, s);
+			if (r.signum() <= 0 || r.compareTo(curveOrder) >= 0
+					|| s.signum() <= 0 || !ecSig.isCanonical()) {
+				throw new AuthenticationException("Non-canonical ECDSA signature");
 			}
 
 			// Create the prefixed message hash (EIP-191)
 			byte[] messageHash = hashPersonalMessage(message);
 
-			// Try to recover the public key
-			SignatureData signatureData = new SignatureData(v, r, s);
-			BigInteger publicKey = signPublicKeyFromMessage(messageHash, signatureData);
+			// Recover the public key strictly for the signed recovery ID
+			int recId = v - 27;
+			BigInteger publicKey = Sign.recoverFromSignature(recId, ecSig, messageHash);
 
 			if (publicKey == null) {
 				throw new AuthenticationException("Failed to recover public key from signature");
@@ -105,34 +119,6 @@ public class SiweVerifier {
 		System.arraycopy(messageBytes, 0, combined, prefixBytes.length, messageBytes.length);
 		
 		return Hash.sha3(combined);
-	}
-
-	/**
-	 * Recovers the public key from a message hash and signature.
-	 * Tries both recovery IDs (0 and 1) to find the valid one.
-	 */
-	private static BigInteger signPublicKeyFromMessage(byte[] messageHash, SignatureData signatureData) {
-		BigInteger r = new BigInteger(1, signatureData.getR());
-		BigInteger s = new BigInteger(1, signatureData.getS());
-		
-		// Calculate recovery ID from v
-		int recId = signatureData.getV()[0];
-		if (recId >= 27) {
-			recId -= 27;
-		}
-
-		ECDSASignature sig = new ECDSASignature(r, s);
-		
-		try {
-			return Sign.recoverFromSignature(recId, sig, messageHash);
-		} catch (Exception e) {
-			// Try the other recovery ID
-			try {
-				return Sign.recoverFromSignature(1 - recId, sig, messageHash);
-			} catch (Exception e2) {
-				return null;
-			}
-		}
 	}
 
 	/**
