@@ -61,8 +61,13 @@ public class ProductChatService implements ChatService {
 			response.setChat(chat);
 			response.setError(true);
 			response.setContent(UNAVAILABLE_MESSAGE);
-			chat.getMessages().add(response);
-			dao.persist(response);
+			if (chat.getUser() != null) {
+				chat.getMessages().add(response);
+				dao.persist(response);
+			} else {
+				response.setId(nextAnonymousChatMessageId());
+				chat.getMessages().add(response);
+			}
 		}
 	}
 
