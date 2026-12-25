@@ -17,6 +17,8 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import io.onedev.server.model.support.administration.sso.SsoConnector;
 
 @Entity
@@ -38,6 +40,7 @@ public class SsoProvider extends AbstractEntity {
 	@Column(nullable=false, length=65535)
 	private SsoConnector connector;
 
+	@JsonIgnore
 	@OneToMany(mappedBy="provider", cascade=CascadeType.REMOVE)
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 	private Collection<SsoAccount> accounts = new ArrayList<>();
@@ -64,6 +67,14 @@ public class SsoProvider extends AbstractEntity {
 
 	public void setConnector(SsoConnector connector) {
 		this.connector = connector;
+	}
+
+	public Collection<SsoAccount> getAccounts() {
+		return accounts;
+	}
+
+	public void setAccounts(Collection<SsoAccount> accounts) {
+		this.accounts = accounts;
 	}
 	
 }

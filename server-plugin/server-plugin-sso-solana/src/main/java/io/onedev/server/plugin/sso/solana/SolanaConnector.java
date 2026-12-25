@@ -164,6 +164,11 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 		disablePasswordLogin = false;
 	}
 
+	@Override
+	public boolean isSubjectPermitted(String subject) {
+		return isAddressWhitelisted(subject);
+	}
+
 	@Editable(order=10000, group="More Settings", description="Image URL for the login button")
 	@NotEmpty
 	@Override
@@ -343,7 +348,7 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 			return false;
 		}
 		if (disablePasswordLogin) {
-			User currentUser = SecurityUtils.getAuthUser();
+			User currentUser = SecurityUtils.getUser();
 			if (currentUser == null) {
 				context.disableDefaultConstraintViolation();
 				context.buildConstraintViolationWithTemplate(
@@ -353,15 +358,14 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 				return false;
 			}
 			
-			// Check if user has a Solana SSO account linked
-			boolean hasSolanaAccount = SsoAccountHelper.hasLinkedWallet(currentUser);
+			boolean hasPermittedWallet = SsoAccountHelper.hasLinkedWallet(currentUser);
 			
-			if (!hasSolanaAccount) {
+			if (!hasPermittedWallet) {
 				context.disableDefaultConstraintViolation();
 				context.buildConstraintViolationWithTemplate(
-					"You must link your account to at least one wallet before enabling 'Disable Password Login'. " +
+					"You must link your account to at least one permitted wallet before enabling 'Disable Password Login'. " +
 					"First, save this connector without the option enabled, then log in using your wallet " +
-					"and link it to your account. After that, you can enable this option.")
+					"and link it to your account (ensuring its address is whitelisted if whitelist is enabled). After that, you can enable this option.")
 					.addPropertyNode("disablePasswordLogin")
 					.addConstraintViolation();
 				return false;

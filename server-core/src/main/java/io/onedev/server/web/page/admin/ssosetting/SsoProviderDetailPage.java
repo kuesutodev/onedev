@@ -18,6 +18,7 @@ import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
+import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.service.AuditService;
@@ -74,9 +75,20 @@ public class SsoProviderDetailPage extends AdministrationPage {
 				} 
 				if (editor.isValid()) {
 					var provider = providerModel.getObject();
+					var oldName = provider.getName();
+					var oldConnector = provider.getConnector();
+					var oldDefaultGroup = provider.getDefaultGroup();
 					var oldAuditContent = VersionedXmlDoc.fromBean(provider).toXML();
 					bean.populate(provider);
-					getSsoProviderService().createOrUpdate(provider);
+					try {
+						getSsoProviderService().createOrUpdate(provider);
+					} catch (ExplicitException e) {
+						provider.setName(oldName);
+						provider.setConnector(oldConnector);
+						provider.setDefaultGroup(oldDefaultGroup);
+						editor.error(new Path(new PathNode.Named("connector")), e.getMessage());
+						return;
+					}
 					var newAuditContent = VersionedXmlDoc.fromBean(provider).toXML();
 					OneDev.getInstance(AuditService.class).audit(null, "changed sso provider \"" + provider.getName() + "\"", oldAuditContent, newAuditContent);
 					Session.get().success(_T("SSO provider updated"));

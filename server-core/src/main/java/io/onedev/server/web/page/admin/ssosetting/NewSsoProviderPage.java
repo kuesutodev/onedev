@@ -11,6 +11,7 @@ import org.apache.wicket.markup.html.link.BookmarkablePageLink;
 import org.apache.wicket.markup.html.panel.Fragment;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
+import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.service.AuditService;
@@ -51,7 +52,12 @@ public class NewSsoProviderPage extends AdministrationPage {
 				if (editor.isValid()) {			
 					var provider = new SsoProvider();
 					bean.populate(provider);
-					getSsoProviderService().createOrUpdate(provider);
+					try {
+						getSsoProviderService().createOrUpdate(provider);
+					} catch (ExplicitException e) {
+						editor.error(new Path(new PathNode.Named("connector")), e.getMessage());
+						return;
+					}
 					var newAuditContent = VersionedXmlDoc.fromBean(provider).toXML();
 					OneDev.getInstance(AuditService.class).audit(null, "created SSO provider \"" + provider.getName() + "\"", null, newAuditContent);
 					Session.get().success(_T("SSO provider created"));

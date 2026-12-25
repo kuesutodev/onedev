@@ -33,6 +33,11 @@ public abstract class SsoConnector implements Serializable {
 	public void validateConfiguration() {
 	}
 
+	/** Whether this connector's current access-control rules permit the given linked subject. */
+	public boolean isSubjectPermitted(String subject) {
+		return true;
+	}
+
 	public abstract String getButtonImageUrl();
 	
 	public final URI getCallbackUri(String providerName) {
