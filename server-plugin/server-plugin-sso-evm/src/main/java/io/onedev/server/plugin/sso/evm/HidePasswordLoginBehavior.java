@@ -38,7 +38,7 @@ public class HidePasswordLoginBehavior extends Behavior {
 				}
 				
 				.sso::before {
-					content: "Password login is disabled. Please use EVM wallet to sign in.";
+					content: "Password login is disabled. Please sign in with a configured wallet.";
 					display: block;
 					padding: 12px 16px;
 					margin-bottom: 20px;
@@ -50,7 +50,7 @@ public class HidePasswordLoginBehavior extends Behavior {
 					font-size: 14px;
 				}
 			""";
-			response.render(CssHeaderItem.forCSS(css, "web3-hide-password-login"));
+			response.render(CssHeaderItem.forCSS(css, "wallet-hide-password-login"));
 		}
 	}
 }

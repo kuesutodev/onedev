@@ -6,6 +6,7 @@ import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.Form;
+import org.apache.wicket.request.http.WebResponse;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
 import io.onedev.server.OneDev;
@@ -75,6 +76,23 @@ public class EvmSigningPage extends SimplePage {
 		// Add the callback form (action will be set by JavaScript)
 		Form<Void> callbackForm = new Form<>("callbackForm");
 		add(callbackForm);
+	}
+
+	@Override
+	protected void onConfigure() {
+		super.onConfigure();
+		if (getResponse() instanceof WebResponse response) {
+			applyWalletSigningSecurityHeaders(response);
+		}
+	}
+
+	static void applyWalletSigningSecurityHeaders(WebResponse response) {
+		response.setHeader("Cache-Control", "no-store");
+		response.setHeader("Referrer-Policy", "no-referrer");
+		response.setHeader(
+				"Content-Security-Policy",
+				"frame-ancestors 'none'; connect-src 'self'; object-src 'none'; base-uri 'self'");
+		response.setHeader("X-Frame-Options", "DENY");
 	}
 
 	/**

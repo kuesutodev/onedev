@@ -324,17 +324,41 @@ public class SsoProcessPage extends SimplePage {
 		};
 		tabs.add(createNewUserTab);
 
-		var linkExistingUserTab = new ActionTab(Model.of(_T("Link Existing User"))) {
-			@Override
-			protected void onSelect(Component tabLink) {
-				var linkExistingUserPanel = newLinkExistingUserPanel("tabContent");
-				getPage().replace(linkExistingUserPanel);
-			}
-		};
-		tabs.add(linkExistingUserTab);
+		if (canLinkExistingUserWithPassword()) {
+			var linkExistingUserTab = new ActionTab(Model.of(_T("Link Existing User"))) {
+				@Override
+				protected void onSelect(Component tabLink) {
+					var linkExistingUserPanel = newLinkExistingUserPanel("tabContent");
+					getPage().replace(linkExistingUserPanel);
+				}
+			};
+			tabs.add(linkExistingUserTab);
+		}
 
-		add(new Tabbable("tabs", tabs));
+		var tabbable = new Tabbable("tabs", tabs);
+		tabbable.setVisible(tabs.size() > 1);
+		add(tabbable);
 		add(newCreateNewUserPanel("tabContent"));
+	}
+
+	static boolean canLinkExistingUserWithPassword(
+			SsoProvider provider,
+			boolean walletPasswordAuthDisabled,
+			boolean internalLoginDisabled) {
+		return provider != null
+				&& !provider.getConnector().isWalletConnector()
+				&& !walletPasswordAuthDisabled
+				&& !internalLoginDisabled;
+	}
+
+	private boolean canLinkExistingUserWithPassword() {
+		boolean internalLoginDisabled = settingService != null
+				&& settingService.getSecuritySetting() != null
+				&& settingService.getSecuritySetting().isDisableInternalLogin();
+		return canLinkExistingUserWithPassword(
+				getProvider(),
+				SsoAccountHelper.isPasswordAuthenticationDisabled(),
+				internalLoginDisabled);
 	}
 
 	private Component newCreateNewUserPanel(String componentId) {

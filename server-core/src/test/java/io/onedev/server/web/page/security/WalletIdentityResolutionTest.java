@@ -200,6 +200,13 @@ class WalletIdentityResolutionTest {
 		assertTrue("wallet-dev".matches(User.GITHUB_USERNAME_PATTERN));
 		assertFalse("-bad-handle-".matches(User.GITHUB_USERNAME_PATTERN));
 		assertFalse("evil/path".matches(User.GITHUB_USERNAME_PATTERN));
+
+		// Server-side omission of "Link Existing User" password tab for wallets or disabled password login
+		assertFalse(SsoProcessPage.canLinkExistingUserWithPassword(provider, false, false));
+		connector.wallet = false;
+		assertTrue(SsoProcessPage.canLinkExistingUserWithPassword(provider, false, false));
+		assertFalse(SsoProcessPage.canLinkExistingUserWithPassword(provider, true, false));
+		assertFalse(SsoProcessPage.canLinkExistingUserWithPassword(provider, false, true));
 	}
 
 	private static class TestConnector extends SsoConnector {

@@ -36,19 +36,19 @@ public class HidePasswordLoginBehavior extends Behavior {
 				}
 				
 				.sso::before {
-					content: "Password login is disabled. Please use Solana wallet to sign in.";
+					content: "Password login is disabled. Please sign in with a configured wallet.";
 					display: block;
 					padding: 12px 16px;
 					margin-bottom: 20px;
-					background: linear-gradient(135deg, rgba(153,69,255,0.1) 0%, rgba(20,241,149,0.1) 100%);
-					border: 1px solid #9945FF;
+					background: #e8f4fc;
+					border: 1px solid #3699ff;
 					border-radius: 6px;
-					color: #9945FF;
+					color: #0d6efd;
 					text-align: center;
 					font-size: 14px;
 				}
 			""";
-			response.render(CssHeaderItem.forCSS(css, "solana-hide-password-login"));
+			response.render(CssHeaderItem.forCSS(css, "wallet-hide-password-login"));
 		}
 	}
 }

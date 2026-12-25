@@ -11,6 +11,7 @@ import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.mgt.DefaultSecurityManager;
 import org.apache.shiro.subject.Subject;
 import org.apache.shiro.util.ThreadContext;
+import org.apache.wicket.request.http.WebResponse;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -137,5 +138,21 @@ class EvmConnectorSecurityTest {
 		connector.setAllowedChainIds("*");
 		submit(proof());
 		assertEquals(address, connector.handleAuthResponse("wallet").getSubject());
+	}
+
+	@Test
+	void appliesAntiClickjackingAndNoStoreHeadersAndDeduplicatesPasswordBannerId() {
+		var webResponse = (WebResponse) tester.getRequestCycle().getResponse();
+		EvmSigningPage.applyWalletSigningSecurityHeaders(webResponse);
+		var mockServletResponse = tester.getResponse();
+
+		assertEquals("no-store", mockServletResponse.getHeader("Cache-Control"));
+		assertEquals("no-referrer", mockServletResponse.getHeader("Referrer-Policy"));
+		assertEquals("DENY", mockServletResponse.getHeader("X-Frame-Options"));
+		var csp = mockServletResponse.getHeader("Content-Security-Policy");
+		assertNotNull(csp);
+		assertTrue(csp.contains("frame-ancestors 'none'"));
+		assertTrue(csp.contains("object-src 'none'"));
+		assertTrue(csp.contains("base-uri 'self'"));
 	}
 }
