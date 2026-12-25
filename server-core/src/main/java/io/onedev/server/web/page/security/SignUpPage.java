@@ -28,8 +28,10 @@ import io.onedev.server.model.Group;
 import io.onedev.server.model.Membership;
 import io.onedev.server.model.User;
 import io.onedev.server.model.support.administration.SecuritySetting;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.persistence.TransactionService;
 import io.onedev.server.security.SecurityUtils;
+import io.onedev.server.service.SsoProviderService;
 import io.onedev.server.util.Path;
 import io.onedev.server.util.PathNode;
 import io.onedev.server.util.patternset.PatternSet;
@@ -43,10 +45,25 @@ public class SignUpPage extends SimplePage {
 	public SignUpPage(PageParameters params) {
 		super(params);
 		
-		if (!getSecuritySetting().isEnableSelfRegister())
-			throw new UnauthenticatedException("User sign-up is disabled");
+		ensureSignUpAllowed(getSecuritySetting());
 		if (getLoginUser() != null)
 			throw new IllegalStateException("Cannot sign up a user while signed in");
+	}
+
+	public static boolean isSelfSignUpAllowed(SecuritySetting securitySetting) {
+		if (!securitySetting.isEnableSelfRegister())
+			return false;
+		if (SsoAccountHelper.isPasswordAuthenticationDisabled())
+			return false;
+		if (!securitySetting.isDisableInternalLogin())
+			return true;
+		var ssoProviderService = OneDev.getInstance(SsoProviderService.class);
+		return ssoProviderService == null || ssoProviderService.query().isEmpty();
+	}
+
+	public static void ensureSignUpAllowed(SecuritySetting securitySetting) {
+		if (!isSelfSignUpAllowed(securitySetting))
+			throw new UnauthenticatedException("User sign-up is disabled");
 	}
 	
 	private SecuritySetting getSecuritySetting() {
@@ -65,6 +82,7 @@ public class SignUpPage extends SimplePage {
 			@Override
 			protected void onSubmit() {
 				super.onSubmit();
+				ensureSignUpAllowed(getSecuritySetting());
 				
 				User userWithSameName = getUserService().findByName(bean.getName());
 				if (userWithSameName != null) {

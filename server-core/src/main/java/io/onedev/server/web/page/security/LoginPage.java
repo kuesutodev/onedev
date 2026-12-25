@@ -185,7 +185,8 @@ public class LoginPage extends SimplePage {
 		form.add(new ViewStateAwarePageLink<Void>("forgetPassword", PasswordResetPage.class));
 		fragment.add(form);
 				
-		boolean enableSelfRegister = settingService.getSecuritySetting().isEnableSelfRegister();
+		boolean enableSelfRegister = settingService.getSecuritySetting().isEnableSelfRegister()
+				&& !disableInternalLogin;
 		fragment.add(new ViewStateAwarePageLink<Void>("registerUser", SignUpPage.class).setVisible(enableSelfRegister));
 
 		RepeatingView ssoButtonsView = new RepeatingView("ssoButtons");
