@@ -103,10 +103,16 @@ public class SsoProviderDetailPage extends AdministrationPage {
 
 			@Override
 			public void onClick() {
-				var oldAuditContent = VersionedXmlDoc.fromBean(providerModel.getObject()).toXML();
-				getSsoProviderService().delete(providerModel.getObject());
-				OneDev.getInstance(AuditService.class).audit(null, "deleted SSO provider \"" + providerModel.getObject().getName() + "\"", oldAuditContent, null);
-				Session.get().success(MessageFormat.format(_T("SSO provider \"{0}\" deleted"), providerModel.getObject().getName()));
+				var provider = providerModel.getObject();
+				var oldAuditContent = VersionedXmlDoc.fromBean(provider).toXML();
+				try {
+					getSsoProviderService().delete(provider);
+				} catch (ExplicitException e) {
+					Session.get().error(e.getMessage());
+					return;
+				}
+				OneDev.getInstance(AuditService.class).audit(null, "deleted SSO provider \"" + provider.getName() + "\"", oldAuditContent, null);
+				Session.get().success(MessageFormat.format(_T("SSO provider \"{0}\" deleted"), provider.getName()));
 				setResponsePage(SsoProviderListPage.class);
 			}
 			

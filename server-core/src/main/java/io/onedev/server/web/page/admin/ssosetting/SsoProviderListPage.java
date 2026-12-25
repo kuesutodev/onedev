@@ -27,6 +27,7 @@ import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.model.Model;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
+import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.service.AuditService;
@@ -99,7 +100,12 @@ public class SsoProviderListPage extends AdministrationPage {
 					public void onClick(AjaxRequestTarget target) {
 						SsoProvider provider = rowModel.getObject();
 						var oldAuditContent = VersionedXmlDoc.fromBean(provider).toXML();
-						getSsoProviderService().delete(provider);
+						try {
+							getSsoProviderService().delete(provider);
+						} catch (ExplicitException e) {
+							Session.get().error(e.getMessage());
+							return;
+						}
 						OneDev.getInstance(AuditService.class).audit(null, "deleted SSO provider \"" + provider.getName() + "\"", oldAuditContent, null);
 						Session.get().success(MessageFormat.format(_T("SSO provider \"{0}\" deleted"), provider.getName()));
 						target.add(providersTable);
