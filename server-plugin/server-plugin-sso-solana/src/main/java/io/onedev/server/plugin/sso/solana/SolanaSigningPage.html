@@ -176,7 +176,7 @@
             }
             
             /**
-             * Gets the Solana provider (Phantom, Solflare, etc.)
+             * Gets the Solana provider (Phantom, Solflare, Backpack, or Wallet-Standard window.solana)
              */
             function getProvider() {
                 if ('phantom' in window) {
@@ -185,7 +185,19 @@
                         return provider;
                     }
                 }
-                if ('solana' in window) {
+                if ('solflare' in window) {
+                    const provider = window.solflare;
+                    if (provider?.isSolflare || typeof provider?.signMessage === 'function') {
+                        return provider;
+                    }
+                }
+                if ('backpack' in window) {
+                    const provider = window.backpack?.solana || window.backpack;
+                    if (typeof provider?.signMessage === 'function') {
+                        return provider;
+                    }
+                }
+                if ('solana' in window && typeof window.solana?.signMessage === 'function') {
                     return window.solana;
                 }
                 return null;
@@ -227,15 +239,22 @@
                     setButtonState('Connecting...', true);
                     showStatus('Requesting wallet connection...', 'info');
                     
-                    // Connect to wallet
+                    // Connect to wallet (Phantom returns { publicKey }; Solflare returns boolean and sets provider.publicKey)
                     const resp = await provider.connect();
-                    const publicKey = resp.publicKey;
-                    const address = publicKey.toString();
+                    const publicKey = (resp && resp.publicKey) ? resp.publicKey : provider.publicKey;
+                    if (!publicKey) {
+                        throw new Error('No public key returned by Solana wallet. Please unlock your wallet and try again.');
+                    }
+                    const address = typeof publicKey === 'string'
+                        ? publicKey
+                        : typeof publicKey.toBase58 === 'function'
+                            ? publicKey.toBase58()
+                            : publicKey.toString();
                     
                     // Show connected address
                     showAddress(address);
                     
-                    // Determine chain ID (Phantom doesn't expose this directly, use mainnet as default)
+                    // Determine chain ID (Solana browser wallets typically do not expose cluster ID; default to mainnet)
                     var chainId = 'mainnet';
                     
                     setButtonState('Signing...', true);
@@ -244,12 +263,23 @@
                     // Build SIWS message
                     var message = buildSiwsMessage(address, chainId, config);
                     
-                    // Request signature - Solana wallets sign raw bytes
+                    // Request signature - handle both { signature: Uint8Array } and raw Uint8Array returns
                     const encodedMessage = new TextEncoder().encode(message);
                     const signedMessage = await provider.signMessage(encodedMessage, 'utf8');
+                    const rawSignature = (signedMessage && signedMessage.signature)
+                        ? signedMessage.signature
+                        : signedMessage;
+                    if (!rawSignature || (!(rawSignature instanceof Uint8Array) && !ArrayBuffer.isView(rawSignature) && !Array.isArray(rawSignature))) {
+                        throw new Error('Unexpected signature format returned by Solana wallet.');
+                    }
+                    const signatureBytes = rawSignature instanceof Uint8Array
+                        ? rawSignature
+                        : ArrayBuffer.isView(rawSignature)
+                            ? new Uint8Array(rawSignature.buffer, rawSignature.byteOffset, rawSignature.byteLength)
+                            : new Uint8Array(rawSignature);
                     
                     // Encode signature to Base58
-                    const signatureBase58 = encodeBase58(new Uint8Array(signedMessage.signature));
+                    const signatureBase58 = encodeBase58(signatureBytes);
                     
                     setButtonState('Verifying...', true);
                     showStatus('Verifying signature...', 'success');
@@ -271,7 +301,7 @@
                     // Handle specific error cases
                     if (error.code === 4001) {
                         showStatus('Connection request was rejected. Please try again.', 'error');
-                    } else if (error.message && error.message.includes('User rejected')) {
+                    } else if (error.message && error.message.toLowerCase().includes('user rejected')) {
                         showStatus('Signature request was rejected. Please try again.', 'error');
                     } else {
                         showStatus(error.message || 'An error occurred. Please try again.', 'error');

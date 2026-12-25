@@ -130,7 +130,7 @@ class SolanaConnectorSecurityTest {
 	}
 
 	@Test
-	void appliesAntiClickjackingAndNoStoreHeadersOnSigningPage() {
+	void appliesAntiClickjackingAndNoStoreHeadersAndSupportsSolflareProviderShapes() throws Exception {
 		var webResponse = (WebResponse) tester.getRequestCycle().getResponse();
 		SolanaSigningPage.applyWalletSigningSecurityHeaders(webResponse);
 		var mockServletResponse = tester.getResponse();
@@ -143,5 +143,15 @@ class SolanaConnectorSecurityTest {
 		assertTrue(csp.contains("frame-ancestors 'none'"));
 		assertTrue(csp.contains("object-src 'none'"));
 		assertTrue(csp.contains("base-uri 'self'"));
+
+		try (var stream = SolanaSigningPage.class.getResourceAsStream("SolanaSigningPage.html")) {
+			assertNotNull(stream);
+			var markup = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+			assertTrue(markup.contains("window.solflare"));
+			assertTrue(markup.contains("provider.publicKey"));
+			assertTrue(markup.contains("signedMessage.signature"));
+			assertFalse(markup.contains("unpkg.com"));
+			assertFalse(markup.contains("bundle.run"));
+		}
 	}
 }
