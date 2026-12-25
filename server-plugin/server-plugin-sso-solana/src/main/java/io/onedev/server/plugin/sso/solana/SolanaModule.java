@@ -12,7 +12,6 @@ import io.onedev.commons.loader.ImplementationProvider;
 import io.onedev.server.model.support.administration.sso.SsoConnector;
 import io.onedev.server.web.WebApplicationConfigurator;
 import io.onedev.server.web.page.security.LoginPage;
-import io.onedev.server.web.page.security.SsoProcessPage;
 
 /**
  * Guice module for Solana wallet authentication plugin.
@@ -50,10 +49,6 @@ public class SolanaModule extends AbstractPluginModule {
 					// Add the behavior to the LoginPage to hide password form when configured
 					if (component instanceof LoginPage) {
 						component.add(new HidePasswordLoginBehavior());
-					}
-					// Add the behavior to SsoProcessPage to hide "Link Existing User" tab
-					if (component instanceof SsoProcessPage) {
-						component.add(new HideLinkUserBehavior());
 					}
 				}
 			});
