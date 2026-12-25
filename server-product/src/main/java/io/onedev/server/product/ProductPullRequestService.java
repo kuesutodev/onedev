@@ -378,7 +378,7 @@ public class ProductPullRequestService extends BaseEntityService<PullRequest>
 			lockForUpdate(managed);
 			if (expectedPlan != null && !expectedPlan.equals(PullRequestMergePlan.ordinary(managed)))
 				throw new PullRequestStackChangedException();
-			mergeLocked(user, managed, commitMessage);
+			mergeLocked(subject, user, managed, commitMessage);
 		});
 		return List.of();
 	}
@@ -395,13 +395,13 @@ public class ProductPullRequestService extends BaseEntityService<PullRequest>
 					User actor = request.getAutoMerge().getUser();
 					if (actor == null)
 						actor = userService.getSystem();
-					mergeLocked(actor, request, request.getAutoMerge().getCommitMessage());
+					mergeLocked(actor.asSubject(), actor, request, request.getAutoMerge().getCommitMessage());
 				}
 			}
 		}));
 	}
 
-	private void mergeLocked(User user, PullRequest request, @Nullable String commitMessage) {
+	private void mergeLocked(Subject subject, User user, PullRequest request, @Nullable String commitMessage) {
 		var errorMessage = request.checkMergeCondition();
 		if (errorMessage != null)
 			throw new NotAcceptableException(errorMessage);
@@ -437,8 +437,8 @@ public class ProductPullRequestService extends BaseEntityService<PullRequest>
 		gitService.updateRef(project, request.getTargetRef(), mergeCommitId, landingCommitId);
 
 		if (project.findDeleteBranchAfterPullRequestMerge()) {
-			if (!SecurityUtils.canDeleteBranch(user.asSubject(), request.getSourceProject(), request.getSourceBranch())) {
-				logger.warn("User {} does not have permission to delete source branch after pull request merge", user.getName());
+			if (!SecurityUtils.canDeleteBranch(subject, request.getSourceProject(), request.getSourceBranch())) {
+				logger.warn("Caller subject for user {} does not have permission to delete source branch after pull request merge", user.getName());
 				return;
 			}
 			errorMessage = request.checkDeleteSourceBranchCondition();
@@ -928,6 +928,9 @@ public class ProductPullRequestService extends BaseEntityService<PullRequest>
 		}
 	}
 
+	private record ForkUpdate(Long sourceId, String sourceRef, Long targetId, String lfsBaseRef, ObjectId head) {
+	}
+
 	@Sessional
 	@Override
 	public void reconcileAsync(PullRequest pullRequest, boolean refreshBuildCommit) {
@@ -937,8 +940,6 @@ public class ProductPullRequestService extends BaseEntityService<PullRequest>
 		boolean fromFork = sourceProject != null && !sourceProject.equals(pullRequest.getTargetProject());
 		ClusterTask<Void> reconciliation = () -> LockUtils.call(getSerialLockName(requestId), true, () -> {
 			try {
-				record ForkUpdate(Long sourceId, String sourceRef, Long targetId, String lfsBaseRef, ObjectId head) {}
-
 				var forkUpdate = fromFork ? sessionService.call(() -> {
 					var request = get(requestId);
 					if (request == null || !request.isOpen() || request.getSourceProject() == null)
