@@ -9,9 +9,12 @@ import io.onedev.server.service.UserService;
 import io.onedev.server.mail.MailService;
 import io.onedev.server.model.EmailAddress;
 import io.onedev.server.model.User;
+import io.onedev.server.model.support.administration.SecuritySetting;
 import io.onedev.server.model.support.administration.emailtemplates.EmailTemplates;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.oem.OemUtils;
 import io.onedev.server.persistence.SessionService;
+import io.onedev.server.service.SsoProviderService;
 import io.onedev.server.web.component.taskbutton.TaskButton;
 import io.onedev.server.web.component.taskbutton.TaskResult;
 import io.onedev.server.web.component.taskbutton.TaskResult.PlainMessage;
@@ -19,6 +22,7 @@ import io.onedev.server.web.editable.BeanContext;
 import io.onedev.server.web.page.simple.SimplePage;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.shiro.authc.credential.PasswordService;
+import org.apache.shiro.authz.UnauthenticatedException;
 import org.apache.wicket.Session;
 import org.apache.wicket.ajax.AjaxRequestTarget;
 import org.apache.wicket.feedback.FencedFeedbackPanel;
@@ -49,7 +53,26 @@ public class PasswordResetPage extends SimplePage {
 	
 	public PasswordResetPage(PageParameters params) {
 		super(params);
+		ensurePasswordResetAllowed(getSecuritySetting());
 		passwordResetCode = params.get(PARAM_PASSWORD_RESET_CODE).toOptionalString();
+	}
+
+	public static boolean isPasswordResetAllowed(SecuritySetting securitySetting) {
+		if (SsoAccountHelper.isPasswordAuthenticationDisabled())
+			return false;
+		if (!securitySetting.isDisableInternalLogin())
+			return true;
+		var ssoProviderService = OneDev.getInstance(SsoProviderService.class);
+		return ssoProviderService == null || ssoProviderService.query().isEmpty();
+	}
+
+	public static void ensurePasswordResetAllowed(SecuritySetting securitySetting) {
+		if (!isPasswordResetAllowed(securitySetting))
+			throw new UnauthenticatedException("Password reset is disabled");
+	}
+
+	private SecuritySetting getSecuritySetting() {
+		return OneDev.getInstance(SettingService.class).getSecuritySetting();
 	}
 
 	@Override
@@ -93,6 +116,7 @@ public class PasswordResetPage extends SimplePage {
 				protected TaskResult runTask(TaskLogger logger) {
 					return OneDev.getInstance(SessionService.class).call(() -> {
 						SettingService settingService = OneDev.getInstance(SettingService.class);
+						ensurePasswordResetAllowed(settingService.getSecuritySetting());
 						if (settingService.getMailConnector() == null) {
 							return new TaskResult(false, new PlainMessage(_T("Unable to send password reset email as mail service is not configured")));
 						}
@@ -160,6 +184,7 @@ public class PasswordResetPage extends SimplePage {
 					@Override
 					protected void onSubmit() {
 						super.onSubmit();
+						ensurePasswordResetAllowed(getSecuritySetting());
 						var user = getUserService().load(userId);
 						user.setPasswordResetCode(null);
 						user.setPassword(OneDev.getInstance(PasswordService.class).encryptPassword(bean.getNewPassword()));

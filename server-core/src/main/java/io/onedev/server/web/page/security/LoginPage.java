@@ -92,19 +92,26 @@ public class LoginPage extends SimplePage {
 		disableInternalLogin = (settingService.getSecuritySetting().isDisableInternalLogin()
 				|| io.onedev.server.model.support.administration.sso.SsoAccountHelper.isPasswordAuthenticationDisabled())
 				&& !ssoProviders.isEmpty();
-		if (disableInternalLogin && ssoProviders.size() == 1) {			
+		if (disableInternalLogin && ssoProviders.size() == 1 && errorMessage == null) {			
 			var provider = ssoProviders.iterator().next();
 			throw new RedirectToUrlException(serverUrl + "/" + MOUNT_PATH + "/" + STAGE_INITIATE
 					+ "/" + provider.getName());
 		}
 				
 		Fragment fragment = new Fragment("content", "passwordCheckFrag", this);
+		fragment.add(new FencedFeedbackPanel("feedback", fragment));
+		if (errorMessage != null) 
+			fragment.error(errorMessage);
 		
 		Form<?> form = new Form<Void>("form") {
 
 			@Override
 			protected void onSubmit() {
 				super.onSubmit();
+				if (disableInternalLogin) {
+					error(_T("Password authentication is disabled"));
+					return;
+				}
 				try {
 					var token = new UsernamePasswordToken(userName, password, rememberMe);
 					var user = (User) authenticationService.getAuthenticationInfo(token);
@@ -122,11 +129,6 @@ public class LoginPage extends SimplePage {
 			}
 			
 		};
-		
-		form.add(new FencedFeedbackPanel("feedback", form));
-		
-		if (errorMessage != null) 
-			form.error(errorMessage);
 		
 		form.add(new TextField<>("userName", new IModel<String>() {
 
@@ -183,6 +185,7 @@ public class LoginPage extends SimplePage {
 		}));
 		
 		form.add(new ViewStateAwarePageLink<Void>("forgetPassword", PasswordResetPage.class));
+		form.setVisible(!disableInternalLogin);
 		fragment.add(form);
 				
 		boolean enableSelfRegister = settingService.getSecuritySetting().isEnableSelfRegister()

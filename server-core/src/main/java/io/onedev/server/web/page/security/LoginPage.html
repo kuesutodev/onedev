@@ -2,8 +2,8 @@
 	<div wicket:id="content"></div>
 	<div class="foot text-muted">Powered by GSG</div>
 	<wicket:fragment wicket:id="passwordCheckFrag">
+		<div wicket:id="feedback"></div>
 		<form wicket:id="form" method="post">
-			<div wicket:id="feedback"></div>
 			<div class="form-group">
 				<label wicket:for="userName"><wicket:t>Login name or email address</wicket:t> <span class="text-danger">*</span></label>
 				<input wicket:id="userName" autocomplete="username" type="text" class="form-control">

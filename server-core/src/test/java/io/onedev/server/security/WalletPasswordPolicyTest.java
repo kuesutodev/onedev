@@ -24,6 +24,7 @@ import io.onedev.server.persistence.TransactionService;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.service.SsoProviderService;
 import io.onedev.server.service.UserService;
+import io.onedev.server.web.page.security.PasswordResetPage;
 import io.onedev.server.web.page.security.SignUpPage;
 
 class WalletPasswordPolicyTest {
@@ -98,24 +99,30 @@ class WalletPasswordPolicyTest {
 			byte[] cookieBytes = rememberMe.toCookieBytes(user);
 			assertEquals(user.getPrincipals(), rememberMe.fromCookieBytes(cookieBytes));
 			assertDoesNotThrow(() -> SignUpPage.ensureSignUpAllowed(securitySetting));
+			assertDoesNotThrow(() -> PasswordResetPage.ensurePasswordResetAllowed(securitySetting));
 
-			// Wallet SSO password-disable policy rejects remembered cookies and self sign-up
+			// Wallet SSO password-disable policy rejects remembered cookies, self sign-up, and password reset
 			connector.disabled = true;
 			assertNull(rememberMe.fromCookieBytes(cookieBytes));
 			assertThrows(UnauthenticatedException.class,
 					() -> SignUpPage.ensureSignUpAllowed(securitySetting));
+			assertThrows(UnauthenticatedException.class,
+					() -> PasswordResetPage.ensurePasswordResetAllowed(securitySetting));
 
-			// Re-enabling wallet password login while global disableInternalLogin is set still blocks both
+			// Re-enabling wallet password login while global disableInternalLogin is set still blocks all three
 			connector.enablePasswordAuthentication();
 			securitySetting.setDisableInternalLogin(true);
 			assertNull(rememberMe.fromCookieBytes(cookieBytes));
 			assertThrows(UnauthenticatedException.class,
 					() -> SignUpPage.ensureSignUpAllowed(securitySetting));
+			assertThrows(UnauthenticatedException.class,
+					() -> PasswordResetPage.ensurePasswordResetAllowed(securitySetting));
 
-			// Clearing disableInternalLogin restores both
+			// Clearing disableInternalLogin restores all three
 			securitySetting.setDisableInternalLogin(false);
 			assertEquals(user.getPrincipals(), rememberMe.fromCookieBytes(cookieBytes));
 			assertDoesNotThrow(() -> SignUpPage.ensureSignUpAllowed(securitySetting));
+			assertDoesNotThrow(() -> PasswordResetPage.ensurePasswordResetAllowed(securitySetting));
 		}
 	}
 
