@@ -1,6 +1,7 @@
 package io.onedev.server.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,7 +39,7 @@ class InstanceArchiveManagerTest {
 	void setInstallDir() throws Exception {
 		originalInstallDir = Bootstrap.installDir;
 		Bootstrap.installDir = temporary.toFile();
-		Files.writeString(temporary.resolve("release.properties"), "version=16.9.1\n");
+		Files.writeString(temporary.resolve("release.properties"), "version=17.2.13\n");
 	}
 
 	@AfterEach
@@ -48,26 +49,85 @@ class InstanceArchiveManagerTest {
 
 	@Test
 	void readsExistingArchiveFormatAndRepositoryMode() throws Exception {
-		var archive = archive("16.9.1", RepositoryArchiveMode.FULL, false);
+		var archive = archive("17.2.13", RepositoryArchiveMode.FULL, false);
 		var manifest = manager.verifyArchive(archive);
-		assertEquals("16.9.1", manifest.getVersion());
+		assertEquals("17.2.13", manifest.getVersion());
 		assertEquals(RepositoryArchiveMode.FULL, manifest.getRepositoryMode());
 		assertEquals(RepositoryArchiveMode.SHALLOW,
-				manager.verifyArchive(archive("16.9.1", RepositoryArchiveMode.SHALLOW, false)).getRepositoryMode());
+				manager.verifyArchive(archive("17.2.13", RepositoryArchiveMode.SHALLOW, false)).getRepositoryMode());
 	}
 
 	@Test
 	void rejectsCorruptSegmentBeforeRestoreMutatesDatabase() throws Exception {
-		var archive = archive("16.9.1", RepositoryArchiveMode.FULL, true);
+		var archive = archive("17.2.13", RepositoryArchiveMode.FULL, true);
 		var failure = assertThrows(ExplicitException.class, () -> manager.restoreArchive(archive));
 		assertTrue(failure.getMessage().contains("checksum mismatch for segment: db"));
 	}
 
 	@Test
 	void rejectsCrossVersionRestoreBeforeDatabaseMigration() throws Exception {
-		var archive = archive("14.1.9", RepositoryArchiveMode.FULL, false);
+		var archive = archive("16.9.1", RepositoryArchiveMode.FULL, false);
 		var failure = assertThrows(ExplicitException.class, () -> manager.restoreArchive(archive));
 		assertTrue(failure.getMessage().contains("does not match current instance version"));
+	}
+
+	@Test
+	void rejectsZipSlipTraversalDrivePathsAndCompressionBombs() throws Exception {
+		for (var unsafeEntry : new String[] {"../escape.txt", "site/../../escape.txt", "/etc/passwd",
+				"site\\escape.txt", "C:escape.txt"}) {
+			var file = Files.createTempFile(temporary, "unsafe-", ".zip").toFile();
+			try (var zip = new ZipOutputStream(Files.newOutputStream(file.toPath()))) {
+				zip.putNextEntry(new ZipEntry(unsafeEntry));
+				zip.write("bad".getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
+			}
+			assertThrows(ExplicitException.class, () -> manager.verifyArchive(file));
+		}
+
+		var boundedManager = new InstanceArchiveManager(null, mapper, 4, 128);
+		var oversized = Files.createTempFile(temporary, "bomb-", ".zip").toFile();
+		try (var zip = new ZipOutputStream(Files.newOutputStream(oversized.toPath()))) {
+			zip.putNextEntry(new ZipEntry("db/huge.xml"));
+			zip.write(new byte[512]);
+			zip.closeEntry();
+		}
+		var sizeError = assertThrows(ExplicitException.class, () -> boundedManager.verifyArchive(oversized));
+		assertTrue(sizeError.getMessage().contains("maximum uncompressed size"));
+
+		var tooManyEntries = Files.createTempFile(temporary, "entries-", ".zip").toFile();
+		try (var zip = new ZipOutputStream(Files.newOutputStream(tooManyEntries.toPath()))) {
+			for (int i = 0; i < 6; i++) {
+				zip.putNextEntry(new ZipEntry("db/f" + i + ".xml"));
+				zip.write(new byte[] {'x'});
+				zip.closeEntry();
+			}
+		}
+		var entryError = assertThrows(ExplicitException.class, () -> boundedManager.verifyArchive(tooManyEntries));
+		assertTrue(entryError.getMessage().contains("maximum entry count"));
+	}
+
+	@Test
+	void rejectsSymlinksAndRollsBackLiveSiteDirectoriesOnFailure() throws Exception {
+		var siteDir = temporary.resolve("site");
+		Files.createDirectories(siteDir.resolve("projects/1"));
+		Files.createDirectories(siteDir.resolve("assets"));
+		Files.createDirectories(siteDir.resolve("lib"));
+		Files.writeString(siteDir.resolve("projects/1/keep.txt"), "original-project");
+		Files.writeString(siteDir.resolve("assets/logo.svg"), "original-logo");
+
+		var stagedSite = temporary.resolve("staged-site");
+		Files.createDirectories(stagedSite.resolve("projects/1"));
+		Files.createDirectories(stagedSite.resolve("assets"));
+		Files.writeString(stagedSite.resolve("projects/1/keep.txt"), "replacement-project");
+		Files.writeString(stagedSite.resolve("assets/logo.svg"), "replacement-logo");
+		// Plant a symlink in the 3rd segment (lib) to force a mid-restore failure after projects & assets copied.
+		Files.createDirectories(stagedSite.resolve("lib"));
+		Files.createSymbolicLink(stagedSite.resolve("lib/escape.jar"), temporary.resolve("release.properties"));
+
+		assertThrows(ExplicitException.class, () -> manager.restoreSite(stagedSite.toFile()));
+		assertEquals("original-project", Files.readString(siteDir.resolve("projects/1/keep.txt")));
+		assertEquals("original-logo", Files.readString(siteDir.resolve("assets/logo.svg")));
+		assertFalse(Files.exists(siteDir.resolve("lib/escape.jar")));
 	}
 
 	private File archive(String version, RepositoryArchiveMode mode, boolean corrupt) throws Exception {

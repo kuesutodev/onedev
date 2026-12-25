@@ -2,16 +2,28 @@ package io.onedev.server.data;
 
 import static io.onedev.server.persistence.PersistenceUtils.callWithTransaction;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Properties;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -25,9 +37,9 @@ import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.ZipUtils;
+import io.onedev.commons.utils.command.LineConsumer;
 import io.onedev.server.OneDev;
 import io.onedev.server.git.GitUtils;
-import io.onedev.commons.utils.command.LineConsumer;
 
 @Singleton
 public class InstanceArchiveManager {
@@ -46,14 +58,31 @@ public class InstanceArchiveManager {
 
 	private static final String LIB_DIR = "lib";
 
+	static final int DEFAULT_MAX_ARCHIVE_ENTRIES = 250_000;
+
+	static final long DEFAULT_MAX_UNCOMPRESSED_BYTES = 20L * 1024 * 1024 * 1024;
+
+	private static final int STREAM_BUFFER_BYTES = 65_536;
+
 	private final DataService dataService;
 
 	private final ObjectMapper objectMapper;
 
+	private final int maxArchiveEntries;
+
+	private final long maxUncompressedBytes;
+
 	@Inject
 	public InstanceArchiveManager(DataService dataService, ObjectMapper objectMapper) {
+		this(dataService, objectMapper, DEFAULT_MAX_ARCHIVE_ENTRIES, DEFAULT_MAX_UNCOMPRESSED_BYTES);
+	}
+
+	InstanceArchiveManager(DataService dataService, ObjectMapper objectMapper,
+			int maxArchiveEntries, long maxUncompressedBytes) {
 		this.dataService = dataService;
 		this.objectMapper = objectMapper;
+		this.maxArchiveEntries = maxArchiveEntries;
+		this.maxUncompressedBytes = maxUncompressedBytes;
 	}
 
 	public void exportArchive(File archiveFile) {
@@ -87,7 +116,7 @@ public class InstanceArchiveManager {
 	public InstanceArchiveManifest restoreArchive(File archiveFile) {
 		var tempDir = FileUtils.createTempDir("restore-archive");
 		try {
-			ZipUtils.unzip(archiveFile, tempDir);
+			extractArchiveSafely(archiveFile, tempDir);
 			var manifest = readManifest(tempDir);
 			validateVersion(manifest);
 			validateChecksums(tempDir, manifest);
@@ -102,13 +131,94 @@ public class InstanceArchiveManager {
 	public InstanceArchiveManifest verifyArchive(File archiveFile) {
 		var tempDir = FileUtils.createTempDir("verify-archive");
 		try {
-			ZipUtils.unzip(archiveFile, tempDir);
+			extractArchiveSafely(archiveFile, tempDir);
 			var manifest = readManifest(tempDir);
 			validateVersion(manifest);
 			validateChecksums(tempDir, manifest);
 			return manifest;
 		} finally {
 			FileUtils.deletePath(tempDir);
+		}
+	}
+
+	void extractArchiveSafely(File archiveFile, File targetDir) {
+		if (archiveFile == null || !archiveFile.isFile())
+			throw new ExplicitException("Archive file not found: " + archiveFile);
+
+		try {
+			Path canonicalRoot = targetDir.toPath().toRealPath();
+			long totalBytes = 0;
+			int entryCount = 0;
+			byte[] buffer = new byte[STREAM_BUFFER_BYTES];
+
+			try (var zis = new ZipInputStream(
+					new BufferedInputStream(new FileInputStream(archiveFile), STREAM_BUFFER_BYTES),
+					StandardCharsets.UTF_8)) {
+				ZipEntry entry;
+				while ((entry = zis.getNextEntry()) != null) {
+					entryCount++;
+					if (entryCount > maxArchiveEntries) {
+						throw new ExplicitException(
+								"Archive exceeds maximum entry count limit (" + maxArchiveEntries + ")");
+					}
+
+					String entryName = entry.getName();
+					if (entryName.isEmpty() || entryName.indexOf('\0') >= 0
+							|| entryName.contains("\\") || entryName.startsWith("/")
+							|| entryName.contains(":")) {
+						throw new ExplicitException("Invalid or unsafe archive entry path: " + entryName);
+					}
+
+					Path resolved = canonicalRoot.resolve(entryName).normalize();
+					if (!resolved.equals(canonicalRoot) && !resolved.startsWith(canonicalRoot)) {
+						throw new ExplicitException("Archive entry escapes extraction root: " + entryName);
+					}
+
+					if (entry.isDirectory() || entryName.endsWith("/")) {
+						ensureDirectoryNoSymlinks(canonicalRoot, resolved);
+						continue;
+					}
+
+					ensureDirectoryNoSymlinks(canonicalRoot, resolved.getParent());
+					if (Files.exists(resolved, LinkOption.NOFOLLOW_LINKS)) {
+						throw new ExplicitException("Duplicate or conflicting archive entry: " + entryName);
+					}
+
+					try (var out = new BufferedOutputStream(new FileOutputStream(resolved.toFile()), STREAM_BUFFER_BYTES)) {
+						int read;
+						while ((read = zis.read(buffer)) != -1) {
+							totalBytes += read;
+							if (totalBytes > maxUncompressedBytes) {
+								throw new ExplicitException(
+										"Archive exceeds maximum uncompressed size limit (" + maxUncompressedBytes + " bytes)");
+							}
+							out.write(buffer, 0, read);
+						}
+					}
+				}
+			}
+		} catch (ExplicitException e) {
+			throw e;
+		} catch (IOException e) {
+			throw new ExplicitException("Failed to extract archive: " + e.getMessage(), e);
+		}
+	}
+
+	private void ensureDirectoryNoSymlinks(Path canonicalRoot, Path directory) throws IOException {
+		if (directory == null || directory.equals(canonicalRoot))
+			return;
+		Path current = canonicalRoot;
+		for (Path part : canonicalRoot.relativize(directory)) {
+			current = current.resolve(part);
+			if (Files.isSymbolicLink(current)) {
+				throw new ExplicitException("Symbolic links are not permitted in archive paths: " + current);
+			}
+			if (Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
+				if (!Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS))
+					throw new ExplicitException("Archive directory conflicts with file: " + current);
+			} else {
+				Files.createDirectory(current);
+			}
 		}
 	}
 
@@ -141,20 +251,55 @@ public class InstanceArchiveManager {
 		}
 	}
 
-	private void restoreSite(File archivedSiteDir) {
+	void restoreSite(File archivedSiteDir) {
 		if (!archivedSiteDir.exists())
 			throw new ExplicitException("Archive does not contain site data");
 
 		var siteDir = Bootstrap.getSiteDir();
-		FileUtils.deletePath(new File(siteDir, PROJECTS_DIR));
-		FileUtils.deletePath(new File(siteDir, ASSETS_DIR));
-		FileUtils.deletePath(new File(siteDir, LIB_DIR));
+		FileUtils.createDir(siteDir);
+		String backupToken = UUID.randomUUID().toString();
+		List<String> segments = List.of(PROJECTS_DIR, ASSETS_DIR, LIB_DIR);
+		List<String> movedBackups = new ArrayList<>();
+		boolean committed = false;
+
 		try {
-			copyIfExists(new File(archivedSiteDir, PROJECTS_DIR), new File(siteDir, PROJECTS_DIR));
-			copyIfExists(new File(archivedSiteDir, ASSETS_DIR), new File(siteDir, ASSETS_DIR));
-			copyIfExists(new File(archivedSiteDir, LIB_DIR), new File(siteDir, LIB_DIR));
-		} catch (IOException e) {
+			for (String segment : segments) {
+				File live = new File(siteDir, segment);
+				if (Files.exists(live.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+					File backup = new File(siteDir, ".restore-backup-" + backupToken + "-" + segment);
+					Files.move(live.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+					movedBackups.add(segment);
+				}
+			}
+
+			for (String segment : segments) {
+				copyIfExists(new File(archivedSiteDir, segment), new File(siteDir, segment));
+			}
+			committed = true;
+		} catch (IOException | RuntimeException e) {
+			for (String segment : segments) {
+				FileUtils.deletePath(new File(siteDir, segment));
+			}
+			for (String segment : movedBackups) {
+				File backup = new File(siteDir, ".restore-backup-" + backupToken + "-" + segment);
+				File live = new File(siteDir, segment);
+				if (Files.exists(backup.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+					try {
+						Files.move(backup.toPath(), live.toPath(), StandardCopyOption.REPLACE_EXISTING);
+					} catch (IOException rollbackError) {
+						e.addSuppressed(rollbackError);
+					}
+				}
+			}
+			if (e instanceof RuntimeException runtime)
+				throw runtime;
 			throw new RuntimeException(e);
+		} finally {
+			if (committed) {
+				for (String segment : movedBackups) {
+					FileUtils.deletePath(new File(siteDir, ".restore-backup-" + backupToken + "-" + segment));
+				}
+			}
 		}
 	}
 
@@ -240,13 +385,14 @@ public class InstanceArchiveManager {
 	}
 
 	private void updateDigest(MessageDigest digest, File file, String relativePath) throws IOException {
+		assertNotSymlink(file);
 		if (file.isDirectory()) {
 			digest.update(("D:" + relativePath + "\n").getBytes(StandardCharsets.UTF_8));
 			var children = file.listFiles();
 			if (children == null)
 				throw new ExplicitException("Unable to list archive segment: " + file.getAbsolutePath());
 			Arrays.sort(children, (left, right) -> left.getName().compareTo(right.getName()));
-			for (var child: children) {
+			for (var child : children) {
 				var childPath = relativePath.isEmpty() ? child.getName() : relativePath + "/" + child.getName();
 				updateDigest(digest, child, childPath);
 			}
@@ -270,14 +416,16 @@ public class InstanceArchiveManager {
 
 		FileUtils.deletePath(targetProjectsDir);
 		FileUtils.createDir(targetProjectsDir);
-		if (!sourceProjectsDir.exists())
+		if (!Files.exists(sourceProjectsDir.toPath(), LinkOption.NOFOLLOW_LINKS))
 			return;
+		assertNotSymlink(sourceProjectsDir);
 
 		var projectDirs = sourceProjectsDir.listFiles();
 		if (projectDirs == null)
 			throw new ExplicitException("Unable to list projects segment: " + sourceProjectsDir.getAbsolutePath());
 		Arrays.sort(projectDirs, (left, right) -> left.getName().compareTo(right.getName()));
-		for (var sourceProjectDir: projectDirs) {
+		for (var sourceProjectDir : projectDirs) {
+			assertNotSymlink(sourceProjectDir);
 			var targetProjectDir = new File(targetProjectsDir, sourceProjectDir.getName());
 			if (sourceProjectDir.isDirectory())
 				copyProjectDir(sourceProjectDir, targetProjectDir, repositoryMode);
@@ -288,12 +436,14 @@ public class InstanceArchiveManager {
 
 	private void copyProjectDir(File sourceProjectDir, File targetProjectDir, RepositoryArchiveMode repositoryMode)
 			throws IOException {
+		assertNotSymlink(sourceProjectDir);
 		FileUtils.createDir(targetProjectDir);
 		var children = sourceProjectDir.listFiles();
 		if (children == null)
 			throw new ExplicitException("Unable to list project storage: " + sourceProjectDir.getAbsolutePath());
 		Arrays.sort(children, (left, right) -> left.getName().compareTo(right.getName()));
-		for (var child: children) {
+		for (var child : children) {
+			assertNotSymlink(child);
 			var targetChild = new File(targetProjectDir, child.getName());
 			if (repositoryMode == RepositoryArchiveMode.SHALLOW && child.isDirectory() && child.getName().equals("git"))
 				copyShallowGitDir(child, targetChild);
@@ -303,6 +453,7 @@ public class InstanceArchiveManager {
 	}
 
 	private void copyShallowGitDir(File sourceGitDir, File targetGitDir) throws IOException {
+		assertNotSymlink(sourceGitDir);
 		if (!isGitDir(sourceGitDir)) {
 			copyPath(sourceGitDir, targetGitDir);
 			return;
@@ -342,15 +493,34 @@ public class InstanceArchiveManager {
 		return new File(gitDir, "HEAD").exists() && new File(gitDir, "objects").exists();
 	}
 
-	private void copyPath(File source, File target) throws IOException {
-		if (source.isDirectory())
-			FileUtils.copyDirectory(source, target);
-		else
+	private void assertNotSymlink(File file) {
+		if (Files.isSymbolicLink(file.toPath())) {
+			throw new ExplicitException("Symbolic links are not permitted in instance archives: " + file.getPath());
+		}
+	}
+
+	void copyPath(File source, File target) throws IOException {
+		assertNotSymlink(source);
+		if (source.isDirectory()) {
+			FileUtils.createDir(target);
+			var children = source.listFiles();
+			if (children == null)
+				throw new ExplicitException("Unable to list directory: " + source.getAbsolutePath());
+			for (var child : children) {
+				copyPath(child, new File(target, child.getName()));
+			}
+		} else if (Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS)) {
 			FileUtils.copyFile(source, target);
+		} else {
+			throw new ExplicitException("Unsupported special file in instance archive: " + source.getPath());
+		}
 	}
 
 	private void copyIfExists(File source, File target) throws IOException {
 		FileUtils.deletePath(target);
+		if (Files.isSymbolicLink(source.toPath())) {
+			throw new ExplicitException("Symbolic links are not permitted in instance archives: " + source.getPath());
+		}
 		if (source.exists()) {
 			copyPath(source, target);
 		} else {
