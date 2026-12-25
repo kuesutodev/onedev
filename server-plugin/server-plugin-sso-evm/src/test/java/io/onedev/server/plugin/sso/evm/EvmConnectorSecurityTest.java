@@ -29,6 +29,7 @@ import io.onedev.server.model.support.administration.sso.WalletSsoChallenge;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.service.impl.DefaultSsoProviderService;
+import io.onedev.server.validation.validator.PathSegmentValidator;
 
 class EvmConnectorSecurityTest {
 	private WicketTester tester;
@@ -83,6 +84,9 @@ class EvmConnectorSecurityTest {
 		var result = connector.handleAuthResponse("wallet");
 		assertEquals(address, result.getSubject());
 		assertEquals(address.toLowerCase() + "@gsg.local", result.getEmail());
+		assertFalse(result.getUserName().contains(".."));
+		assertNull(PathSegmentValidator.checkPathSegment(result.getUserName()));
+		assertTrue(result.getFullName().contains("..."));
 		assertThrows(AuthenticationException.class, () -> connector.handleAuthResponse("wallet"));
 	}
 

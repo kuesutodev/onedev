@@ -207,6 +207,11 @@ class WalletIdentityResolutionTest {
 		assertTrue(SsoProcessPage.canLinkExistingUserWithPassword(provider, false, false));
 		assertFalse(SsoProcessPage.canLinkExistingUserWithPassword(provider, true, false));
 		assertFalse(SsoProcessPage.canLinkExistingUserWithPassword(provider, false, true));
+
+		// Collision-free default login name suggestion
+		when(users.findByName("0x7e5f_5bdf")).thenReturn(user);
+		when(users.findByName("0x7e5f_5bdf2")).thenReturn(null);
+		assertEquals("0x7e5f_5bdf2", SsoProcessPage.suggestAvailableUserName("0x7E5F_5Bdf", users));
 	}
 
 	private static class TestConnector extends SsoConnector {

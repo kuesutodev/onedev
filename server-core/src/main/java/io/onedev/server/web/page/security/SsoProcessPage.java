@@ -56,6 +56,7 @@ import io.onedev.server.service.SsoProviderService;
 import io.onedev.server.service.UserService;
 import io.onedev.server.util.Path;
 import io.onedev.server.util.PathNode;
+import io.onedev.server.validation.validator.UserNameValidator;
 import io.onedev.server.web.WebSession;
 import io.onedev.server.web.component.tabbable.ActionTab;
 import io.onedev.server.web.component.tabbable.Tab;
@@ -361,9 +362,23 @@ public class SsoProcessPage extends SimplePage {
 				internalLoginDisabled);
 	}
 
+	static String suggestAvailableUserName(String preferredName, UserService userService) {
+		if (StringUtils.isBlank(preferredName))
+			return preferredName;
+		String normalized = UserNameValidator.normalizeUserName(preferredName);
+		if (userService == null)
+			return normalized;
+		String candidate = normalized;
+		int suffix = 2;
+		while (userService.findByName(candidate) != null) {
+			candidate = normalized + suffix++;
+		}
+		return candidate;
+	}
+
 	private Component newCreateNewUserPanel(String componentId) {
 		var bean = new SignUpBean();
-		bean.setName(authenticated.getUserName());
+		bean.setName(suggestAvailableUserName(authenticated.getUserName(), userService));
 		bean.setFullName(authenticated.getFullName());
 		var excludedProperties = new HashSet<String>();
 		excludedProperties.add(User.PROP_TYPE);

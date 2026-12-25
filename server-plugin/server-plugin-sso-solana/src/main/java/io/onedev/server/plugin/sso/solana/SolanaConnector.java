@@ -302,10 +302,13 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 				"Please contact an administrator to request access.");
 		}
 		
-		// Create shortened display name
+		// Create shortened display nickname and path-safe default login name
 		String shortAddress = address.length() > 8 
 			? address.substring(0, 4) + "..." + address.substring(address.length() - 4)
 			: address;
+		String defaultUserName = (address.length() > 8
+			? address.substring(0, 4) + "_" + address.substring(address.length() - 4)
+			: address).toLowerCase(Locale.ROOT);
 		
 		// Generate a wallet-based email to satisfy the system's email requirement
 		// Format: address@solana.local
@@ -313,12 +316,12 @@ public class SolanaConnector extends SsoConnector implements Validatable {
 		
 		// Return the authenticated user info
 		return new SsoAuthenticated(
-			address,        // subject (unique identifier)
-			shortAddress,   // userName (display name)
-			walletEmail,    // email (placeholder)
-			null,           // fullName
-			null,           // groupNames
-			null            // sshKeys
+			address,          // subject (unique identifier)
+			defaultUserName,  // userName (path-safe login handle)
+			walletEmail,      // email (placeholder)
+			shortAddress,     // fullName (Nickname)
+			null,             // groupNames
+			null              // sshKeys
 		);
 	}
 

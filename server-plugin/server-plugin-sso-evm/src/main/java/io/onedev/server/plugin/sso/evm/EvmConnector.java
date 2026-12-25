@@ -304,8 +304,9 @@ public class EvmConnector extends SsoConnector implements Validatable {
 				"Please contact an administrator to request access.");
 		}
 		
-		// Create shortened display name (0x1234...5678)
+		// Create shortened display nickname (0x1234...5678) and path-safe default login name (0x1234_5678)
 		String shortAddress = address.substring(0, 6) + "..." + address.substring(38);
+		String defaultUserName = (address.substring(0, 6) + "_" + address.substring(38)).toLowerCase(Locale.ROOT);
 		
 		// Generate a wallet-based email to satisfy the system's email requirement
 		// This email is not usable for actual communication but allows account creation
@@ -313,19 +314,13 @@ public class EvmConnector extends SsoConnector implements Validatable {
 		String walletEmail = address.toLowerCase(Locale.ROOT) + "@gsg.local";
 		
 		// Return the authenticated user info
-		// subject = full address (unique identifier)
-		// userName = shortened address for display
-		// email = wallet-based email (allows direct account creation without prompts)
-		// fullName = null
-		// groups = null
-		// sshKeys = null
 		return new SsoAuthenticated(
-			address,        // subject
-			shortAddress,   // userName  
-			walletEmail,    // email - wallet-based placeholder
-			null,           // fullName
-			null,           // groupNames
-			null            // sshKeys
+			address,          // subject
+			defaultUserName,  // userName (path-safe login handle)
+			walletEmail,      // email - wallet-based placeholder
+			shortAddress,     // fullName (Nickname)
+			null,             // groupNames
+			null              // sshKeys
 		);
 	}
 
