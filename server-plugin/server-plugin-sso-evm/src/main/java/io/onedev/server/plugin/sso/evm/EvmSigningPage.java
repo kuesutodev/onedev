@@ -6,13 +6,16 @@ import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.Form;
+import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.request.http.WebResponse;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
 import io.onedev.server.OneDev;
 import io.onedev.server.model.SsoProvider;
 import io.onedev.server.model.support.administration.sso.WalletSsoChallenge;
+import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.SsoProviderService;
+import io.onedev.server.web.page.my.ssoaccounts.MySsoAccountsPage;
 import io.onedev.server.web.page.security.LoginPage;
 import io.onedev.server.web.page.security.SsoProcessPage;
 import io.onedev.server.web.page.simple.SimplePage;
@@ -34,6 +37,7 @@ public class EvmSigningPage extends SimplePage {
 	private final String callbackUrl;
 	private final String domain;
 	private final String uri;
+	private final boolean linking;
 
 	public EvmSigningPage(PageParameters params) {
 		super(params);
@@ -54,6 +58,7 @@ public class EvmSigningPage extends SimplePage {
 			this.expiration = challenge.getLifetimeSeconds();
 			this.uri = challenge.getUri();
 			this.domain = challenge.getDomain();
+			this.linking = challenge.isLinking();
 			this.callbackUrl = this.uri + "/" + SsoProcessPage.MOUNT_PATH + "/"
 					+ SsoProcessPage.STAGE_CALLBACK + "/" + this.providerName;
 		} catch (AuthenticationException e) {
@@ -76,6 +81,17 @@ public class EvmSigningPage extends SimplePage {
 		// Add the callback form (action will be set by JavaScript)
 		Form<Void> callbackForm = new Form<>("callbackForm");
 		add(callbackForm);
+
+		add(new Link<Void>("cancelLink") {
+			@Override
+			public void onClick() {
+				WalletSsoChallenge.clear();
+				if (linking && SecurityUtils.getAuthUser() != null)
+					setResponsePage(MySsoAccountsPage.class);
+				else
+					setResponsePage(new LoginPage("Wallet sign-in cancelled"));
+			}
+		});
 	}
 
 	@Override
@@ -157,36 +173,9 @@ public class EvmSigningPage extends SimplePage {
 
 	private String getStyles() {
 		return """
-			body {
-				font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-				background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-				min-height: 100vh;
-				margin: 0;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-			}
-			.signin-container {
-				background: #fff;
-				padding: 40px;
-				border-radius: 16px;
-				box-shadow: 0 10px 40px rgba(0,0,0,0.3);
-				max-width: 420px;
-				width: 90%;
-				text-align: center;
-			}
-			.logo {
-				font-size: 48px;
-				margin-bottom: 20px;
-			}
-			h2 {
-				color: #1a1a2e;
-				margin: 0 0 10px 0;
-				font-size: 24px;
-			}
-			.subtitle {
-				color: #666;
-				margin-bottom: 30px;
+			.web3-container {
+				max-width: 400px;
+				margin: 24px auto 0;
 			}
 			.wallet-btn {
 				display: inline-flex;
@@ -203,6 +192,7 @@ public class EvmSigningPage extends SimplePage {
 				border-radius: 12px;
 				transition: transform 0.2s, box-shadow 0.2s;
 				width: 100%;
+				margin-top: 12px;
 			}
 			.wallet-btn:hover {
 				transform: translateY(-2px);
@@ -215,7 +205,13 @@ public class EvmSigningPage extends SimplePage {
 				box-shadow: none;
 			}
 			.wallet-btn .icon {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				flex-shrink: 0;
 				font-size: 24px;
+				line-height: 1;
+				min-width: 24px;
 			}
 			.status {
 				margin-top: 20px;
@@ -247,11 +243,18 @@ public class EvmSigningPage extends SimplePage {
 				font-size: 14px;
 				word-break: break-all;
 			}
+			.SimplePage.dark-mode .address-display {
+				background: #2b2b40;
+				color: #e1e3ea;
+			}
 			.cancel-link {
 				display: block;
 				margin-top: 20px;
-				color: #666;
+				color: #667085;
 				text-decoration: none;
+			}
+			.SimplePage.dark-mode .cancel-link {
+				color: #a8adc1;
 			}
 			.cancel-link:hover {
 				text-decoration: underline;

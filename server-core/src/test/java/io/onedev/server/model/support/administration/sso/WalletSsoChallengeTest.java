@@ -15,6 +15,7 @@ class WalletSsoChallengeTest {
 	void bindsProviderPurposeAndCurrentUserAndConsumesFailures() {
 		var now = Instant.now();
 		var valid = new WalletSsoChallenge("wallet", "https://git.example", 300, 12L, now);
+		assertTrue(valid.isLinking());
 		valid.claim("wallet", 12L, 12L, now);
 		assertThrows(AuthenticationException.class, () -> valid.claim("wallet", 12L, 12L, now));
 		for (var mismatch : List.of(
@@ -26,6 +27,7 @@ class WalletSsoChallengeTest {
 			assertThrows(AuthenticationException.class, () -> challenge.claim("wallet", 12L, 12L, now));
 		}
 		var login = new WalletSsoChallenge("wallet", "https://git.example", 300, null, now);
+		assertFalse(login.isLinking());
 		assertThrows(AuthenticationException.class, () -> login.claim("wallet", 12L, 12L, now));
 	}
 

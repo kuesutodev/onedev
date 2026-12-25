@@ -1,90 +1,8 @@
 <wicket:extend>
-    <style>
-        .solana-container {
-            max-width: 400px;
-            margin: 30px auto;
-        }
-        .wallet-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 14px 28px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            background: linear-gradient(135deg, #9945FF 0%, #14F195 100%);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            transition: transform 0.2s, box-shadow 0.2s;
-            width: 100%;
-            margin-top: 20px;
-        }
-        .wallet-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(153, 69, 255, 0.4);
-        }
-        .wallet-btn:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-            transform: none;
-            box-shadow: none;
-        }
-        .wallet-btn .icon {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            font-size: 24px;
-            line-height: 1;
-            min-width: 24px;
-        }
-        .status {
-            margin-top: 20px;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-        .status.info {
-            background: #e3f2fd;
-            color: #1565c0;
-        }
-        .status.error {
-            background: #ffebee;
-            color: #c62828;
-        }
-        .status.success {
-            background: #e8f5e9;
-            color: #2e7d32;
-        }
-        .hidden {
-            display: none;
-        }
-        .address-display {
-            margin-top: 15px;
-            padding: 10px;
-            background: #f5f5f5;
-            border-radius: 8px;
-            font-family: monospace;
-            font-size: 14px;
-            word-break: break-all;
-        }
-        .cancel-link {
-            display: block;
-            margin-top: 20px;
-            color: #666;
-            text-decoration: none;
-        }
-        .cancel-link:hover {
-            text-decoration: underline;
-        }
-    </style>
-
     <div class="solana-container">
         <button id="connectBtn" class="wallet-btn">
             <span class="icon">👻</span>
-            <span>Connect Phantom</span>
+            <span>Connect Wallet</span>
         </button>
         
         <div id="addressDisplay" class="address-display hidden"></div>
@@ -106,7 +24,7 @@
         <span wicket:id="callbackUrl" id="cfg-callbackUrl" class="hidden"></span>
         <span wicket:id="expiration" id="cfg-expiration" class="hidden"></span>
         
-        <a href="javascript:history.back()" class="cancel-link">Cancel and go back</a>
+        <a wicket:id="cancelLink" class="cancel-link">Cancel and go back</a>
     </div>
     
     <script>
@@ -296,7 +214,7 @@
                     
                 } catch (error) {
                     console.error('Solana authentication error:', error);
-                    setButtonState('Connect Phantom', false);
+                    setButtonState('Connect Wallet', false);
                     
                     // Handle specific error cases
                     if (error.code === 4001) {
@@ -331,7 +249,7 @@
                     provider.on('disconnect', function() {
                         hideStatus();
                         document.getElementById('addressDisplay').classList.add('hidden');
-                        setButtonState('Connect Phantom', false);
+                        setButtonState('Connect Wallet', false);
                     });
                 }
             }

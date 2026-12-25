@@ -129,4 +129,16 @@ public final class WalletSsoChallenge implements Serializable {
 	public int getLifetimeSeconds() {
 		return lifetimeSeconds;
 	}
+
+	public boolean isLinking() {
+		return linkUserId != null;
+	}
+
+	public static void clear() {
+		var session = Session.get();
+		synchronized (session) {
+			session.removeAttribute(SESSION_KEY);
+			session.setAttribute(SsoProcessPage.SESSION_ATTR_LINK_MODE, null);
+		}
+	}
 }
