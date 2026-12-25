@@ -47,19 +47,29 @@ public class ProductClusterService implements ClusterService {
 		localServerAddress = serverConfig.getClusterIp() + ":" + serverConfig.getClusterPort();
 	}
 
+	Config buildHazelcastConfig() {
+		var config = new Config();
+		config.setClusterName("gsg-onedev-" + credential);
+		config.setProperty("hazelcast.socket.bind.any", "false");
+		config.setProperty("hazelcast.phone.home.enabled", "false");
+		NetworkConfig networkConfig = config.getNetworkConfig();
+		networkConfig.setPublicAddress("127.0.0.1");
+		networkConfig.setPort(serverConfig.getClusterPort());
+		networkConfig.setPortAutoIncrement(false);
+		networkConfig.getInterfaces().setEnabled(true).addInterface("127.0.0.1");
+		networkConfig.getRestApiConfig().setEnabled(false);
+		networkConfig.getMemcacheProtocolConfig().setEnabled(false);
+		JoinConfig join = networkConfig.getJoin();
+		join.getAutoDetectionConfig().setEnabled(false);
+		join.getMulticastConfig().setEnabled(false);
+		join.getTcpIpConfig().setEnabled(false);
+		return config;
+	}
+
 	@Override
 	public void start() {
 		if (hazelcastInstance == null) {
-			var config = new Config();
-			config.setClusterName("gsg-onedev-" + serverConfig.getClusterPort());
-			NetworkConfig networkConfig = config.getNetworkConfig();
-			networkConfig.setPort(serverConfig.getClusterPort());
-			networkConfig.setPortAutoIncrement(false);
-			JoinConfig join = networkConfig.getJoin();
-			join.getAutoDetectionConfig().setEnabled(false);
-			join.getMulticastConfig().setEnabled(false);
-			join.getTcpIpConfig().setEnabled(false);
-			hazelcastInstance = Hazelcast.newHazelcastInstance(config);
+			hazelcastInstance = Hazelcast.newHazelcastInstance(buildHazelcastConfig());
 		}
 	}
 
