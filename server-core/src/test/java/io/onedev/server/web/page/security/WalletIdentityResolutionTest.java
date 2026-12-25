@@ -15,6 +15,7 @@ import org.apache.wicket.mock.MockApplication;
 import org.apache.wicket.request.Request;
 import org.apache.wicket.request.Response;
 import org.apache.wicket.request.flow.RedirectToUrlException;
+import org.apache.wicket.session.HttpSessionStore;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,7 +69,16 @@ class WalletIdentityResolutionTest {
 		var services = Map.of("ssoAccountService", accounts, "emailAddressService", emails,
 				"transactionService", transactions, "userService", users);
 		tester = new WicketTester(new MockApplication() {
-			@Override public Session newSession(Request request, Response response) { return new WebSession(request); }
+			@Override
+			protected void init() {
+				super.init();
+				setSessionStoreProvider(HttpSessionStore::new);
+			}
+
+			@Override
+			public Session newSession(Request request, Response response) {
+				return new WebSession(request);
+			}
 		});
 		tester.getApplication().getResourceSettings().getStringResourceLoaders()
 				.add(0, new TranslationStringResourceLoader());
@@ -164,12 +174,40 @@ class WalletIdentityResolutionTest {
 		verify(accounts).create(any());
 	}
 
+	@Test
+	void rotatesSessionOnDirectAnonymousSsoInitiationAndCallbackAndValidatesSocialHandles() {
+		tester.getRequest().getSession().setAttribute("preAuthFixationMarker", "must-be-cleared");
+		assertThrows(RedirectToUrlException.class,
+				() -> new SsoProcessPage(SsoProcessPage.paramsOf(SsoProcessPage.STAGE_INITIATE, "wallet")));
+		assertNull(tester.getRequest().getSession().getAttribute("preAuthFixationMarker"));
+
+		String preCallbackSessionId = tester.getRequest().getSession().getId();
+		var account = new SsoAccount();
+		account.setUser(user);
+		account.setProvider(provider);
+		account.setSubject("wallet-address");
+		when(accounts.find(provider, "wallet-address")).thenReturn(account);
+		assertThrows(RedirectToUrlException.class, this::callback);
+		assertNotEquals(preCallbackSessionId, tester.getRequest().getSession().getId());
+
+		// Validate social profile patterns
+		assertTrue("@wallet_dev".matches(User.TWITTER_HANDLE_PATTERN));
+		assertFalse("evil/../../path".matches(User.TWITTER_HANDLE_PATTERN));
+		assertTrue("wallet#1234".matches(User.DISCORD_NAME_PATTERN));
+		assertTrue("123456789012345678".matches(User.DISCORD_SNOWFLAKE_PATTERN));
+		assertFalse("wallet#1234".matches(User.DISCORD_SNOWFLAKE_PATTERN));
+		assertFalse("evil?x=1".matches(User.DISCORD_NAME_PATTERN));
+		assertTrue("wallet-dev".matches(User.GITHUB_USERNAME_PATTERN));
+		assertFalse("-bad-handle-".matches(User.GITHUB_USERNAME_PATTERN));
+		assertFalse("evil/path".matches(User.GITHUB_USERNAME_PATTERN));
+	}
+
 	private static class TestConnector extends SsoConnector {
 		private String email = "address@gsg.local";
 		private boolean wallet = true;
 		@Override public boolean isWalletConnector() { return wallet; }
 		@Override public String getButtonImageUrl() { return "wallet.svg"; }
-		@Override public String buildAuthUrl(String name) { throw new UnsupportedOperationException(); }
+		@Override public String buildAuthUrl(String name) { return "https://git.example/~evm-signin/" + name; }
 		@Override public SsoAuthenticated handleAuthResponse(String name) {
 			return new SsoAuthenticated("wallet-address", "wallet", email, null, null, null);
 		}

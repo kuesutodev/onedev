@@ -222,29 +222,41 @@ public abstract class UserProfilePanel extends GenericPanel<User> {
         add(socialLinksContainer);
         
         // Twitter/X link
-        String twitterHandle = user.getTwitterHandle();
-        if (twitterHandle != null && !twitterHandle.isBlank()) {
+        String twitterHandle = user.getTwitterHandle() != null ? user.getTwitterHandle().trim() : null;
+        boolean validTwitter = twitterHandle != null && twitterHandle.matches(User.TWITTER_HANDLE_PATTERN);
+        if (validTwitter) {
             String handle = twitterHandle.startsWith("@") ? twitterHandle.substring(1) : twitterHandle;
             socialLinksContainer.add(new WebMarkupContainer("twitterLink") {
                 @Override
                 protected void onComponentTag(ComponentTag tag) {
                     super.onComponentTag(tag);
                     tag.put("href", "https://twitter.com/" + handle);
+                    tag.put("title", "Twitter/X: @" + handle);
                 }
             });
         } else {
             socialLinksContainer.add(new WebMarkupContainer("twitterLink").setVisible(false));
         }
         
-        // Discord link (Discord doesn't have direct profile URLs, so we'll just show the username)
-        String discordName = user.getDiscordName();
-        if (discordName != null && !discordName.isBlank()) {
+        // Discord link: only numeric Discord snowflake IDs resolve on discord.com/users/<id>;
+        // render non-numeric usernames as non-navigating tooltip badges instead of broken external URLs.
+        String discordName = user.getDiscordName() != null ? user.getDiscordName().trim() : null;
+        boolean validDiscord = discordName != null && discordName.matches(User.DISCORD_NAME_PATTERN);
+        if (validDiscord) {
+            boolean numericDiscordId = discordName.matches(User.DISCORD_SNOWFLAKE_PATTERN);
             socialLinksContainer.add(new WebMarkupContainer("discordLink") {
                 @Override
                 protected void onComponentTag(ComponentTag tag) {
                     super.onComponentTag(tag);
-                    tag.put("href", "https://discord.com/users/" + discordName);
                     tag.put("title", "Discord: " + discordName);
+                    if (numericDiscordId) {
+                        tag.put("href", "https://discord.com/users/" + discordName);
+                    } else {
+                        tag.setName("span");
+                        tag.remove("href");
+                        tag.remove("target");
+                        tag.remove("rel");
+                    }
                 }
             });
         } else {
@@ -252,24 +264,23 @@ public abstract class UserProfilePanel extends GenericPanel<User> {
         }
         
         // GitHub link
-        String githubUsername = user.getGithubUsername();
-        if (githubUsername != null && !githubUsername.isBlank()) {
+        String githubUsername = user.getGithubUsername() != null ? user.getGithubUsername().trim() : null;
+        boolean validGithub = githubUsername != null && githubUsername.matches(User.GITHUB_USERNAME_PATTERN);
+        if (validGithub) {
             socialLinksContainer.add(new WebMarkupContainer("githubLink") {
                 @Override
                 protected void onComponentTag(ComponentTag tag) {
                     super.onComponentTag(tag);
                     tag.put("href", "https://github.com/" + githubUsername);
+                    tag.put("title", "GitHub: " + githubUsername);
                 }
             });
         } else {
             socialLinksContainer.add(new WebMarkupContainer("githubLink").setVisible(false));
         }
         
-        // Hide the entire container if no social links are set
-        boolean hasSocialLinks = (twitterHandle != null && !twitterHandle.isBlank()) 
-                || (discordName != null && !discordName.isBlank()) 
-                || (githubUsername != null && !githubUsername.isBlank());
-        socialLinksContainer.setVisible(hasSocialLinks);
+        // Hide the entire container if no valid social links are set
+        socialLinksContainer.setVisible(validTwitter || validDiscord || validGithub);
 
 		WebMarkupContainer noteContainer;
 		if (user.isDisabled()) {

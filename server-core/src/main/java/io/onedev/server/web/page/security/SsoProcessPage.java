@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 
 import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.shiro.authc.AuthenticationException;
 import org.apache.shiro.authc.DisabledAccountException;
@@ -142,6 +143,8 @@ public class SsoProcessPage extends SimplePage {
 				throw new AuthenticationException(_T("Unable to find SSO provider: ") + providerName);
 			
 			if (stage.equals(STAGE_INITIATE)) {
+				if (getLoginUser() == null)
+					RestartResponseAtInterceptPageException.replaceSessionPreservingOriginalDestination();
 				String redirectUrlAfterLogin;
 				Url url = RestartResponseAtInterceptPageException.getOriginalUrl();
 				if (url != null && url.toString().length() != 0) 
@@ -287,6 +290,13 @@ public class SsoProcessPage extends SimplePage {
 		String redirectUrlAfterLogin = (String) getSession().getAttribute(SESSION_ATTR_REDIRECT_URL);
 		if (StringUtils.isBlank(redirectUrlAfterLogin))
 			throw new AuthenticationException(_T("Unsolicited OIDC authentication response"));
+		getSession().removeAttribute(SESSION_ATTR_REDIRECT_URL);
+
+		if (RequestCycle.get() != null
+				&& RequestCycle.get().getRequest().getContainerRequest() instanceof HttpServletRequest servletRequest
+				&& servletRequest.getSession(false) != null) {
+			servletRequest.changeSessionId();
+		}
 
 		SecurityUtils.getSubject().runAs(user.getPrincipals());
 		WebSession.get().setSsoLogoutUrl(

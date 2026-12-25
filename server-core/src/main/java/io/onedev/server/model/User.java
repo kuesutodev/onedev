@@ -33,6 +33,7 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 
 import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.subject.PrincipalCollection;
@@ -102,6 +103,14 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	public static final String PROP_NOTIFY_OWN_EVENTS = "notifyOwnEvents";
 
 	public static final String PROP_PASSWORD = "password";
+
+	public static final String TWITTER_HANDLE_PATTERN = "^@?[A-Za-z0-9_]{1,15}$";
+
+	public static final String DISCORD_NAME_PATTERN = "^(?:[0-9]{17,20}|[A-Za-z0-9_.]{2,32}(?:#[0-9]{4})?)$";
+
+	public static final String DISCORD_SNOWFLAKE_PATTERN = "^[0-9]{17,20}$";
+
+	public static final String GITHUB_USERNAME_PATTERN = "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$";
 	
 	private static ThreadLocal<Stack<User>> stack = ThreadLocal.withInitial(() -> new Stack<>());
 	
@@ -721,6 +730,7 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	}
 
 	@Editable(order=250, name="Twitter Handle", description="Your Twitter/X username (e.g. @username)")
+	@Pattern(regexp=TWITTER_HANDLE_PATTERN, message="Must be a valid Twitter/X handle (1-15 letters, digits, or underscores, with optional leading '@')")
 	public String getTwitterHandle() {
 		return twitterHandle;
 	}
@@ -729,7 +739,8 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 		this.twitterHandle = twitterHandle;
 	}
 
-	@Editable(order=260, name="Discord Name", description="Your Discord username (e.g. username#1234 or just username)")
+	@Editable(order=260, name="Discord Name", description="Your Discord username or numeric user ID (e.g. username, username#1234, or 18-digit user ID)")
+	@Pattern(regexp=DISCORD_NAME_PATTERN, message="Must be a valid Discord username or 17-20 digit user ID")
 	public String getDiscordName() {
 		return discordName;
 	}
@@ -739,6 +750,7 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	}
 
 	@Editable(order=270, name="GitHub Username", description="Your GitHub username (e.g. username)")
+	@Pattern(regexp=GITHUB_USERNAME_PATTERN, message="Must be a valid GitHub username (1-39 alphanumeric characters or single internal hyphens)")
 	public String getGithubUsername() {
 		return githubUsername;
 	}
