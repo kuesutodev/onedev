@@ -1,5 +1,6 @@
 package io.onedev.server.buildspec.step;
 
+import java.io.Serial;
 import java.util.List;
 
 import jakarta.validation.Valid;
@@ -21,6 +22,7 @@ import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
 @Editable(order=50, name="Checkout Code")
 public class CheckoutStep extends Step {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private GitCredential cloneCredential = new DefaultCredential();
@@ -34,7 +36,7 @@ public class CheckoutStep extends Step {
 	private String checkoutPath;
 	
 	@Editable(order=100, description="By default code is cloned via an auto-generated credential, " +
-			"which only has read permission over current project. In case the job needs to <a href='https://docs.onedev.io/tutorials/cicd/commit-and-push' target='_blank'>push code to server</a>, " +
+			"which only has read permission over current project. In case the job needs to <a href='${docsite}/tutorials/cicd/commit-and-push' target='_blank'>push code to server</a>, " +
 			"you should supply custom credential with appropriate permissions here")
 	@Valid
 	@NotNull
@@ -56,7 +58,7 @@ public class CheckoutStep extends Step {
 	}
 
 	@Editable(order=180, name="Retrieve Submodules", description="Whether or not to retrieve submodules. Refer to " +
-			"<a href='https://docs.onedev.io/tutorials/cicd/clone-submodules' target='_blank'>this tutorial</a> on " +
+			"<a href='${docsite}/tutorials/cicd/clone-submodules' target='_blank'>this tutorial</a> on " +
 			"how to set up clone credential above to retrieve submodules")
 	public boolean isWithSubmodules() {
 		return withSubmodules;
@@ -77,7 +79,7 @@ public class CheckoutStep extends Step {
 	}
 
 	@Editable(order=300, placeholder="Job workdir", description="Optionally specify relative path under "
-			+ "<a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to clone code into. "
+			+ "<a href='${docsite}/concepts#job-workdir'>job working directory</a> to clone code into. "
 			+ "Leave empty to use job working directory itself")
 	@Interpolative(variableSuggester="suggestVariables")
 	@Path(Path.Type.RELATIVE)

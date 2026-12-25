@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.gitea;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import io.onedev.server.annotation.Editable;
 @Editable
 public class IssueImportOption implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String closedIssueState;
@@ -29,7 +31,7 @@ public class IssueImportOption implements Serializable {
 	private List<IssueLabelMapping> issueLabelMappings = new ArrayList<>();
 	
 	@Editable(order=300, description="Specify which issue state to use for closed Gitea issues.<br>"
-			+ "<b>NOTE: </b> You may customize OneDev issue states in case there is no appropriate option here")
+			+ "<b>NOTE: </b> You may customize ${productName} issue states in case there is no appropriate option here")
 	@ChoiceProvider("getCloseStateChoices")
 	@NotEmpty
 	public String getClosedIssueState() {
@@ -53,7 +55,7 @@ public class IssueImportOption implements Serializable {
 	}
 	
 	@Editable(order=350, description="Specify a multi-value user field to hold assignees information."
-			+ "<b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here")
+			+ "<b>NOTE: </b> You may customize ${productName} issue fields in case there is no appropriate option here")
 	@ChoiceProvider("getAssigneesIssueFieldChoices")
 	@NotEmpty
 	public String getAssigneesIssueField() {
@@ -75,7 +77,7 @@ public class IssueImportOption implements Serializable {
 	}
 
 	@Editable(order=360, description="Optionally specify a date field to hold due date information.<br>"
-			+ "<b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here")
+			+ "<b>NOTE: </b> You may customize ${productName} issue fields in case there is no appropriate option here")
 	@ChoiceProvider("getDueDateIssueFieldChoices")
 	public String getDueDateIssueField() {
 		return dueDateIssueField;
@@ -95,9 +97,9 @@ public class IssueImportOption implements Serializable {
 		return choices;
 	}
 	
-	@Editable(order=400, description="Specify how to map Gitea issue labels to OneDev custom "
+	@Editable(order=400, description="Specify how to map Gitea issue labels to ${productName} custom "
 			+ "fields.<br>"
-			+ "<b>NOTE: </b> You may customize OneDev issue fields in case there is no appropriate option here")
+			+ "<b>NOTE: </b> You may customize ${productName} issue fields in case there is no appropriate option here")
 	public List<IssueLabelMapping> getIssueLabelMappings() {
 		return issueLabelMappings;
 	}

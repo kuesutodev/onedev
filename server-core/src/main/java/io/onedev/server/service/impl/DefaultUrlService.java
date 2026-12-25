@@ -12,6 +12,7 @@ import io.onedev.server.web.page.project.blob.ProjectBlobPage;
 import io.onedev.server.web.page.project.commits.CommitDetailPage;
 import io.onedev.server.web.page.project.compare.RevisionComparePage;
 import io.onedev.server.web.page.project.pullrequests.detail.changes.PullRequestChangesPage;
+import io.onedev.server.web.resource.AttachmentResource;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.mapper.parameter.PageParametersEncoder;
 import org.apache.wicket.util.encoding.UrlEncoder;
@@ -67,12 +68,12 @@ public class DefaultUrlService implements UrlService {
 
 	@Override
 	public String urlFor(CodeCommentReply reply, boolean withRootUrl) {
-		return urlFor(reply.getComment(), reply.getCompareContext(), withRootUrl) + "#" + reply.getAnchor();
+		return urlFor(reply.getComment(), withRootUrl) + "#" + reply.getAnchor();
 	}
 
 	@Override
 	public String urlFor(CodeCommentStatusChange change, boolean withRootUrl) {
-		return urlFor(change.getComment(), change.getCompareContext(), withRootUrl) + "#" + change.getAnchor();
+		return urlFor(change.getComment(), withRootUrl) + "#" + change.getAnchor();
 	}
 
 	@Override
@@ -87,13 +88,13 @@ public class DefaultUrlService implements UrlService {
 
 	private String urlFor(CodeComment comment, CompareContext compareContext, boolean withRootUrl) {
 		Project project = comment.getProject();
-		if (comment.isValid()) {
+		if (!comment.isCommitMissing()) {
 			PullRequest request = compareContext.getPullRequest();
 			PageParametersEncoder paramsEncoder = new PageParametersEncoder();
 			if (!compareContext.getOldCommitHash().equals(compareContext.getNewCommitHash())) {
 				if (request != null) {
 					PageParameters params = new PageParameters();
-					PullRequestChangesPage.fillParams(params, PullRequestChangesPage.getState(comment, compareContext));
+					PullRequestChangesPage.fillParams(params, PullRequestChangesPage.getState(comment));
 					return urlFor(request, withRootUrl) + "/changes" + paramsEncoder.encodePageParameters(params);
 				} else {
 					RevCommit oldCommit;
@@ -160,6 +161,14 @@ public class DefaultUrlService implements UrlService {
 	@Override
 	public String urlForPullRequest(Project project, Long pullRequestNumber, boolean withRootUrl) {
 		return urlFor(project, withRootUrl) + "/~pulls/" + pullRequestNumber;
+	}
+
+	@Override
+	public String toExternalUrl(String url) {
+		if (url.startsWith("/"))
+			return AttachmentResource.authorizeGroup(settingService.getSystemSetting().getServerUrl() + url);
+		else
+			return url;
 	}
 
 	@Override

@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.bitbucketcloud;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -46,6 +47,7 @@ import io.onedev.server.service.ProjectService;
 import io.onedev.server.util.CollectionUtils;
 import io.onedev.server.util.JerseyUtils;
 import io.onedev.server.util.JerseyUtils.PageDataConsumer;
+import io.onedev.server.util.UrlUtils;
 import io.onedev.server.validation.Validatable;
 import io.onedev.server.web.component.taskbutton.TaskResult;
 import io.onedev.server.web.component.taskbutton.TaskResult.PlainMessage;
@@ -54,6 +56,7 @@ import io.onedev.server.web.component.taskbutton.TaskResult.PlainMessage;
 @ClassValidating
 public class ImportServer implements Serializable, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private static final Logger logger = LoggerFactory.getLogger(ImportServer.class);
@@ -239,14 +242,14 @@ public class ImportServer implements Serializable, Validatable {
 							String cloneUrl = null;
 							for (JsonNode cloneNode : repoNode.get("links").get("clone")) {
 								if (cloneNode.get("name").asText().equals("https")) {
-									cloneUrl = cloneNode.get("href").asText();
+									cloneUrl = cloneNode.path("href").asText();
 									break;
 								}
 							}
 							if (cloneUrl == null)
 								throw new ExplicitException("Https clone url not found");
 
-							URIBuilder builder = new URIBuilder(cloneUrl);
+							URIBuilder builder = UrlUtils.newHttpUrlBuilder(cloneUrl);
 							builder.setUserInfo(getUserName(client, logger), getApiToken());
 
 							SecretMasker.push(text -> Strings.CS.replace(text, getApiToken(), "******"));

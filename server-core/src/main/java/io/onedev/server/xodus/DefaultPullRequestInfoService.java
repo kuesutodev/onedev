@@ -4,8 +4,8 @@ import static java.lang.Long.valueOf;
 
 import java.io.File;
 import java.io.ObjectStreamException;
+import java.io.Serial;
 import java.io.Serializable;
-import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -42,6 +42,8 @@ import io.onedev.server.service.PullRequestUpdateService;
 import io.onedev.server.util.concurrent.BatchWorkExecutionService;
 import io.onedev.server.util.concurrent.BatchWorker;
 import io.onedev.server.util.concurrent.Prioritized;
+import com.google.common.hash.Hashing;
+import io.onedev.server.git.ComparisonBase;
 import jetbrains.exodus.ArrayByteIterable;
 import jetbrains.exodus.ByteIterable;
 import jetbrains.exodus.env.Environment;
@@ -52,7 +54,7 @@ import jetbrains.exodus.env.Transaction;
 public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 		implements PullRequestInfoService, Serializable {
 
-	private static final int INFO_VERSION = 8;
+	private static final int INFO_VERSION = 10;
 	
 	private static final int BATCH_SIZE = 5000;
 	
@@ -63,7 +65,7 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 	private static final String COMMIT_TO_IDS_STORE = "commitToIds";
 
 	private static final String ISSUE_TO_ID_STORE = "issueToIds";
-	
+
 	private static final String COMPARISON_BASES_STORE = "comparisonBases";
 	
 	private static final ByteIterable LAST_PULL_REQUEST_UPDATE_KEY = new StringByteIterable("lastPullRequestUpdate");
@@ -98,6 +100,39 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 		this.batchWorkExecutionService = batchWorkExecutionService;
 	}
 	
+	private static ByteIterable comparisonKey(List<ObjectId> sortedBases, ObjectId preferred) {
+		var hash = Hashing.sha256().newHasher();
+		hash.putUnencodedChars(preferred.name());
+		for (var id : sortedBases)
+			hash.putUnencodedChars(id.name());
+		return new ArrayByteIterable(hash.hash().asBytes());
+	}
+
+	@Override
+	public ComparisonBase.Cache getComparisonBaseCache(Long projectId) {
+		return new ComparisonBase.Cache() {
+			@Override
+			public ComparisonBase get(List<ObjectId> bases, ObjectId preferred) {
+				var env = getEnv(projectId.toString());
+				var store = getStore(env, COMPARISON_BASES_STORE);
+				return env.computeInReadonlyTransaction(txn -> {
+					var value = readBytes(store, txn, comparisonKey(bases, preferred));
+					return value != null ? new ComparisonBase(ObjectId.fromRaw(value), value[20] != 0, true) : null;
+				});
+			}
+
+			@Override
+			public void put(List<ObjectId> bases, ObjectId preferred, ComparisonBase base) {
+				var env = getEnv(projectId.toString());
+				var store = getStore(env, COMPARISON_BASES_STORE);
+				var value = new byte[21];
+				base.commit().copyRawTo(value, 0);
+				value[20] = (byte) (base.clean() ? 1 : 0);
+				env.executeInTransaction(txn -> store.put(txn, comparisonKey(bases, preferred), new ArrayByteIterable(value)));
+			}
+		};
+	}
+
 	public Object writeReplace() throws ObjectStreamException {
 		return new ManagedSerializedForm(PullRequestInfoService.class);
 	}
@@ -132,25 +167,25 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 		Long lastPullRequestUpdateId = env.computeInTransaction(txn -> readLong(defaultStore, txn, LAST_PULL_REQUEST_UPDATE_KEY, 0));
 		
 		List<PullRequestUpdate> unprocessedPullRequestUpdates = pullRequestUpdateService.queryAfter(
-				projectId, lastPullRequestUpdateId, BATCH_SIZE); 
+				projectId, lastPullRequestUpdateId, BATCH_SIZE);
+		// Computing a synthetic base may itself need a write to this environment.
+		var requests = unprocessedPullRequestUpdates.stream().map(PullRequestUpdate::getRequest).distinct()
+				.filter(request -> !request.isCommitsMissing() && request.getComparisonBase() != null).toList();
 		env.executeInTransaction(txn -> {
-			PullRequestUpdate lastUpdate = null;
-			for (PullRequestUpdate update: unprocessedPullRequestUpdates) {
-				PullRequest request = update.getRequest();
-				if (request.isValid()) {
-					for (ObjectId commit: update.getCommits()) {
-						ByteIterable commitKey = new CommitByteIterable(commit);
-						Collection<Long> pullRequestIds = readLongs(commitToIdsStore, txn, commitKey);
-						pullRequestIds.add(update.getRequest().getId());
-						writeLongs(commitToIdsStore, txn, commitKey, pullRequestIds);
-					}
+			for (var request : requests) {
+				for (ObjectId commit : request.getCommits()) {
+					var commitKey = new CommitByteIterable(commit);
+					var pullRequestIds = readLongs(commitToIdsStore, txn, commitKey);
+					pullRequestIds.add(request.getId());
+					writeLongs(commitToIdsStore, txn, commitKey, pullRequestIds);
 				}
-				lastUpdate = update;
 			}
-			if (lastUpdate != null)
+			if (!unprocessedPullRequestUpdates.isEmpty()) {
+				var lastUpdate = unprocessedPullRequestUpdates.get(unprocessedPullRequestUpdates.size() - 1);
 				defaultStore.put(txn, LAST_PULL_REQUEST_UPDATE_KEY, new LongByteIterable(lastUpdate.getId()));
+			}
 		});
-		
+
 		Long lastPullRequestId = env.computeInTransaction(txn -> readLong(defaultStore, txn, LAST_PULL_REQUEST_KEY, 0));
 		
 		List<PullRequest> unprocessedPullRequests = pullRequestService.queryAfter(projectId, lastPullRequestId, BATCH_SIZE);
@@ -213,6 +248,7 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 		
 		return projectService.runOnActiveServer(projectId, new ClusterTask<Collection<Long>>() {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -232,6 +268,7 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 		
 		return projectService.runOnActiveServer(projectId, new ClusterTask<Collection<Long>>() {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -275,7 +312,6 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 		}
 	}
 	
-	@Sessional
 	@Listen
 	public void on(ActiveServerChanged event) {
 		for (var projectId: event.getProjectIds()) {
@@ -294,64 +330,6 @@ public class DefaultPullRequestInfoService extends AbstractEnvironmentService
 	@Override
 	protected int getEnvVersion() {
 		return INFO_VERSION;
-	}
-
-	@Sessional
-	@Override
-	public ObjectId getComparisonBase(PullRequest request, ObjectId commitId1, ObjectId commitId2) {
-		Long targetProjectId = request.getTargetProject().getId();
-		Long requestId = request.getId();
-		
-		return projectService.runOnActiveServer(targetProjectId, new ClusterTask<ObjectId>() {
-
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public ObjectId call() throws Exception {
-				Environment env = getEnv(targetProjectId.toString());
-				Store store = getStore(env, COMPARISON_BASES_STORE);
-				
-				return env.computeInTransaction(txn -> {
-					byte[] valueBytes = readBytes(store, txn, getComparisonBaseKey(requestId, commitId1, commitId2));
-					if (valueBytes != null)
-						return ObjectId.fromRaw(valueBytes);
-					else
-						return null;
-				});
-			}
-			
-		});
-
-	}
-	
-	private ByteIterable getComparisonBaseKey(Long requestId, ObjectId commitId1, ObjectId commitId2) {
-		byte[] keyBytes = new byte[40 + Long.BYTES];
-		ByteBuffer.wrap(keyBytes, 0, Long.BYTES).putLong(requestId);
-		commitId1.copyRawTo(keyBytes, Long.BYTES);
-		commitId2.copyRawTo(keyBytes, Long.BYTES + 20);
-		return new ArrayByteIterable(keyBytes);
-	}
-
-	@Sessional
-	@Override
-	public void cacheComparisonBase(PullRequest request, ObjectId commitId1, ObjectId commitId2, ObjectId comparisonBase) {
-		Long targetProjectId = request.getTargetProject().getId();
-		Long requestId = request.getId();
-		
-		projectService.runOnActiveServer(targetProjectId, new ClusterTask<Void>() {
-
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Void call() throws Exception {
-				Environment env = getEnv(targetProjectId.toString());
-				Store store = getStore(env, COMPARISON_BASES_STORE);
-				
-				env.executeInTransaction(txn -> store.put(txn, getComparisonBaseKey(requestId, commitId1, commitId2), new CommitByteIterable(comparisonBase)));
-				return null;
-			}
-			
-		});
 	}
 
 }

@@ -24,7 +24,6 @@ import org.jspecify.annotations.Nullable;
 import com.google.common.base.Preconditions;
 
 import io.onedev.commons.utils.ExplicitException;
-import io.onedev.server.entityreference.ReferenceChangeService;
 import io.onedev.server.event.ListenerRegistry;
 import io.onedev.server.event.project.pullrequest.PullRequestChanged;
 import io.onedev.server.model.PullRequest;
@@ -32,9 +31,7 @@ import io.onedev.server.model.PullRequestChange;
 import io.onedev.server.model.PullRequestComment;
 import io.onedev.server.model.PullRequestDescriptionRevision;
 import io.onedev.server.model.User;
-import io.onedev.server.model.support.pullrequest.AutoMerge;
 import io.onedev.server.model.support.pullrequest.MergeStrategy;
-import io.onedev.server.model.support.pullrequest.changedata.PullRequestAutoMergeChangeData;
 import io.onedev.server.model.support.pullrequest.changedata.PullRequestDescriptionChangeData;
 import io.onedev.server.model.support.pullrequest.changedata.PullRequestMergeStrategyChangeData;
 import io.onedev.server.model.support.pullrequest.changedata.PullRequestTargetBranchChangeData;
@@ -42,16 +39,17 @@ import io.onedev.server.model.support.pullrequest.changedata.PullRequestTitleCha
 import io.onedev.server.model.support.pullrequest.changedata.PullRequestWorkInProgressChangeData;
 import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.service.PullRequestChangeService;
+import io.onedev.server.service.PullRequestService;
 
 @Singleton
 public class DefaultPullRequestChangeService extends BaseEntityService<PullRequestChange>
 		implements PullRequestChangeService {
 
 	@Inject
-	private ListenerRegistry listenerRegistry;
+	private PullRequestService pullRequestService;
 
 	@Inject
-	private ReferenceChangeService referenceChangeService;
+	private ListenerRegistry listenerRegistry;
 
 	@Transactional
 	@Override
@@ -75,33 +73,23 @@ public class DefaultPullRequestChangeService extends BaseEntityService<PullReque
 	@Transactional
 	@Override
 	public void changeMergeStrategy(User user, PullRequest request, MergeStrategy mergeStrategy) {
+		pullRequestService.lockForUpdate(request);
+		if (request.getMergeStrategy() == mergeStrategy)
+			return;
 		PullRequestChange change = new PullRequestChange();
 		change.setDate(new Date());
 		change.setRequest(request);
 		change.setData(new PullRequestMergeStrategyChangeData(request.getMergeStrategy(), mergeStrategy));
 		change.setUser(user);
 		create(change, null);
-		request.getAutoMerge().setEnabled(false);
 		request.setMergeStrategy(mergeStrategy);
+		request.setMergePreview(null);
 	}
 
 	@Transactional
 	@Override
-	public void changeAutoMerge(User user, PullRequest request, AutoMerge autoMerge) {
-		if (request.getAutoMerge().isEnabled() != autoMerge.isEnabled()) {
-			PullRequestChange change = new PullRequestChange();
-			change.setDate(new Date());
-			change.setRequest(request);
-			change.setData(new PullRequestAutoMergeChangeData(autoMerge.isEnabled()));
-			change.setUser(user);
-			create(change, null);
-		}
-		request.setAutoMerge(autoMerge);
-	}
-	
-	@Transactional
-	@Override
 	public void changeWorkInProgress(User user, PullRequest request, boolean workInProgress) {
+		pullRequestService.lockForUpdate(request);
 		if (request.isWorkInProgress() != workInProgress) {
 			request.setWorkInProgress(workInProgress);
 
@@ -142,7 +130,6 @@ public class DefaultPullRequestChangeService extends BaseEntityService<PullReque
 				throw new ExplicitException("Description too long");
 			request.setDescription(description);
 			request.setDescriptionRevisionCount(request.getDescriptionRevisionCount() + 1);
-			referenceChangeService.addReferenceChange(user, request, description);
 
 			PullRequestChange change = new PullRequestChange();
 			change.setRequest(request);
@@ -163,10 +150,12 @@ public class DefaultPullRequestChangeService extends BaseEntityService<PullReque
 	@Transactional
 	@Override
 	public void changeTargetBranch(User user, PullRequest request, String targetBranch) {
+		pullRequestService.lockForUpdate(request);
 		String prevTargetBranch = request.getTargetBranch();
 		if (!targetBranch.equals(prevTargetBranch)) {
 			request.setTargetBranch(targetBranch);
-			request.getAutoMerge().setEnabled(false);
+			request.getProject().cachePullRequestStackGraph(null);
+			request.setMergePreview(null);
 			
 			PullRequestChange change = new PullRequestChange();
 			change.setDate(new Date());

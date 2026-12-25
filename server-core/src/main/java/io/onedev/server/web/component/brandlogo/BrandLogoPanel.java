@@ -8,8 +8,9 @@ import org.apache.wicket.markup.html.panel.Panel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.jspecify.annotations.Nullable;
 
-import io.onedev.commons.bootstrap.Bootstrap;
+import io.onedev.server.OneDev;
 import io.onedev.server.web.page.base.BasePage;
+import io.onedev.server.web.util.BrandingUtils;
 
 public class BrandLogoPanel extends Panel {
 	
@@ -24,19 +25,8 @@ public class BrandLogoPanel extends Panel {
 		this(id, null);
 	}
 	
-	private File getLogoFile() {
-		var assetsDir = new File(Bootstrap.getSiteDir(), "assets");
-		if (isDarkMode()) {
-			var svgFile = new File(assetsDir, "logo-dark.svg");
-			if (svgFile.exists())
-				return svgFile;
-			return new File(assetsDir, "logo-dark.png");
-		} else {
-			var svgFile = new File(assetsDir, "logo.svg");
-			if (svgFile.exists())
-				return svgFile;
-			return new File(assetsDir, "logo.png");
-		}
+	private File getCustomSvgLogoFile(boolean dark) {
+		return new File(OneDev.getAssetsDir(), dark ? "logo-dark.svg" : "logo.svg");
 	}
 	
 	private boolean isDarkMode() {
@@ -53,10 +43,11 @@ public class BrandLogoPanel extends Panel {
 		add(new ExternalImage("logo", new LoadableDetachableModel<>() {
 			@Override
 			protected Serializable load() {
-				if (getLogoFile().exists())
-					return "/" + getLogoFile().getName() + "?v=" + getLogoFile().lastModified();
-				else
-					return "/~img/logo.png";
+				boolean dark = isDarkMode();
+				File svgFile = getCustomSvgLogoFile(dark);
+				if (svgFile.exists())
+					return "/" + svgFile.getName() + "?v=" + svgFile.lastModified();
+				return BrandingUtils.getLogoUrl(dark);
 			}
 
 		}));

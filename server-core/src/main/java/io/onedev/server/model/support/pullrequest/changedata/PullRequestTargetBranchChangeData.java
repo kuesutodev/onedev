@@ -1,5 +1,6 @@
 package io.onedev.server.model.support.pullrequest.changedata;
 
+import java.io.Serial;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -7,6 +8,7 @@ import io.onedev.server.notification.ActivityDetail;
 
 public class PullRequestTargetBranchChangeData extends PullRequestChangeData {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private final String oldBranch;
@@ -16,6 +18,10 @@ public class PullRequestTargetBranchChangeData extends PullRequestChangeData {
 	public PullRequestTargetBranchChangeData(String oldBranch, String newBranch) {
 		this.oldBranch = oldBranch;
 		this.newBranch = newBranch;
+	}
+
+	public String getOldBranch() {
+		return oldBranch;
 	}
 	
 	@Override

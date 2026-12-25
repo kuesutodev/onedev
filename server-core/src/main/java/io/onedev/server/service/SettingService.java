@@ -34,6 +34,7 @@ import io.onedev.server.model.support.administration.emailtemplates.EmailTemplat
 import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
 import io.onedev.server.model.support.administration.mailservice.MailConnector;
 import io.onedev.server.model.support.administration.workspaceprovisioner.WorkspaceProvisioner;
+import io.onedev.server.model.support.build.JobSecret;
 import io.onedev.server.util.usage.Usage;
 import io.onedev.server.web.component.issue.workflowreconcile.UndefinedFieldResolution;
 import io.onedev.server.web.component.issue.workflowreconcile.UndefinedFieldValue;
@@ -44,6 +45,11 @@ public interface SettingService extends EntityService<Setting> {
 	
 	@Nullable
 	Setting findSetting(Key key);
+
+	@NoDBAccess
+	String getOAuthSigningKey();
+
+	void saveOAuthSigningKey(String signingKey);
 	
 	/**
 	 * Get system setting.
@@ -131,6 +137,11 @@ public interface SettingService extends EntityService<Setting> {
 	List<JobExecutor> getJobExecutors();
 	
 	void saveJobExecutors(List<JobExecutor> jobExecutors);
+
+	@NoDBAccess
+	List<JobSecret> getJobSecrets();
+
+	void saveJobSecrets(List<JobSecret> jobSecrets);
 
 	List<WorkspaceProvisioner> getWorkspaceProvisioners();
 

@@ -37,7 +37,10 @@ public class SsoAccountHelper {
 	}
 
 	public static boolean isPasswordAuthenticationDisabled() {
-		for (var provider : OneDev.getInstance(SsoProviderService.class).query()) {
+		var ssoProviderService = OneDev.getInstance(SsoProviderService.class);
+		if (ssoProviderService == null)
+			return false;
+		for (var provider : ssoProviderService.query()) {
 			if (provider.getConnector().isWalletConnector()
 					&& provider.getConnector().isPasswordAuthenticationDisabled())
 				return true;

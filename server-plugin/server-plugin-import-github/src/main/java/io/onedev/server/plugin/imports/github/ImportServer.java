@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.github;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -76,6 +77,7 @@ import io.onedev.server.util.DateUtils;
 import io.onedev.server.util.JerseyUtils;
 import io.onedev.server.util.JerseyUtils.PageDataConsumer;
 import io.onedev.server.util.Pair;
+import io.onedev.server.util.UrlUtils;
 import io.onedev.server.validation.Validatable;
 import io.onedev.server.web.component.taskbutton.TaskResult;
 import io.onedev.server.web.component.taskbutton.TaskResult.HtmlMessgae;
@@ -84,6 +86,7 @@ import io.onedev.server.web.component.taskbutton.TaskResult.HtmlMessgae;
 @ClassValidating
 public class ImportServer implements Serializable, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private static final Logger logger = LoggerFactory.getLogger(ImportServer.class);
@@ -584,7 +587,7 @@ public class ImportServer implements Serializable, Validatable {
 
 						if (project.isNew() || project.getDefaultBranch() == null) {
 							logger.log("Cloning code...");
-							URIBuilder builder = new URIBuilder(repoNode.get("clone_url").asText());
+							URIBuilder builder = UrlUtils.newHttpUrlBuilder(repoNode.path("clone_url").asText());
 							builder.setUserInfo("git", getAccessToken());
 
 							SecretMasker.push(text -> Strings.CS.replace(text, getAccessToken(), "******"));

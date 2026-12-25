@@ -1,5 +1,7 @@
 package io.onedev.server.buildspec.step.commandinterpreter;
 
+import java.io.Serial;
+
 import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.k8shelper.InterpreterFacade;
@@ -11,6 +13,7 @@ import io.onedev.server.annotation.Interpolative;
 @Editable(order=100, name="POSIX Compatible Shell")
 public class PosixInterpreter extends Interpreter {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String shell = "sh";
@@ -27,7 +30,7 @@ public class PosixInterpreter extends Interpreter {
 	}
 
 	@Editable(order=110, description="Specify shell commands to execute "
-			+ "under the <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>")
+			+ "under the <a href='${docsite}/concepts#job-workdir' target='_blank'>job working directory</a>")
 	@Interpolative
 	@Code(language=Code.SHELL, variableProvider="suggestVariables")
 	@NotEmpty

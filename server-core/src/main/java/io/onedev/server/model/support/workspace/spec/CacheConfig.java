@@ -2,6 +2,7 @@ package io.onedev.server.model.support.workspace.spec;
 
 import static io.onedev.k8shelper.UploadStrategy.UPLOAD_IF_NOT_EXACT_MATCH;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,7 @@ import io.onedev.server.web.util.SuggestionUtils;
 @Editable
 public class CacheConfig implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private String key;
@@ -62,9 +64,9 @@ public class CacheConfig implements Serializable {
 			has lock files (package-lock.json, pom.xml, etc.) that represent cache state. When 
 			checksum changes, cache can still be loaded as a partial match, but 
 			will be re-uploaded with the new checksum if upload strategy is set to <i>Upload If Not Exact Match</i>. 
-			Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. 
+			Use '**', '*' or '?' for <a href='${docsite}/appendix/path-wildcard' target='_blank'>path wildcard match</a>.
 			Multiple files should be separated by space, and single file containing space should be quoted. 
-			Non-absolute file is relative to <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>job working directory</a>.<br> 
+			Non-absolute file is relative to <a href='${docsite}/concepts#job-workdir' target='_blank'>job working directory</a>.<br>
 			<b>NOTE: </b> An empty checksum is assumed if this property is empty.""")
 	@Interpolative(variableSuggester="suggestVariables")
 	public String getChecksumFiles() {
@@ -98,7 +100,7 @@ public class CacheConfig implements Serializable {
 	}
 	
 	@Editable(order=400, description = """
-			Specify cache upload strategy after build successful. <i>Upload If Not Exact Match</i> 
+			Specify cache upload strategy before deleting an active workspace. <i>Upload If Not Exact Match</i>
 			means to upload when no cache found with matching key and checksum , and 
 			<i>Upload If Changed</i> means to upload if some files in cache path are changed""")
 	@NotNull

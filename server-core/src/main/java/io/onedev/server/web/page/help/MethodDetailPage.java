@@ -1,5 +1,7 @@
 package io.onedev.server.web.page.help;
 
+import static io.onedev.server.oem.OemUtils.interpolate;
+import static io.onedev.server.oem.OemUtils.interpolateHtml;
 import static io.onedev.server.web.translation.Translation._T;
 
 import java.io.InputStream;
@@ -47,8 +49,6 @@ import io.onedev.server.web.util.TextUtils;
 
 public class MethodDetailPage extends ApiHelpPage {
 
-	private static final String PARAM_RESOURCE = "resource";
-	
 	private static final String PARAM_METHOD = "method";
 	
 	private final Class<?> resourceClass;
@@ -59,7 +59,7 @@ public class MethodDetailPage extends ApiHelpPage {
 
 		@Override
 		protected Method load() {
-			for (Method method: resourceClass.getMethods()) {
+			for (Method method: ApiHelpUtils.getResourceMethods(resourceClass)) {
 				if (method.getName().equals(methodName))
 					return method;
 			}
@@ -73,13 +73,7 @@ public class MethodDetailPage extends ApiHelpPage {
 	public MethodDetailPage(PageParameters params) {
 		super(params);
 
-		var className = params.get(PARAM_RESOURCE).toString();
-		try {
-			resourceClass = Class.forName(className);
-		} catch (ClassNotFoundException e) {
-			throw new NotFoundException("Resource class not found: " + className);
-		}
-		
+		resourceClass = getResourceClass(params);
 		methodName = params.get(PARAM_METHOD).toString();
 	}
 
@@ -206,7 +200,7 @@ public class MethodDetailPage extends ApiHelpPage {
 				item.add(new Label("name", "{" + pathParam.value() + "}"));
 				Api api = param.getAnnotation(Api.class);
 				if (api != null && api.description().length() != 0)
-					item.add(new Label("description", api.description()));
+					item.add(new Label("description", interpolate(api.description())));
 				else
 					item.add(new Label("description", StringUtils.capitalize(WordUtils.uncamel(pathParam.value()))));
 				
@@ -256,7 +250,7 @@ public class MethodDetailPage extends ApiHelpPage {
 				item.add(new Label("name", queryParam.value()));
 				Api api = param.getAnnotation(Api.class);
 				if (api != null && api.description().length() != 0)
-					item.add(new Label("description", api.description()).setEscapeModelStrings(false));
+					item.add(new Label("description", interpolateHtml(api.description())).setEscapeModelStrings(false));
 				else
 					item.add(new Label("description", StringUtils.capitalize(WordUtils.uncamel(queryParam.value()).toLowerCase())));
 				item.add(new Label("required", TextUtils.getDisplayValue(ParamCheckFilter.isRequired(param))));

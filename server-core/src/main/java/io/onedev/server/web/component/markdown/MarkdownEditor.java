@@ -106,8 +106,7 @@ public class MarkdownEditor extends FormComponentPanel<String> {
 	 * @param model
 	 * 			markdown model of the editor
 	 * @param compactMode
-	 * 			editor in compact mode occupies horizontal space and is suitable 
-	 * 			to be used in places such as comment aside the code
+	 * 			use a compact toolbar in narrow spaces such as comments beside the code
 	 */
 	public MarkdownEditor(String id, IModel<String> model, boolean compactMode, 
 			@Nullable BlobRenderContext blobRenderContext) {
@@ -181,9 +180,7 @@ public class MarkdownEditor extends FormComponentPanel<String> {
 			}
 			
 		};
-		MarkdownService manager = OneDev.getInstance(MarkdownService.class);
-		return manager.process(manager.render(markdown), project, blobRenderContext, 
-				suggestionSupport, false);
+		return OneDev.getInstance(MarkdownService.class).renderHtml(markdown, project, blobRenderContext, suggestionSupport);
 	}
 	
 	@Override
@@ -669,9 +666,7 @@ public class MarkdownEditor extends FormComponentPanel<String> {
 	}
 	
 	public boolean isWebSafeImage(String fileName) {
-		fileName = fileName.toLowerCase();
-		return fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") 
-				|| fileName.endsWith(".gif") || fileName.endsWith(".png");
+		return FilenameUtils.isWebSafeImage(fileName);
 	}
 	
 	@Nullable

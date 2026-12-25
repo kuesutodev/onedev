@@ -42,9 +42,9 @@ public class GemPackPanel extends GenericPanel<Pack> {
 		var canAccessAnonymously = SecurityUtils.asAnonymous().isPermitted(
 				new ProjectPermission(pack.getProject(), new ReadPack()));
 		var authPart = canAccessAnonymously ? "" : "<onedev_account_name>:<onedev_password>@";
-		var installCommand = String.format("$ gem install %s --version \"%s\" --source \"%s://%s%s/%s/~rubygems\"", 
+		var installCommand = String.format("gem install %s --version \"%s\" --source \"%s://%s%s/%s/~rubygems\"",
 				pack.getName(), pack.getVersion(), protocol, authPart, UrlUtils.getServer(serverUrl), pack.getProject().getPath());
-		add(new CodeSnippetPanel("install", Model.of(installCommand)));
+		add(CodeSnippetPanel.ofCommands("install", installCommand));
 		add(new WebMarkupContainer("readPermissionNote").setVisible(!canAccessAnonymously));
 		
 		var gemfileContent = String.format("" +
@@ -53,9 +53,10 @@ public class GemPackPanel extends GenericPanel<Pack> {
 						"end", serverUrl, pack.getProject().getPath(), pack.getName(), pack.getVersion());
 		add(new CodeSnippetPanel("gemfile", Model.of(gemfileContent)));
 		
-		var resolveDependencyCommands = String.format("" +
-				"# " + _T("Use job token to tell OneDev the build using the package") + "\n" +
+		var resolveDependencyCommands = "" +
+				"# " + _T("Use job token to tell ${productName} the build using the package") + "\n" +
 				"# " + _T("Job secret 'access-token' should be defined in project build setting as an access token with package read permission") + "\n\n" +
+				String.format(
 				"bundle config set --global %s/%s/~rubygems/ @job_token@:@secret:access-token@\n" +
 				"bundle install", serverUrl, pack.getProject().getPath());
 		add(new CodeSnippetPanel("resolveDependencies", Model.of(resolveDependencyCommands)));

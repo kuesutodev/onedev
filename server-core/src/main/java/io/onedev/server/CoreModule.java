@@ -72,6 +72,7 @@ import io.onedev.commons.utils.ExceptionUtils;
 import io.onedev.k8shelper.KubernetesHelper;
 import io.onedev.server.ai.BuildSpecSchemaResource;
 import io.onedev.server.ai.ChatToolsContribution;
+import io.onedev.server.ai.TodPostReader;
 import io.onedev.server.ai.TodResource;
 import io.onedev.server.annotation.Shallow;
 import io.onedev.server.assets.AssetsSyncManager;
@@ -89,6 +90,8 @@ import io.onedev.server.commandhandler.EnableInternalLogin;
 import io.onedev.server.commandhandler.RestoreDatabase;
 import io.onedev.server.commandhandler.Translate;
 import io.onedev.server.commandhandler.Upgrade;
+import io.onedev.server.crypto.CryptoService;
+import io.onedev.server.crypto.DefaultCryptoService;
 import io.onedev.server.data.DataService;
 import io.onedev.server.data.DefaultDataService;
 import io.onedev.server.entityreference.DefaultReferenceChangeService;
@@ -128,6 +131,7 @@ import io.onedev.server.markdown.MarkdownService;
 import io.onedev.server.model.support.administration.GroovyScript;
 import io.onedev.server.model.support.administration.authenticator.Authenticator;
 import io.onedev.server.model.support.administration.workspaceprovisioner.WorkspaceProvisioner;
+import io.onedev.server.model.support.pullrequest.PullRequestMergePlan;
 import io.onedev.server.notification.BuildNotificationManager;
 import io.onedev.server.notification.CodeCommentNotificationManager;
 import io.onedev.server.notification.CommitNotificationManager;
@@ -136,6 +140,8 @@ import io.onedev.server.notification.PackNotificationManager;
 import io.onedev.server.notification.PullRequestNotificationManager;
 import io.onedev.server.notification.WebHookManager;
 import io.onedev.server.notification.WorkspaceNotificationManager;
+import io.onedev.server.oem.DefaultOemService;
+import io.onedev.server.oem.OemService;
 import io.onedev.server.pack.PackFilter;
 import io.onedev.server.persistence.DefaultIdService;
 import io.onedev.server.persistence.DefaultSessionFactoryService;
@@ -188,6 +194,9 @@ import io.onedev.server.security.FilterChainConfigurator;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.AccessTokenAuthorizationService;
 import io.onedev.server.service.AccessTokenService;
+import io.onedev.server.oauth.OAuthProviderService;
+import io.onedev.server.oauth.DefaultOAuthProviderService;
+import io.onedev.server.oauth.OAuthEndpointServlet;
 import io.onedev.server.service.AgentAttributeService;
 import io.onedev.server.service.AgentService;
 import io.onedev.server.service.AgentTokenService;
@@ -257,12 +266,11 @@ import io.onedev.server.service.PullRequestMentionService;
 import io.onedev.server.service.PullRequestQueryPersonalizationService;
 import io.onedev.server.service.PullRequestReactionService;
 import io.onedev.server.service.PullRequestReviewService;
-import io.onedev.server.service.PullRequestService;
 import io.onedev.server.service.PullRequestTouchService;
 import io.onedev.server.service.PullRequestUpdateService;
 import io.onedev.server.service.PullRequestWatchService;
 import io.onedev.server.service.ResourceService;
-import io.onedev.server.service.ReviewedDiffService;
+import io.onedev.server.service.ReviewedFileService;
 import io.onedev.server.service.RoleService;
 import io.onedev.server.service.RunCacheService;
 import io.onedev.server.service.SettingService;
@@ -346,12 +354,11 @@ import io.onedev.server.service.impl.DefaultPullRequestMentionService;
 import io.onedev.server.service.impl.DefaultPullRequestQueryPersonalizationService;
 import io.onedev.server.service.impl.DefaultPullRequestReactionService;
 import io.onedev.server.service.impl.DefaultPullRequestReviewService;
-import io.onedev.server.service.impl.DefaultPullRequestService;
 import io.onedev.server.service.impl.DefaultPullRequestTouchService;
 import io.onedev.server.service.impl.DefaultPullRequestUpdateService;
 import io.onedev.server.service.impl.DefaultPullRequestWatchService;
 import io.onedev.server.service.impl.DefaultResourceService;
-import io.onedev.server.service.impl.DefaultReviewedDiffService;
+import io.onedev.server.service.impl.DefaultReviewedFileService;
 import io.onedev.server.service.impl.DefaultRoleService;
 import io.onedev.server.service.impl.DefaultRunCacheService;
 import io.onedev.server.service.impl.DefaultSettingService;
@@ -389,6 +396,7 @@ import io.onedev.server.util.xstream.HibernateProxyConverter;
 import io.onedev.server.util.xstream.HibernateProxyMapper;
 import io.onedev.server.util.xstream.MapConverter;
 import io.onedev.server.util.xstream.ObjectMapperConverter;
+import io.onedev.server.util.xstream.RecordConverter;
 import io.onedev.server.util.xstream.ReflectionConverter;
 import io.onedev.server.util.xstream.StringConverter;
 import io.onedev.server.util.xstream.VersionedDocumentConverter;
@@ -504,11 +512,11 @@ public class CoreModule extends AbstractPluginModule {
 		bind(SshService.class).to(DefaultSshService.class);
 		bind(MarkdownService.class).to(DefaultMarkdownService.class);
 		bind(SettingService.class).to(DefaultSettingService.class);
+		bind(CryptoService.class).to(DefaultCryptoService.class);
 		bind(DataService.class).to(DefaultDataService.class);
 		bind(TaskScheduler.class).to(DefaultTaskScheduler.class);
 		bind(PullRequestCommentService.class).to(DefaultPullRequestCommentService.class);
 		bind(CodeCommentService.class).to(DefaultCodeCommentService.class);
-		bind(PullRequestService.class).to(DefaultPullRequestService.class);
 		bind(PullRequestUpdateService.class).to(DefaultPullRequestUpdateService.class);
 		bind(ProjectService.class).to(DefaultProjectService.class);
 		bind(ProjectLastEventDateService.class).to(DefaultProjectLastEventDateService.class);
@@ -551,6 +559,8 @@ public class CoreModule extends AbstractPluginModule {
 		bind(CodeCommentNotificationManager.class);
 		bind(CodeCommentService.class).to(DefaultCodeCommentService.class);
 		bind(AccessTokenService.class).to(DefaultAccessTokenService.class);
+		bind(OAuthProviderService.class).to(DefaultOAuthProviderService.class);
+		bind(OAuthEndpointServlet.class);
 		bind(UserService.class).to(DefaultUserService.class);
 		bind(IssueWatchService.class).to(DefaultIssueWatchService.class);
 		bind(IssueChangeService.class).to(DefaultIssueChangeService.class);
@@ -597,12 +607,13 @@ public class CoreModule extends AbstractPluginModule {
 		bind(CodeCommentTouchService.class).to(DefaultCodeCommentTouchService.class);
 		bind(AlertService.class).to(DefaultAlertService.class);
 		bind(UpdateCheckService.class).to(DefaultUpdateCheckService.class);
+		bind(OemService.class).to(DefaultOemService.class);
 		bind(StopwatchService.class).to(DefaultStopwatchService.class);
 		bind(PackService.class).to(DefaultPackService.class);
 		bind(PackBlobService.class).to(DefaultPackBlobService.class);
 		bind(PackBlobReferenceService.class).to(DefaultPackBlobReferenceService.class);
 		bind(AccessTokenAuthorizationService.class).to(DefaultAccessTokenAuthorizationService.class);
-		bind(ReviewedDiffService.class).to(DefaultReviewedDiffService.class);
+		bind(ReviewedFileService.class).to(DefaultReviewedFileService.class);
 		bind(OAuthTokenService.class).to(DefaultOAuthTokenService.class);
 		bind(IssueReactionService.class).to(DefaultIssueReactionService.class);
 		bind(IssueCommentReactionService.class).to(DefaultIssueCommentReactionService.class);
@@ -680,6 +691,9 @@ public class CoreModule extends AbstractPluginModule {
 		bind(ShiroFilter.class).to(DefaultShiroFilter.class);
 		install(new ShiroAopModule());
         contribute(FilterChainConfigurator.class, filterChainManager -> {
+			for (String path: List.of("/~oauth/token", "/~oauth/revoke", "/~oauth/userinfo", "/~oauth/jwks",
+					"/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"))
+				filterChainManager.createChain(path, "noSessionCreation");
 			filterChainManager.createChain("/**/info/refs", "noSessionCreation, authcBasic, authcBearer");
 			filterChainManager.createChain("/**/git-upload-pack", "noSessionCreation, authcBasic, authcBearer");
 			filterChainManager.createChain("/**/git-receive-pack", "noSessionCreation, authcBasic, authcBearer");
@@ -710,7 +724,7 @@ public class CoreModule extends AbstractPluginModule {
 		contribute(FilterChainConfigurator.class, filterChainManager -> filterChainManager.createChain("/~api/**", "noSessionCreation, authcBasic, authcBearer"));
 		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.packages(ProjectResource.class.getPackage().getName()));
 		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(ClusterResource.class));
-		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(TodResource.class));
+		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(TodResource.class).register(TodPostReader.class));
 		contribute(JerseyConfigurator.class, resourceConfig -> resourceConfig.register(BuildSpecSchemaResource.class));
 	}
 
@@ -884,6 +898,11 @@ public class CoreModule extends AbstractPluginModule {
 							
 							@Override
 							public boolean shouldSerializeMember(Class definedIn, String fieldName) {
+								// Ignore obsolete merge-plan fields when reading older backups.
+								if (definedIn == PullRequestMergePlan.class && fieldName.equals("targetBranch")
+										|| definedIn == PullRequestMergePlan.Layer.class
+										&& (fieldName.equals("number") || fieldName.equals("sourceBranch")))
+									return false;
 								Field field = reflectionProvider.getField(definedIn, fieldName);
 								
 								return field.getAnnotation(XStreamOmitField.class) == null 
@@ -918,6 +937,7 @@ public class CoreModule extends AbstractPluginModule {
 				xstream.registerConverter(new CollectionConverter(xstream.getMapper()), XStream.PRIORITY_VERY_HIGH);
 				xstream.registerConverter(new MapConverter(xstream.getMapper()), XStream.PRIORITY_VERY_HIGH);
 				xstream.registerConverter(new ObjectMapperConverter(), XStream.PRIORITY_VERY_HIGH);
+				xstream.registerConverter(new RecordConverter(xstream.getMapper(), reflectionProvider));
 				xstream.registerConverter(new ISO8601DateConverter(), XStream.PRIORITY_VERY_HIGH);
 				xstream.registerConverter(new ISO8601SqlTimestampConverter(), XStream.PRIORITY_VERY_HIGH); 
 				xstream.registerConverter(new ReflectionConverter(xstream.getMapper(), xstream.getReflectionProvider()), 

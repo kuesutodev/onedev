@@ -1,5 +1,6 @@
 package io.onedev.server.model.support.issue;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -33,6 +34,7 @@ import io.onedev.server.web.component.issue.workflowreconcile.UndefinedStateReso
 @Editable
 public class ProjectIssueSetting implements Serializable {
 	
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private List<String> listFields;
@@ -110,7 +112,7 @@ public class ProjectIssueSetting implements Serializable {
 		this.transitionSpecs = transitionSpecs;
 	}
 
-	@Editable(name="Branch Prefix", placeholder="Inherit from parent", topPlaceholder="No prefix", description="""
+	@Editable(name="Branch Prefix", placeholder="Inherit from parent", rootPlaceholder="No prefix", description="""
 			Optionally specify a prefix to be prepended (as a path segment) when generate issue branch. 
 			For instance with prefix <code>feature</code>, generated issue branch will be 
 			<code>feature/issue-100-some-title</code>""")

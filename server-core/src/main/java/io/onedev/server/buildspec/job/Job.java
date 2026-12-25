@@ -10,6 +10,7 @@ import static io.onedev.server.search.entity.build.BuildQueryLexer.And;
 import static io.onedev.server.search.entity.build.BuildQueryLexer.Is;
 import static io.onedev.server.web.translation.Translation._T;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -50,6 +51,7 @@ import io.onedev.server.git.GitUtils;
 import io.onedev.server.job.match.JobMatchContext;
 import io.onedev.server.model.PullRequest;
 import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
+import io.onedev.server.model.support.administration.jobexecutor.SandboxAware;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.util.EditContext;
 import io.onedev.server.util.HierarchicalContext;
@@ -63,6 +65,7 @@ import io.onedev.server.web.util.WicketUtils;
 @ClassValidating
 public class Job implements NamedElement, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	public static final String SELECTION_PREFIX = "jobs/";
@@ -85,7 +88,11 @@ public class Job implements NamedElement, Validatable {
 	
 	private String name;
 	
+	private boolean executeInSandbox;
+
 	private String jobExecutor;
+
+	private String sandboxTemplate;
 	
 	private List<Step> steps = new ArrayList<>();
 	
@@ -140,6 +147,15 @@ public class Job implements NamedElement, Validatable {
 		return new ArrayList<>();
 	}
 
+	@Editable(order=190, description="Enable to execute this job in a sandbox VM")
+	public boolean isExecuteInSandbox() {
+		return executeInSandbox;
+	}
+
+	public void setExecuteInSandbox(boolean executeInSandbox) {
+		this.executeInSandbox = executeInSandbox;
+	}
+
 	@Editable(order=200, placeholderProvider="getJobExecutorPlaceholder", descriptionProvider="getJobExecutorDescription")
 	@Interpolative(literalSuggester="suggestJobExecutors", variableSuggester="suggestVariables")
 	public String getJobExecutor() {
@@ -171,13 +187,15 @@ public class Job implements NamedElement, Validatable {
 		List<String> applicableJobExecutors = new ArrayList<>();
 		ProjectBlobPage page = (ProjectBlobPage) WicketUtils.getPage();
 		String jobName = (String) EditContext.get().getInputValue(PROP_NAME);
+		boolean executeInSandbox = (boolean) EditContext.get().getInputValue("executeInSandbox");
 		if (jobName != null) {
 			String branch = page.getBlobIdent().revision;
 			if (branch == null)
 				branch = "main";
 			JobMatchContext context = new JobMatchContext(page.getProject(), branch, null, jobName);
 			for (JobExecutor executor: OneDev.getInstance(SettingService.class).getJobExecutors()) {
-				if (executor.isEnabled() && executor.isApplicable(context))
+				if (executor.isEnabled() && executeInSandbox == (executor instanceof SandboxAware)
+						&& executor.isApplicable(context))
 					applicableJobExecutors.add(executor.getName());
 			}
 		}
@@ -185,7 +203,24 @@ public class Job implements NamedElement, Validatable {
 		return SuggestionUtils.suggest(applicableJobExecutors, matchWith);
 	}
 	
-	@Editable(order=200, description="Steps will be executed serially on same node, sharing the same <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>")
+	@Editable(order=195, description="""
+		Specify the sandbox template image used to run this job. The image must \
+		have shell, Git, Git LFS, and Python 3 installed. If the job runs Docker-related \
+		steps or services, Docker must be configured in the image, and a non-root \
+		default user must have passwordless sudo access. See the \
+		<a href='${docsite}/tutorials/cicd/build-sandbox-template' target='_blank'>template setup guide</a>.""")
+	@Interpolative(variableSuggester="suggestVariables")
+	@DependsOn(property="executeInSandbox")
+	@NotEmpty
+	public String getSandboxTemplate() {
+		return sandboxTemplate;
+	}
+
+	public void setSandboxTemplate(String sandboxTemplate) {
+		this.sandboxTemplate = sandboxTemplate;
+	}
+
+	@Editable(order=300, description="Steps will be executed serially on same node, sharing the same <a href='${docsite}/concepts#job-workdir'>job working directory</a>")
 	public List<@Valid Step> getSteps() {
 		return steps;
 	}
@@ -234,8 +269,7 @@ public class Job implements NamedElement, Validatable {
 
 	@Editable(order=9114, group="Dependencies & Services", placeholder="No required services", 
 			description="Optionally specify services required by this job. "
-			+ "<b class='text-warning'>NOTE:</b> Services are only supported by docker aware executors "
-			+ "(server docker executor, remote docker executor, or kubernetes executor)")
+			+ "<b class='text-warning'>NOTE:</b> Services are supported by Docker, Kubernetes, and sandbox executors")
 	@ChoiceProvider("getServiceChoices")
 	public List<String> getRequiredServices() {
 		return requiredServices;

@@ -1,15 +1,7 @@
-.project-defaults-hint {
-	padding-top: 4px;
-}
-
 .project-setting .avatar-edit .current img {
 	height: 240px;
 	width: 240px;
 	display: block;
-}
-
-.job-secret-edit textarea {
-    font-family: monospace;
 }
 
 .project-setting .web-hooks .bean-list td.property-eventTypes {

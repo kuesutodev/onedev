@@ -2,6 +2,7 @@ package io.onedev.server.buildspec.step;
 
 import static java.util.stream.Collectors.toList;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,13 +26,14 @@ import io.onedev.server.model.Build;
 import io.onedev.server.model.support.administration.DockerAware;
 import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
 import io.onedev.server.model.support.administration.jobexecutor.KubernetesAware;
+import io.onedev.server.model.support.administration.jobexecutor.SandboxAware;
 
-@Editable(order=150, name="Run Docker Container", description="Run specified docker container. <a href='https://docs.onedev.io/concepts#job-workdir' target='_blank'>Job workdir</a> "
+@Editable(order=150, name="Run Docker Container", description="Run specified docker container. <a href='${docsite}/concepts#job-workdir' target='_blank'>Job workdir</a> "
 		+ "is mounted into the container and its path is placed in environment variable <code>ONEDEV_WORKDIR</code>. " +
-		"<b class='text-warning'>Note: </b> this step can only be executed by server docker executor or remote " +
-		"docker executor")
+		"This step can be executed by Docker or sandbox executors")
 public class RunContainerStep extends Step {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String image;
@@ -147,22 +149,17 @@ public class RunContainerStep extends Step {
 		Map<String, String> envMap = new HashMap<>();
 		for (EnvVar var: getEnvVars())
 			envMap.put(var.getName(), var.getValue());
-		Map<String, String> mountMap = new HashMap<>();
-		for (VolumeMount mount: getVolumeMounts()) {
-			var sourcePath = mount.getSourcePath();
-			if (sourcePath == null)
-				sourcePath = ".";
-			mountMap.put(sourcePath, mount.getTargetPath());
-		}
+		var volumeMounts = getVolumeMounts().stream().map(VolumeMount::getFacade).collect(toList());
 		
 		var registryLogins = getRegistryLogins().stream().map(it->it.getFacade(build)).collect(toList());
-		return new RunContainerFacade(getImage(), getRunAs(), getArgs(), envMap, getWorkingDir(), mountMap, 
+		return new RunContainerFacade(getImage(), getRunAs(), getArgs(), envMap, getWorkingDir(), volumeMounts,
 				registryLogins, isUseTTY());
 	}
 	
 	@Override
 	public boolean isApplicable(Build build, JobExecutor executor) {
-		return executor instanceof DockerAware && !(executor instanceof KubernetesAware);
+		return executor instanceof SandboxAware
+				|| executor instanceof DockerAware && !(executor instanceof KubernetesAware);
 	}
 
 }

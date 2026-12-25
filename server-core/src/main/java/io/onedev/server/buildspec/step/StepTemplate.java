@@ -1,5 +1,6 @@
 package io.onedev.server.buildspec.step;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +19,7 @@ import io.onedev.server.web.util.SuggestionUtils;
 @Editable
 public class StepTemplate implements NamedElement {
 	
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	public static final String PROP_STEPS = "steps";
@@ -51,7 +53,7 @@ public class StepTemplate implements NamedElement {
 		return new ArrayList<>();
 	}
 	
-	@Editable(order=200, description="Steps will be executed serially on same node, sharing the same <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>")
+	@Editable(order=200, description="Steps will be executed serially on same node, sharing the same <a href='${docsite}/concepts#job-workdir'>job working directory</a>")
 	public List<@Valid Step> getSteps() {
 		return steps;
 	}

@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.jiracloud;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import io.onedev.server.annotation.Editable;
 @Editable
 public class IssueTypeMapping implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String jiraIssueType;
@@ -33,7 +35,7 @@ public class IssueTypeMapping implements Serializable {
 		this.jiraIssueType = jiraIssueType;
 	}
 
-	@Editable(order=200, name="OneDev Issue Field", description="Specify a custom field of Enum type")
+	@Editable(order=200, name="${productName} Issue Field", description="Specify a custom field of Enum type")
 	@ChoiceProvider("getOneDevIssueFieldChoices")
 	@NotEmpty
 	public String getOneDevIssueField() {

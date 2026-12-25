@@ -6,6 +6,7 @@ import static io.onedev.server.model.User.Type.SERVICE;
 import static io.onedev.server.security.SecurityUtils.getAuthUser;
 import static java.util.stream.Collectors.toList;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -73,8 +74,10 @@ import io.onedev.server.rest.annotation.EntityCreate;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.AuditService;
 import io.onedev.server.service.EmailAddressService;
+import io.onedev.server.service.SettingService;
 import io.onedev.server.service.SshKeyService;
 import io.onedev.server.service.UserService;
+import io.onedev.server.web.editable.EditableUtils;
 
 @Path("/users")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -82,32 +85,28 @@ import io.onedev.server.service.UserService;
 @Singleton
 public class UserResource {
 
-	private final UserService userService;
-	
-	private final SshKeyService sshKeyService;
-	
-	private final PasswordService passwordService;
-	
-	private final EmailAddressService emailAddressService;
-
-	private final SubscriptionService subscriptionService;
-
-	private final AuditService auditService;
-	
 	@Inject
-	public UserResource(UserService userService, SshKeyService sshKeyService,
-                        PasswordService passwordService, EmailAddressService emailAddressService,
-                        SubscriptionService subscriptionService, AuditService auditService) {
-		this.userService = userService;
-		this.sshKeyService = sshKeyService;
-		this.passwordService = passwordService;
-		this.emailAddressService = emailAddressService;
-		this.subscriptionService = subscriptionService;
-		this.auditService = auditService;
-	}
+	private UserService userService;
 
-	private UserData getData(User user) {
-		var data = new UserData();
+	@Inject
+	private SshKeyService sshKeyService;
+
+	@Inject
+	private PasswordService passwordService;
+
+	@Inject
+	private EmailAddressService emailAddressService;
+
+	@Inject
+	private SubscriptionService subscriptionService;
+
+	@Inject
+	private AuditService auditService;
+
+	@Inject
+	private SettingService settingService;
+
+	private <T extends UserData> T getData(User user, T data) {
 		data.setId(user.getId());
 		data.setDisabled(user.isDisabled());
 		data.setType(user.getType());
@@ -120,24 +119,44 @@ public class UserResource {
 		return data;
 	}
 
+	private UserDetailData getDetailData(User user) {
+		var data = getData(user, new UserDetailData());
+		if (user.getType() == ORDINARY && !user.isDisabled()) {
+			var sources = data.getAuthenticationSources();
+			if (user.getPassword() != null) {
+				sources.add("INTERNAL");
+			} else {
+				var authenticator = settingService.getAuthenticator();
+				if (authenticator != null)
+					sources.add("EXTERNAL:" + EditableUtils.getDisplayName(authenticator.getClass()));
+			}
+			user.getSsoAccounts().stream()
+					.map(account -> account.getProvider().getName())
+					.distinct()
+					.sorted()
+					.forEach(name -> sources.add("SSO:" + name));
+		}
+		return data;
+	}
+
 	@Api(order=100)
 	@Path("/{userId}")
     @GET
-    public UserData getUser(@PathParam("userId") Long userId) {
+    public UserDetailData getUser(@PathParam("userId") Long userId) {
     	User user = userService.load(userId);
     	if (!SecurityUtils.isAdministrator() && !user.equals(getAuthUser())) 
 			throw new UnauthorizedException();
-		return getData(user);
+		return getDetailData(user);
     }
 
 	@Api(order=200)
 	@Path("/me")
     @GET
-    public UserData getMe() {
+    public UserDetailData getMe() {
 		User user = getAuthUser();
 		if (user == null)
 			throw new UnauthorizedException();
-		return getData(user);
+		return getDetailData(user);
     }
 	
 	@Api(order=250)
@@ -147,7 +166,9 @@ public class UserResource {
     	User user = userService.load(userId);
     	if (!SecurityUtils.isAdministrator() && !user.equals(getAuthUser())) 
 			throw new UnauthorizedException();
-		return user.getAccessTokens();
+		return user.getAccessTokens().stream()
+				.filter(token -> token.getOauthGrant() == null)
+				.collect(toList());
     }
 
 	@Api(order=275)
@@ -333,7 +354,9 @@ public class UserResource {
 		if (!SecurityUtils.isAdministrator())
 			throw new UnauthorizedException();
 
-    	return userService.query(term, offset, count).stream().map(this::getData).collect(toList());
+		return userService.query(term, offset, count).stream()
+				.map(user -> getData(user, new UserData()))
+				.collect(toList());
     }
 	
 	@Api(order=1850)
@@ -631,7 +654,7 @@ public class UserResource {
     	else
     		userService.delete(user);
 
-		var oldAuditContent = VersionedXmlDoc.fromBean(getData(user)).toXML();
+		var oldAuditContent = VersionedXmlDoc.fromBean(getData(user, new UserData())).toXML();
 		auditService.audit(null, "deleted account \"" + user.getName() + "\" via RESTful API", oldAuditContent, null);
 
     	return Response.ok().build();
@@ -639,6 +662,7 @@ public class UserResource {
 
 	public static class UserData implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 		
 		@Api(order=5, description="ID of the user")
@@ -720,9 +744,33 @@ public class UserResource {
 
 	}
 
+	public static class UserDetailData extends UserData {
+
+		@Serial
+		private static final long serialVersionUID = 1L;
+
+		@Api(order=500, exampleProvider="getAuthenticationSourcesExample",
+				description="Configured sign-in sources for an enabled ordinary user. "
+						+ "INTERNAL indicates a local password. EXTERNAL:<name> identifies the configured "
+						+ "external password authenticator when there is no local password. "
+						+ "SSO:<name> identifies a linked SSO provider. Empty when no source applies.")
+		private List<String> authenticationSources = new ArrayList<>();
+
+		@SuppressWarnings("unused")
+		private static List<String> getAuthenticationSourcesExample() {
+			return List.of("INTERNAL", "SSO:Company SSO");
+		}
+
+		public List<String> getAuthenticationSources() {
+			return authenticationSources;
+		}
+
+	}
+
 	@EntityCreate(User.class)
 	public static class UserCreateData implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 		
 		@Api(order=50, exampleProvider = "getTypeExample", description="Specify account type")
@@ -822,6 +870,7 @@ public class UserResource {
 
 	public static class UserUpdateData implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 		
 		@Api(order=100, description="Login name of the user")
@@ -873,6 +922,7 @@ public class UserResource {
 	
 	public static class QueriesAndWatches implements Serializable {
 		
+		@Serial
 		private static final long serialVersionUID = 1L;
 		
 		ArrayList<NamedProjectQuery> projectQueries;

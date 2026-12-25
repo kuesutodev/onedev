@@ -1,18 +1,18 @@
 # GSG OneDev fork: upstream ledger and implementation review
 
-## Reconciliation identity (2026-10-15)
+## Reconciliation identity (2026-12-25)
 
 - Branch: `feat/web3-login`.
-- Fork before merge: `ff7ef36221d4629e631a6d7d3a88ed964cbc143f`.
-- Previous upstream commit / peeled `v14.1.9`:
-  `61fbd20725277762a49054b6f54db8f02a1c2d70`.
-- Selected latest stable release: **v16.9.1**, published 2026-10-15, discovered through
-  <https://api.github.com/repos/theonedev/onedev/releases/latest>.
-- Target **commit** / peeled `v16.9.1`: `c39ab0606823bbb3b93bd8e797288b4f12e13b01`.
-- Annotated tag object: `2c6f0a36b2a0758d12b15ac0f84e771b5be8c481`. A tag object is not the
-  commit hash; use `git rev-parse 'v16.9.1^{commit}'` or `'MERGE_HEAD^{commit}'` to compare commits.
-- Integration: `git merge --no-commit --no-ff v16.9.1`, committed as `db2e7e9ffe`.
-  The merge commit retains upstream history and all eight original fork commits.
+- Fork before merge: `e49314b2965cf1a0aece3080eae1c593731f4319` (previously anchored on `v16.9.1` / `db2e7e9ffe`).
+- Previous upstream commit / peeled `v16.9.1`:
+  `c39ab0606823bbb3b93bd8e797288b4f12e13b01`.
+- Selected latest stable release: **v17.2.13** (matching `upstream/main`).
+- Target **commit** / peeled `v17.2.13`: `63a129e6d42d9a8b704b0ef91b955848622bfbc0`.
+- Annotated tag object: `a7d821dde91890921e2e9a1eb54cc44feb23d2dd`. A tag object is not the
+  commit hash; use `git rev-parse 'v17.2.13^{commit}'` or `'MERGE_HEAD^{commit}'` to compare commits.
+- Integration: `git merge --no-commit --no-ff v17.2.13`. Review state is an **uncommitted pending merge**
+  (not compiled per `.cursor/rules/no-mvn-compile.mdc`).
+  The pending merge retains upstream history and all custom fork commits.
 
 The owner selected preservation of fork features, identities, and configuration, with upstream
 migrations/incompatibilities accepted. This is source/package qualification, not production upgrade
@@ -23,16 +23,16 @@ acceptance. The separate `archive-backup-restore-plan.md` remains future-work in
 Paths below are relative to the repository. Java core paths are under
 `server-core/src/main/java/io/onedev/server/`.
 
-| Fork commits | Contract and locations | v16.9.1 disposition |
+| Fork commits | Contract and locations | v17.2.13 disposition |
 | --- | --- | --- |
-| `9aa24f7dce`, `8a49ccdeec`, `9e5e6982ed` | `server-plugin/server-plugin-sso-evm/`: EIP-191/SIWE EOA signatures, checksummed wallet subject, connector configuration and signing pages | Retained; Jakarta imports and reactor parent migrated. No contract-wallet/EIP-1271 claim. |
-| `07b003f2ec` | `server-plugin/server-plugin-sso-solana/`: Ed25519/SIWS, case-sensitive Base58 public keys, signing pages | Retained; Jakarta migration and upstream-managed BouncyCastle version. |
-| Wallet commits above | `model/support/administration/sso/`, `service/impl/DefaultSsoAccountService`, `web/page/{security,my/ssoaccounts}`, `web/component/user/ssoaccount` | Preserved provider/subject ownership, explicit linking, and last-admin-wallet safeguard. Adapted upstream logged-in redirect to admit only an explicit matching link request; callback rechecks that identity. Corrected blank redirect handling on that path. |
-| `8a49ccdeec`, `18b8132bde`, `166f53cbd5` | `model/User`, `web/component/user/profile`, social SVGs | Preserved `fullName` (Nickname), `twitterHandle`, `discordName`, `githubUsername`, markup and links. No stored-field renaming. |
-| `1a11cceb51` and earlier branding | `model/support/administration/BrandingSetting`, logo panel, base/login pages, `server-product/system/site/assets/` | Retained GSG defaults, SVG-first dark/light logos and GSG footer within upstream markup. |
-| `9aa24f7dce` product setup | Root/product POMs and `server-product/.../product/Product*Service` | Retained CE profile and single-node implementation; Jakarta/DAO criteria/`ClusterAtomicLong` adaptations. Added required `JobTerminalService` binding. Subscription, audit, AI and terminals remain unavailable/no-op as applicable. |
-| `ff7ef36221` | `data/InstanceArchive*`, `data/RepositoryArchiveMode`, `commandhandler/{BackupArchive,RestoreArchive}`, admin backup page | Retained v1 manifest, SHA-256 framing, full/shallow export and same-version restore; migrated filesystem/Git APIs. |
-| `ff7ef36221` launcher integration | `server-product/wrapper/distribution/bin/`, wrapper importers, `InstanceArchiveRestoreExecutor` | Added archive commands to new Unix/Windows wrapper distribution/import lists and package checks; restore executor uses Bash. |
+| `9aa24f7dce`, `8a49ccdeec`, `9e5e6982ed` | `server-plugin/server-plugin-sso-evm/`: EIP-191/SIWE EOA signatures, checksummed wallet subject, connector configuration and signing pages | Retained; parent version aligned to `17.2.13`. No contract-wallet/EIP-1271 claim. |
+| `07b003f2ec` | `server-plugin/server-plugin-sso-solana/`: Ed25519/SIWS, case-sensitive Base58 public keys, signing pages | Retained; parent version aligned to `17.2.13` and upstream-managed BouncyCastle version. |
+| Wallet commits above, `db2e7e9ffe` | `model/support/administration/sso/`, `service/impl/DefaultSsoAccountService`, `web/page/{security,my/ssoaccounts}`, `web/component/user/ssoaccount` | Retained provider/subject ownership, explicit linking, challenge session binding, password policy, and last-admin-wallet safeguard. Adapted `SsoProcessPage.linkAccount` to adopt upstream's new `TwoFactorAuthenticationChallengePanel` while preserving `SsoAccountHelper.canReconcileEmail` wallet placeholder exclusion. |
+| `8a49ccdeec`, `18b8132bde`, `166f53cbd5` | `model/User`, `web/component/user/profile`, social SVGs | Retained `fullName` (Nickname), `twitterHandle`, `discordName`, `githubUsername`, markup and links. System display name uses upstream `OemUtils.getProductName()`. |
+| `1a11cceb51` and earlier branding | `server-product/system/oem/oem.properties`, `web/component/brandlogo/BrandLogoPanel`, `web/page/base/BasePage`, `web/page/security/LoginPage.html`, `server-product/system/site/assets/` | Adapted default product name `"GSG"` to upstream's new `OemService` (`oem/oem.properties` in `server-product/system/`) so `BrandingSetting` and `BrandingSettingPage` remain upstream-clean (`ProductDisplayNameTest` compatible). Retained GSG login footer and adapted SVG-first dark/light logos and favicons (`siteIcon` + new `darkSiteIcon`) with `BrandingUtils.getLogoUrl` fallback. |
+| `9aa24f7dce`, `db2e7e9ffe`, `v17.2.13` sync | Root/product POMs and `server-product/.../product/Product*Service` | Retained `-Pce` profile and single-node services. Added `ProductPullRequestService` binding in `ProductModule` after upstream `4a62e03e3a` moved `DefaultPullRequestService` out of `server-core` into `server-ee` for stacked PRs. |
+| `ff7ef36221`, `db2e7e9ffe` | `data/InstanceArchive*`, `data/RepositoryArchiveMode`, `commandhandler/{BackupArchive,RestoreArchive}`, admin backup page | Retained v1 manifest, SHA-256 framing, full/shallow export and same-version restore. Review `site/lib` JDBC driver precedence changes introduced in 17.2.12. |
+| `ff7ef36221`, `db2e7e9ffe` launcher integration | `server-product/wrapper/distribution/bin/`, wrapper importers, `InstanceArchiveRestoreExecutor` | Retained `backup-archive` and `restore-archive` in Unix/Windows wrapper distribution and importer command lists across upstream wrapper updates. |
 
 No custom feature was deliberately retired. Upstream `server-ee` remains excluded from this product
 build. Its Git submodule reference follows upstream; checking it out is not required for `-Pce`.
@@ -84,10 +84,43 @@ They are source findings, not claims of demonstrated exploits or production reco
 10. **Resolved backup blocker — missing export directory.** The packaged round trip exposed that
     `exportArchive` passed a nonexistent `db` directory to `DataService.exportData`, which expects its
      caller to create it. The archive manager now creates that directory before export.
-11. **Upstream-owned, excluded from fork-only remediation — MFA on password-based SSO linking.**
-    Upstream `SsoProcessPage.newLinkExistingUserPanel` does not perform the normal TOTP step after
-    password validation. The owner requested fixing only fork-owned findings. This upstream flow is
-    unchanged except that the fork's wallet-only password policy now blocks password authentication.
+11. **Resolved upstream in v17.2.13 — MFA on password-based SSO linking.**
+    Upstream `SsoProcessPage.newLinkExistingUserPanel` now enforces `TwoFactorAuthenticationChallengePanel`
+    before invoking `linkAccount`, and the fork's `linkAccount` adaptation preserves wallet placeholder
+    email exclusion (`SsoAccountHelper.canReconcileEmail`).
+12. **High — `ProductClusterService` binds unauthenticated Hazelcast on `0.0.0.0:5710` with predictable cluster name.**
+    Although single-node (`isClusteringSupported() == false`), `ProductClusterService.start()` leaves
+    Hazelcast bound to all interfaces (`0.0.0.0:<clusterPort>`) with deterministic cluster name
+    `"gsg-onedev-" + clusterPort` (ignoring its generated `UUID` `credential`) and outbound discovery
+    disabled, which still accepts inbound Hazelcast client/member TCP connections if port 5710 is reachable.
+13. **High — Online web archive restore (`DatabaseBackupPage`) enables unsigned `site/lib` JAR / Git hook deployment and unbounded ZIP decompression.**
+    `DatabaseBackupPage` exposes a 10 GB archive upload that runs `Bootstrap.unzip` synchronously via
+    `verifyArchive` without decompression-ratio/entry/total-size limits (zip bomb DoS) and restores
+    unsigned `site/lib` classpath JARs, `site/projects/*/git/hooks`, and same-origin `site/assets` files.
+14. **High — Self-registration (`/signup` / `SignUpPage`) and persistent `rememberMe` cookies bypass `disablePasswordLogin` and wallet allowlists.**
+    When `SecuritySetting.enableSelfRegister` is true, `HidePasswordLoginBehavior` hides `.signup` via CSS
+    only; `SignUpPage` neither checks `SsoAccountHelper.isPasswordAuthenticationDisabled()` nor wallet
+    whitelists and authenticates new accounts directly via `Subject.runAs`. Pre-existing `rememberMe`
+    cookies also populate `SecurityUtils.getAuthUser` in new sessions without hitting `DefaultAuthenticatingService`.
+15. **Medium — External third-party CDN scripts without SRI on wallet signing pages (`unpkg.com`, `bundle.run`).**
+    `EvmSigningPage` loads `https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js` twice without `integrity`,
+    and `SolanaSigningPage.html` loads `https://bundle.run/bs58@4.0.1` without `integrity` on pages with live
+    wallet provider access (`window.ethereum`, `window.solana`).
+16. **Medium — `SiweVerifier` verifies reconstructed `siwe.toMessage()` instead of raw signed bytes and permits non-canonical ECDSA recovery fallback.**
+    Unlike `SiwsVerifier`, `SiweVerifier.verify` hashes `siwe.toMessage()` (dropping `.000Z` fractional
+    zeros emitted by JS `Date.toISOString()` on exact-second timestamps), uses signed `byte v` arithmetic,
+    falls back to `1 - recId`, and omits EIP-2 low-`s` canonical checks. Both `EvmSigningPage` and
+    `SolanaSigningPage` also accept `statement`, `nonce`, and `expiration` from unauthenticated URL query
+    parameters without verifying `statement` against connector configuration.
+17. **Medium — Admin lockout edges via REST API, whitelist mismatch, and `SsoProvider` cascade deletion.**
+    `validateConfiguration()` (used by service/REST saves) does not enforce the `isValid` linked-wallet
+    check; `isValid` does not verify that the admin's linked wallet satisfies an enabled `whitelistedAddresses`
+    list; and deleting an `SsoProvider` cascades `SsoAccount` removal without `DefaultSsoAccountService.delete`'s
+    last-admin-wallet check.
+18. **Low — Unvalidated social profile handles and missing session rotation on direct SSO initiation.**
+    `User` social fields (`twitterHandle`, `discordName`, `githubUsername`) lack `@Pattern` / `@Size`
+    validation before URL concatenation in `UserProfilePanel`, and `SsoProcessPage.afterLogin` does not
+    rotate the session ID when `/~sso/initiate/<provider>` is entered directly without visiting `LoginPage`.
 
 Archive extraction safety, expansion limits, full/shallow Git fidelity, browser wallets, reverse-proxy
 prefix/CSP behavior and live upgrade recovery still require end-to-end qualification. A checksum only
@@ -113,6 +146,12 @@ Between these versions it includes:
 - **16.8.4:** Buildx image/tools/cache operations require explicit executor security opt-in.
 - **16.9:** OneDev Wrapper replaces JSW; supported OS/CPU targets are reduced to Linux/Windows
   amd64/arm64 and Apple Silicon macOS.
+- **16.9.2 / 17.2.0 (security upgrades):** upstream hardened XStream/untrusted deserialization, moved
+  cryptography to `CryptoService`, and migrated `AccessToken` storage to SHA-256 `valueHash`.
+- **17.0.2:** `X-OneDev-Signature` webhook header now carries lowercase hex HMAC-SHA256 of the raw body
+  instead of the raw secret, and custom headers can no longer override it.
+- **17.2.12:** MariaDB Connector/J replaces MySQL Connector/J, and bundled MariaDB/PostgreSQL drivers in
+  `lib/` take precedence over `site/lib/` (review custom JDBC JARs captured in `InstanceArchiveManager`).
 
 ## Repeatable commit-level sync
 
@@ -122,13 +161,13 @@ anchor; do not recreate upstream history with copied files or a squashed patch.
 ```bash
 git status --short
 git fetch --no-recurse-submodules upstream --tags
-git rev-parse 'v16.9.1^{commit}'
-git log --oneline 61fbd20725277762a49054b6f54db8f02a1c2d70..HEAD
-git merge --no-commit --no-ff v16.9.1
+git rev-parse 'v17.2.13^{commit}'
+git log --oneline c39ab0606823bbb3b93bd8e797288b4f12e13b01..HEAD
+git merge --no-commit --no-ff v17.2.13
 # Reconcile this ledger, inspect clean merges, validate, and stage intended resolutions.
 git rev-parse 'MERGE_HEAD^{commit}'
 # After an authorized merge commit:
-git merge-base --is-ancestor c39ab0606823bbb3b93bd8e797288b4f12e13b01 HEAD
+git merge-base --is-ancestor 63a129e6d42d9a8b704b0ef91b955848622bfbc0 HEAD
 ```
 
 The merge command above documents the integration; do not run another merge while this one is pending.

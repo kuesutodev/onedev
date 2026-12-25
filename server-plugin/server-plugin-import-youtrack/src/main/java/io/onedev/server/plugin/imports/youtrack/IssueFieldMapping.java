@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.youtrack;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import io.onedev.server.annotation.Editable;
 @Editable
 public class IssueFieldMapping implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String youTrackIssueField;
@@ -33,7 +35,7 @@ public class IssueFieldMapping implements Serializable {
 		this.youTrackIssueField = youTrackIssueField;
 	}
 
-	@Editable(order=200, name="OneDev Issue Field")
+	@Editable(order=200, name="${productName} Issue Field")
 	@ChoiceProvider("getOneDevIssueFieldChoices")
 	@NotEmpty
 	public String getOneDevIssueField() {

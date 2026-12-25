@@ -2,6 +2,7 @@ package io.onedev.server.web.page.project.workspaces.detail;
 
 import static io.onedev.server.web.translation.Translation._T;
 
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -73,6 +74,7 @@ import io.onedev.server.workspace.WorkspaceService;
 
 public abstract class WorkspaceDetailPage extends ProjectPage {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	public static final String PARAM_WOPKSPACE = "workspace";
@@ -185,7 +187,7 @@ public abstract class WorkspaceDetailPage extends ProjectPage {
 							return new Link<Void>(id) {
 								@Override
 								public void onClick() {
-									var shellId = workspaceService.openShell(getWorkspace(), name, command, null);
+									var shellId = workspaceService.openShell(getWorkspace(), name, command);
 									setResponsePage(WorkspaceTerminalPage.class, WorkspaceTerminalPage.paramsOf(getWorkspace(), shellId));
 								}
 							};
@@ -211,7 +213,7 @@ public abstract class WorkspaceDetailPage extends ProjectPage {
 
 			@Override
 			public void onClick() {
-				var shellId = workspaceService.openShell(getWorkspace(), _T("Terminal"), null, null);
+				var shellId = workspaceService.openShell(getWorkspace(), _T("Terminal"), null);
 				setResponsePage(WorkspaceTerminalPage.class, WorkspaceTerminalPage.paramsOf(getWorkspace(), shellId));
 			}
 
@@ -423,7 +425,7 @@ public abstract class WorkspaceDetailPage extends ProjectPage {
 
 	@Override
 	protected String getPageTitle() {
-		return getWorkspace().getReference().toString(getProject());
+		return "workspace " + getWorkspace().getReference().toString(getProject());
 	}
 
 	public static PageParameters paramsOf(Workspace workspace) {

@@ -31,6 +31,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import org.apache.commons.lang3.SerializationUtils;
+import org.apache.shiro.subject.Subject;
 import org.bouncycastle.openpgp.PGPSecretKeyRing;
 import org.eclipse.jgit.api.CreateBranchCommand;
 import org.eclipse.jgit.api.Git;
@@ -91,6 +92,11 @@ import io.onedev.server.git.GitTask;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.LastCommitsOfChildren;
 import io.onedev.server.git.LastCommitsOfChildren.Value;
+import io.onedev.server.git.ComparisonBase;
+import io.onedev.server.git.PullRequestGit;
+import io.onedev.server.git.PullRequestMergeResult;
+import io.onedev.server.model.support.pullrequest.MergeStrategy;
+import io.onedev.server.xodus.PullRequestInfoService;
 import io.onedev.server.git.Submodule;
 import io.onedev.server.git.command.BlameCommand;
 import io.onedev.server.git.command.GetRawCommitCommand;
@@ -100,12 +106,14 @@ import io.onedev.server.git.command.LogCommand;
 import io.onedev.server.git.command.LogCommit;
 import io.onedev.server.git.command.RevListCommand;
 import io.onedev.server.git.command.RevListOptions;
+import io.onedev.server.git.exception.BlobEditException;
 import io.onedev.server.git.exception.NotTreeException;
 import io.onedev.server.git.exception.ObjectAlreadyExistsException;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.support.code.BranchProtection;
 import io.onedev.server.persistence.SessionService;
 import io.onedev.server.persistence.annotation.Sessional;
+import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.ProjectService;
 import io.onedev.server.service.SettingService;
 
@@ -128,6 +136,9 @@ public class DefaultGitService implements GitService, Serializable {
 	
 	private final ListenerRegistry listenerRegistry;
 	
+	@Inject
+	private PullRequestInfoService pullRequestInfoService;
+
 	@Inject
 	public DefaultGitService(ProjectService projectService, SettingService settingService,
                              SessionService sessionService, ClusterService clusterService,
@@ -186,11 +197,13 @@ public class DefaultGitService implements GitService, Serializable {
 	@Override
 	public void setDefaultBranch(Project project, String defaultBranch) {
 		Long projectId = project.getId();
-		runOnProjectServer(projectId, () -> {
-			GitUtils.setDefaultBranch(getRepository(projectId), defaultBranch);
-			return null;
+		var previousDefaultBranch = runOnProjectServer(projectId, () -> {
+			var repository = getRepository(projectId);
+			var previous = GitUtils.getDefaultBranch(repository);
+			GitUtils.setDefaultBranch(repository, defaultBranch);
+			return previous;
 		});
-		listenerRegistry.post(new DefaultBranchChanged(project, defaultBranch));
+		listenerRegistry.post(new DefaultBranchChanged(project, defaultBranch, previousDefaultBranch));
 	}
 	
 	@Override
@@ -257,8 +270,9 @@ public class DefaultGitService implements GitService, Serializable {
 			
 		});
 		project.cacheObjectId(branchName, commitId);
-		listenerRegistry.post(new RefUpdated(project, 
-				GitUtils.branch2ref(branchName), ObjectId.zeroId(), commitId));
+		String refName = GitUtils.branch2ref(branchName);
+		project.cacheObjectId(refName, commitId);
+		listenerRegistry.post(new RefUpdated(project, refName, ObjectId.zeroId(), commitId));
 		return commitId;
 	}
 
@@ -343,8 +357,8 @@ public class DefaultGitService implements GitService, Serializable {
 				RevTree revTree = revWalk.parseCommit(revId).getTree();
 				String currentPath = path;
 				while (TreeWalk.forPath(repository, currentPath, revTree) == null) {
-					if (path.contains("/")) {
-						currentPath = StringUtils.substringBeforeLast(path, "/");
+					if (currentPath.contains("/")) {
+						currentPath = StringUtils.substringBeforeLast(currentPath, "/");
 					} else {
 						currentPath = null;
 						break;
@@ -499,15 +513,21 @@ public class DefaultGitService implements GitService, Serializable {
 	}
 
 	@Override
-	@Sessional
-	public void pushLfsObjects(Project sourceProject, String sourceRef,
-							   Project targetProject, String targetRef,
-							   ObjectId commitId) {
-		Long targetProjectId = targetProject.getId();
-		Long sourceProjectId = sourceProject.getId();
-		String targetProjectPath = targetProject.getPath();
+	public void copyCommit(Long sourceProjectId, String sourceRef, Long targetProjectId, String lfsBaseRef, ObjectId commitId) {
+		var sourcePath = projectService.findFacadeById(sourceProjectId).getPath();
+		var targetPath = projectService.findFacadeById(targetProjectId).getPath();
+		pushLfsObjects(sourceProjectId, sourceRef, targetProjectId, targetPath, lfsBaseRef, commitId);
+		runOnProjectServer(targetProjectId, () -> {
+			fetch(targetProjectId, sourceProjectId, sourcePath, commitId.name());
+			return null;
+		});
+	}
 
+	private void pushLfsObjects(Long sourceProjectId, String sourceRef, Long targetProjectId,
+			String targetProjectPath, String lfsBaseRef, ObjectId commitId) {
 		runOnProjectServer(sourceProjectId, () -> {
+			if (!projectService.hasLfsObjects(sourceProjectId))
+				return null;
 			String targetActiveServer = projectService.getActiveServer(targetProjectId, true);
 
 			GitUtils.callWithClusterCredential((GitTask<Void>) git -> {
@@ -515,7 +535,7 @@ public class DefaultGitService implements GitService, Serializable {
 				
 				String remoteUrl = clusterService.getServerUrl(targetActiveServer) + "/" + targetProjectPath;						
 				AtomicReference<String> remoteCommitId = new AtomicReference<>(null);
-				git.args("ls-remote", remoteUrl, "HEAD", targetRef);
+				git.args("ls-remote", remoteUrl, "HEAD", lfsBaseRef);
 				git.execute(new LineConsumer() {
 
 					@Override
@@ -558,12 +578,12 @@ public class DefaultGitService implements GitService, Serializable {
 					}).checkReturnCode();
 
 					Repository repository = projectService.getRepository(sourceProjectId);
-					String mergeBaseId = GitUtils.getMergeBase(repository,
-							ObjectId.fromString(remoteCommitId.get()), commitId).name();
+					var mergeBaseId = GitUtils.getMergeBase(repository,
+							ObjectId.fromString(remoteCommitId.get()), commitId);
 
-					if (!mergeBaseId.equals(commitId.name())) {
+					if (!commitId.equals(mergeBaseId)) {
 						String input = String.format("%s %s %s %s\n", sourceRef, commitId.name(),
-								targetRef, remoteCommitId.get());
+								lfsBaseRef, remoteCommitId.get());
 						git.clearArgs();
 						git.addArgs("lfs", "pre-push", remoteUrl, remoteUrl);
 						git.execute(new LineConsumer() {
@@ -610,9 +630,16 @@ public class DefaultGitService implements GitService, Serializable {
 	@Sessional
 	@Override
 	public void updateRef(Project project, String refName, ObjectId newObjectId, ObjectId expectedOldObjectId) {
+		updateRef(project, refName, newObjectId, expectedOldObjectId, null);
+	}
+
+	private void updateRef(Project project, String refName, ObjectId newObjectId,
+			@Nullable ObjectId expectedOldObjectId, @Nullable PersonIdent refLogIdent) {
 		Long projectId = project.getId();
 		runOnProjectServer(projectId, () -> {
 			RefUpdate refUpdate = GitUtils.getRefUpdate(getRepository(projectId), refName);
+			if (refLogIdent != null)
+				refUpdate.setRefLogIdent(refLogIdent);
 			refUpdate.setNewObjectId(newObjectId);
 			refUpdate.setExpectedOldObjectId(expectedOldObjectId);
 			GitUtils.updateRef(refUpdate);
@@ -625,6 +652,23 @@ public class DefaultGitService implements GitService, Serializable {
 				&& (GitUtils.ref2branch(refName) != null || GitUtils.ref2tag(refName) != null)) {
 			listenerRegistry.post(new RefUpdated(project, refName, expectedOldObjectId, newObjectId));
 		}
+	}
+
+	@Override
+	public boolean updateRefsAtomically(Project project, Map<String, ObjectId> expectedTips, Map<String, ObjectId> updates,
+										boolean noWait) {
+		Long projectId = project.getId();
+		if (!runOnProjectServer(projectId,
+				() -> GitUtils.updateRefsAtomically(getRepository(projectId), expectedTips, updates, noWait)))
+			return false;
+		updates.forEach((refName, tip) -> {
+			var commitId = tip.equals(ObjectId.zeroId()) ? null : tip;
+			project.cacheObjectId(refName, commitId);
+			var branch = GitUtils.ref2branch(refName);
+			if (branch != null)
+				project.cacheObjectId(branch, commitId);
+		});
+		return true;
 	}
 
 	@Override
@@ -682,11 +726,48 @@ public class DefaultGitService implements GitService, Serializable {
 
 	@Sessional
 	@Override
-	public ObjectId commit(Project project, BlobEdits blobEdits, String refName, 
-			ObjectId expectedOldCommitId, ObjectId parentCommitId, PersonIdent authorAndCommitter, 
+	public ObjectId commit(Subject subject, Project project, BlobEdits blobEdits, String refName,
+			ObjectId expectedOldCommitId, String commitMessage) {
+		var user = SecurityUtils.getUser(subject);
+		if (user == null || !SecurityUtils.canWriteCode(subject, project))
+			throw new BlobEditException("You do not have permission to write to this branch");
+
+		// Branch creation normally points at an existing commit and skips review and build checks.
+		// Here we are also adding files in a new root commit.
+		if (expectedOldCommitId.equals(ObjectId.zeroId())) {
+			var branch = Preconditions.checkNotNull(GitUtils.ref2branch(refName));
+			var protection = project.getBranchProtection(branch, user);
+			for (var path : blobEdits.getNewBlobs().keySet()) {
+				if (protection.isReviewRequiredForModification(path))
+					throw new BlobEditException("Review required for your change. Please submit pull request instead");
+				if (protection.isBuildRequiredForModification(path))
+					throw new BlobEditException("Build required for your change. Please submit pull request instead");
+			}
+		}
+
+		var author = user.asPerson();
+		var commitId = createCommit(project, blobEdits, expectedOldCommitId, author, commitMessage, false);
+		var errors = projectService.checkBranchUpdate(subject, project, refName, expectedOldCommitId, commitId, Map.of());
+		if (!errors.isEmpty())
+			throw new BlobEditException(String.join(". ", errors));
+		updateRef(project, refName, commitId, expectedOldCommitId, author);
+		return commitId;
+	}
+
+	@Sessional
+	@Override
+	public ObjectId commit(Project project, BlobEdits blobEdits, String refName,
+			ObjectId expectedOldCommitId, ObjectId parentCommitId, PersonIdent authorAndCommitter,
 			String commitMessage, boolean signRequired) {
+		var commitId = createCommit(project, blobEdits, parentCommitId, authorAndCommitter, commitMessage, signRequired);
+		updateRef(project, refName, commitId, expectedOldCommitId, authorAndCommitter);
+		return commitId;
+	}
+
+	private ObjectId createCommit(Project project, BlobEdits blobEdits, ObjectId parentCommitId,
+			PersonIdent authorAndCommitter, String commitMessage, boolean signRequired) {
 		Long projectId = project.getId();
-		ObjectId commitId = runOnProjectServer(projectId, new ClusterTask<>() {
+		return runOnProjectServer(projectId, new ClusterTask<>() {
 
 			private ObjectId insertTree(RevTree revTree, TreeWalk treeWalk, ObjectInserter inserter,
 										String parentPath, Set<String> currentOldPaths, Map<String, BlobContent> currentNewBlobs) {
@@ -850,12 +931,6 @@ public class DefaultGitService implements GitService, Serializable {
 
 					ObjectId commitId = inserter.insert(commit);
 					inserter.flush();
-					RefUpdate ru = repository.updateRef(refName);
-					ru.setRefLogIdent(authorAndCommitter);
-					ru.setNewObjectId(commitId);
-					ru.setExpectedOldObjectId(expectedOldCommitId);
-					GitUtils.updateRef(ru);
-
 					return commitId;
 				} catch (RevisionSyntaxException | IOException e) {
 					throw new RuntimeException(e);
@@ -863,11 +938,6 @@ public class DefaultGitService implements GitService, Serializable {
 			}
 
 		});
-		
-		project.cacheObjectId(refName, commitId);
-		listenerRegistry.post(new RefUpdated(project, refName, expectedOldCommitId, commitId));
-		
-		return commitId;
 	}
 
 	@Override
@@ -995,18 +1065,12 @@ public class DefaultGitService implements GitService, Serializable {
 		Long projectId = project.getId();
 		runOnProjectServer(projectId, () -> {
 			Repository repository = getRepository(projectId);
-			for (String ref: refs) 
-				GitUtils.deleteRef(GitUtils.getRefUpdate(repository, ref));
+			for (String ref: refs) {
+				if (repository.exactRef(ref) != null)
+					GitUtils.deleteRef(GitUtils.getRefUpdate(repository, ref));
+			}
 			return null;
 		});
-	}
-
-	@Override
-	public ObjectId merge(Project project, ObjectId targetCommitId, ObjectId sourceCommitId, boolean squash,
-			PersonIdent committer, PersonIdent author, String commitMessage, boolean useOursOnConflict) {
-		Long projectId = project.getId();
-		return runOnProjectServer(projectId, () -> GitUtils.merge(getRepository(projectId), targetCommitId, sourceCommitId, squash, 
-				committer, author, commitMessage, useOursOnConflict));
 	}
 
 	@Override
@@ -1015,10 +1079,80 @@ public class DefaultGitService implements GitService, Serializable {
 		return runOnProjectServer(projectId, () -> GitUtils.isMergedInto(getRepository(projectId), gitEnvs, base, tip));
 	}
 
+	private record BranchComparison(Map<String, ObjectId> tips, Set<String> outdated) implements Serializable {}
+
 	@Override
-	public ObjectId rebase(Project project, ObjectId source, ObjectId target, PersonIdent committer) {
+	public Set<String> getOutdatedBranches(Project project, Map<String, String> targetsBySource) {
 		Long projectId = project.getId();
-		return runOnProjectServer(projectId, () -> GitUtils.rebase(getRepository(projectId), source, target, committer));
+		var comparison = runOnProjectServer(projectId, () -> {
+			var repository = getRepository(projectId);
+			var branches = new HashSet<>(targetsBySource.keySet());
+			branches.addAll(targetsBySource.values());
+			var tips = new HashMap<String, ObjectId>();
+			for (var branch : branches)
+				tips.put(branch, GitUtils.resolve(repository, GitUtils.branch2ref(branch), false));
+
+			var outdated = new HashSet<String>();
+			try (var revWalk = new RevWalk(repository)) {
+				revWalk.setRetainBody(false);
+				targetsBySource.forEach((source, target) -> {
+					var sourceTip = tips.get(source);
+					var targetTip = tips.get(target);
+					if (sourceTip != null && targetTip != null && !GitUtils.isMergedInto(revWalk, targetTip, sourceTip))
+						outdated.add(source);
+				});
+			}
+			return new BranchComparison(tips, outdated);
+		});
+		comparison.tips().forEach((branch, tip) -> project.cacheObjectId(GitUtils.branch2ref(branch), tip));
+		return comparison.outdated();
+	}
+
+	@Override
+	public ComparisonBase getComparisonBase(Project project, Project sourceProject, ObjectId source, ObjectId target,
+											Collection<ObjectId> recordedTips) {
+		var projectId = project.getId();
+		var sourceId = sourceProject.getId();
+		var sourcePath = sourceProject.getPath();
+		return runOnProjectServer(projectId, () -> {
+			var repository = getRepository(projectId);
+			if (!projectId.equals(sourceId) && !repository.getObjectDatabase().has(source))
+				fetch(projectId, sourceId, sourcePath, source.name());
+			return PullRequestGit.getComparisonBase(repository, source, target, recordedTips,
+					pullRequestInfoService.getComparisonBaseCache(projectId));
+		});
+	}
+
+	@Override
+	public PullRequestMergeResult calculatePullRequestMerge(Project project, MergeStrategy strategy, ComparisonBase base,
+			ObjectId source, ObjectId destination, Collection<ObjectId> excluded, PersonIdent author,
+			PersonIdent committer, String message, boolean sign) {
+		var projectId = project.getId();
+		return runOnProjectServer(projectId, () -> PullRequestGit.merge(getRepository(projectId), strategy, base, source,
+				destination, excluded, author, committer, message, sign ? settingService.getGpgSetting().getSigningKey() : null));
+	}
+
+	@Override
+	public PullRequestMergeResult calculatePullRequestSourceMerge(Project project, ComparisonBase base,
+			ObjectId source, ObjectId target, PersonIdent committer, String message) {
+		var projectId = project.getId();
+		return runOnProjectServer(projectId, () -> PullRequestGit.mergeTargetIntoSource(getRepository(projectId),
+				base, source, target, committer, message));
+	}
+
+	@Override
+	public boolean isPullRequestSourceTreeUpToDate(Project project, ObjectId base, ObjectId source, ObjectId target) {
+		var projectId = project.getId();
+		return runOnProjectServer(projectId, () -> PullRequestGit.isSourceTreeUpToDate(getRepository(projectId),
+				base, source, target));
+	}
+
+	@Override
+	public ObjectId materializeMergePreview(Project project, MergeStrategy strategy, ObjectId preview, ObjectId previewTarget,
+			ObjectId landedTarget, ObjectId source, PersonIdent committer, @Nullable String commitMessage) {
+		var projectId = project.getId();
+		return runOnProjectServer(projectId, () -> PullRequestGit.materializeMergePreview(getRepository(projectId), strategy,
+				preview, previewTarget, landedTarget, source, committer, commitMessage, settingService.getGpgSetting().getSigningKey()));
 	}
 
 	@Override
@@ -1034,25 +1168,25 @@ public class DefaultGitService implements GitService, Serializable {
 				RevCommit endCommit = revWalk.parseCommit(endCommitId);
 				List<RevCommit> commits = RevWalkUtils.find(revWalk, startCommit, endCommit);
 				Collections.reverse(commits);
-				startCommit = endCommit;
+				ObjectId amendedTip = endCommit;
 				for (RevCommit commit: commits) {
 					PersonIdent committer = commit.getCommitterIdent();
-					if (committer.getName().equals(oldCommitterName) || !commit.getParent(0).equals(endCommit)) {
+					if (committer.getName().equals(oldCommitterName) || !commit.getParent(0).equals(amendedTip)) {
 						CommitBuilder commitBuilder = new CommitBuilder();
 						commitBuilder.setAuthor(commit.getAuthorIdent());
-						commitBuilder.setCommitter(committer);
-						commitBuilder.setParentId(startCommit.copy());
+						commitBuilder.setCommitter(newCommitter);
+						commitBuilder.setParentId(amendedTip.copy());
 						commitBuilder.setMessage(commit.getFullMessage());
 						commitBuilder.setTreeId(commit.getTree().getId());
 						if (signingKey != null)
 							GitUtils.sign(commitBuilder, signingKey);
-						startCommit = revWalk.parseCommit(inserter.insert(commitBuilder));
+						amendedTip = inserter.insert(commitBuilder);
 					} else {
-						startCommit = commit;
+						amendedTip = commit;
 					}
 				}
 				inserter.flush();
-				return startCommit.copy();
+				return amendedTip.copy();
 			} catch (Exception e) {
 				throw ExceptionUtils.unchecked(e);
 			}
@@ -1126,14 +1260,23 @@ public class DefaultGitService implements GitService, Serializable {
 	}
 
 	@Override
+	public Collection<String> getChangedFilesAfterMerge(Project project, @Nullable ObjectId oldBase, ObjectId oldHead,
+			@Nullable ObjectId newBase, ObjectId newHead, ObjectId target) {
+		var projectId = project.getId();
+		return runOnProjectServer(projectId, () -> GitUtils.getChangedFilesAfterMerging(
+				getRepository(projectId), oldBase, oldHead, newBase, newHead, target));
+	}
+
+	@Override
 	public ObjectId getMergeBase(Project project1, ObjectId commitId1, Project project2, ObjectId commitId2) {
 		Long projectId1 = project1.getId();
 		Long projectId2 = project2.getId();
 		String projectPath2 = project2.getPath();
 		return runOnProjectServer(projectId1, () -> {
-			if (!projectId1.equals(projectId2))
+			var repository = getRepository(projectId1);
+			if (!projectId1.equals(projectId2) && !repository.getObjectDatabase().has(commitId2))
 				fetch(projectId1, projectId2, projectPath2, commitId2.name());
-			return GitUtils.getMergeBase(getRepository(projectId1), commitId1, commitId2);
+			return GitUtils.getMergeBase(repository, commitId1, commitId2);
 		});
 	}			
 	
@@ -1443,7 +1586,7 @@ public class DefaultGitService implements GitService, Serializable {
 												  ObjectId oldId, ObjectId newId,
 												  Map<String, String> envs) {
 		Long projectId = project.getId();
-		if (protection.getMaxCommitMessageLineLength() != null || protection.getCommitMessageChecker() != null) {
+		if (protection.hasCommitMessageRules()) {
 			return runOnProjectServer(projectId, () -> {
 				Map<ObjectId, String> commitMessages = new LinkedHashMap<>();
 				Set<ObjectId> mergeCommits = new HashSet<>();

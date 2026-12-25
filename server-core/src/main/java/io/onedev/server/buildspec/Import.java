@@ -2,6 +2,7 @@ package io.onedev.server.buildspec;
 
 import static io.onedev.server.web.translation.Translation._T;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ import io.onedev.server.web.util.WicketUtils;
 @ClassValidating
 public class Import implements Serializable, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private static final Logger logger = LoggerFactory.getLogger(Import.class);
@@ -131,7 +133,7 @@ public class Import implements Serializable, Validatable {
 			return new ArrayList<>();
 	}
 
-	@Editable(order=500, description="Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> to be used as access token to import build spec " +
+	@Editable(order=500, description="Specify a <a href='${docsite}/tutorials/cicd/job-secrets' target='_blank'>job secret</a> to be used as access token to import build spec " +
 			"from above project if its code is not publicly accessible")
 	@ChoiceProvider("getAccessTokenSecretChoices")
 	@Nullable
@@ -207,7 +209,7 @@ public class Import implements Serializable, Validatable {
 				try {
 					Validator validator = OneDev.getInstance(Validator.class);
 					BuildSpec buildSpec = getBuildSpec();
-					JobAuthorizationContext.push(new JobAuthorizationContext(getProject(), getCommit(), null));
+					JobAuthorizationContext.push(new JobAuthorizationContext(getProject(), getCommit()));
 					try {
 						for (int i = 0; i < buildSpec.getImports().size(); i++) {
 							Import aImport = buildSpec.getImports().get(i);

@@ -1,5 +1,7 @@
 package io.onedev.server.model.support.workspace.spec.shell;
 
+import java.io.Serial;
+
 import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.k8shelper.PowerShellFacility;
@@ -11,6 +13,7 @@ import io.onedev.server.annotation.Interpolative;
 @Editable(order=300, name="PowerShell")
 public class PowerShell extends WorkspaceShell {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private String powershell = "powershell.exe";
@@ -58,26 +61,20 @@ public class PowerShell extends WorkspaceShell {
 	}
 
 	@Override
-	public String decorateRunPromptCommand(String command, String systemPrompt, String userPrompt,
-										   String successMarker, String failureMarker) {
+	public String createTaskCommands(String command, String systemPrompt, String userPrompt) {
 		return "$env:TASK_SYSTEM_PROMPT = " + quote(systemPrompt) + "\n"
 				+ "$env:TASK_USER_PROMPT = " + quote(userPrompt) + "\n"
 				+ "$env:TASK_PROMPT = " + quote(getCombinedTaskPrompt(systemPrompt, userPrompt)) + "\n"
-				+ "$taskSucceeded = $false\n"
 				+ CHECK_TOD_VERSION_COMMAND + "\n"
-				+ "if ($?) { " + command + "; $taskSucceeded = $? }\n"
-				+ "if ($taskSucceeded) { " + printMarker(successMarker)
-				+ " } else { " + printMarker(failureMarker) + " }";
+				+ "if (!$?) { throw 'tod version check failed' }\n"
+				+ command + "\n"
+				+ "if ($?) { exit 0 }\n"
+				+ "if ($LASTEXITCODE) { exit $LASTEXITCODE }\n"
+				+ "exit 1";
 	}
 
-	private String quote(String value) {
+	private static String quote(String value) {
 		return "'" + value.replace("'", "''") + "'";
-	}
-
-	private String printMarker(String marker) {
-		var splitIndex = marker.lastIndexOf('_', marker.length() - 3) + 1;
-		return "Write-Output (" + quote(marker.substring(0, splitIndex))
-				+ " + " + quote(marker.substring(splitIndex)) + ")";
 	}
 
 }

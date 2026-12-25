@@ -3,6 +3,7 @@ package io.onedev.server.web.page.project.builds.detail;
 import static io.onedev.server.ai.ToolUtils.wrapForChat;
 import static io.onedev.server.web.translation.Translation._T;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -178,7 +179,7 @@ public abstract class BuildDetailPage extends ProjectPage
 
 		};
 	
-		if (!getBuild().isValid())
+		if (getBuild().isCommitMissing())
 			throw new RestartResponseException(InvalidBuildPage.class, InvalidBuildPage.paramsOf(getBuild()));
 	}
 	
@@ -305,7 +306,7 @@ public abstract class BuildDetailPage extends ProjectPage
 
 						@Override
 						protected Component newMessageContent(String componentId) {
-							return new Label(componentId, _T("Interactive web shell access to running jobs is an enterprise feature. <a href='https://onedev.io/pricing' target='_blank'>Try free</a> for 30 days")).setEscapeModelStrings(false);
+							return new Label(componentId, _T("Interactive web shell access to running jobs is an enterprise feature. <a href='${website}/pricing' target='_blank'>Try free</a> for 30 days")).setEscapeModelStrings(false);
 						}
 					};
 				}
@@ -384,8 +385,7 @@ public abstract class BuildDetailPage extends ProjectPage
 
 					@Override
 					protected Component newContent(String id, FloatingPanel dropdown) {
-						return new JobListPanel(id, getBuild().getCommitId(),
-								getBuild().getRefName(), promotionsModel.getObject()) {
+						return new JobListPanel(id, getBuild(), promotionsModel.getObject()) {
 
 							@Override
 							protected Project getProject() {
@@ -395,11 +395,6 @@ public abstract class BuildDetailPage extends ProjectPage
 							@Override
 							protected void onRunJob(AjaxRequestTarget target) {
 								dropdown.close();
-							}
-
-							@Override
-							protected PullRequest getPullRequest() {
-								return getBuild().getRequest();
 							}
 
 							@Override
@@ -560,6 +555,7 @@ public abstract class BuildDetailPage extends ProjectPage
 
 				if (SecurityUtils.canAccessLog(getBuild())) {
 					tabs.add(new BuildTab(Model.of(_T("Steps")), BuildStepsPage.class, BuildStepsPage.paramsOf(getBuild())) {
+						@Serial
 						private static final long serialVersionUID = 1L;
 
 						@Override
@@ -753,7 +749,7 @@ public abstract class BuildDetailPage extends ProjectPage
 
 	@Override
 	protected String getPageTitle() {
-		var pageTitle = getBuild().getReference().toString(getProject());
+		var pageTitle = "build " + getBuild().getReference().toString(getProject());
 		if (getBuild().getVersion() != null)
 			pageTitle += " (" + getBuild().getVersion() + ")";
 		return pageTitle;
@@ -761,7 +757,7 @@ public abstract class BuildDetailPage extends ProjectPage
 
 	@Override
 	public JobAuthorizationContext getJobAuthorizationContext() {
-		return new JobAuthorizationContext(getProject(), getBuild().getCommitId(), getBuild().getRequest());
+		return getBuild().getJobAuthorizationContext();
 	}
 
 	@Override

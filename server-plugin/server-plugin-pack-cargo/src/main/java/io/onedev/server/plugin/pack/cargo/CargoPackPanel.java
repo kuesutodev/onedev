@@ -39,16 +39,16 @@ public class CargoPackPanel extends GenericPanel<Pack> {
 				"[registries.onedev]\n" +
 				"index = \"sparse+" + registryUrl + "\"\n" +
 				"credential-provider = \"cargo:token\"")));
-		var registryAuth = new CodeSnippetPanel("registryAuth",
-				Model.of("$ cargo login --registry onedev <onedev_access_token>"));
+		var registryAuth = CodeSnippetPanel.ofCommands("registryAuth",
+				"cargo login --registry onedev <onedev_access_token>");
 		registryAuth.setVisible(!canAccessAnonymously);
 		add(registryAuth);
 		add(new WebMarkupContainer("readPermissionNote").setVisible(!canAccessAnonymously));
-		add(new CodeSnippetPanel("install", Model.of(
-				"$ cargo add " + getPack().getName() + "@" + getPack().getVersion() + " --registry onedev")));
+		add(CodeSnippetPanel.ofCommands("install",
+				"cargo add " + getPack().getName() + "@" + getPack().getVersion() + " --registry onedev"));
 
 		var jobCommands = "" +
-				"# " + _T("Use job token to tell OneDev the build using the package") + "\n" +
+				"# " + _T("Use job token to tell ${productName} the build using the package") + "\n" +
 				"# " + _T("Job secret 'access-token' should be defined in project build setting as an access token with package read permission") + "\n\n" +
 				"mkdir -p $HOME/.cargo\n" +
 				"cat << EOF >> $HOME/.cargo/config.toml\n" +

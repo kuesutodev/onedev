@@ -7,6 +7,7 @@ import static io.onedev.server.security.SecurityUtils.asPrincipals;
 import static io.onedev.server.security.SecurityUtils.asUserPrincipal;
 import static io.onedev.server.security.SecurityUtils.isAdministrator;
 
+import java.io.Serial;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -46,6 +47,7 @@ import com.google.common.base.MoreObjects;
 
 import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
+import io.onedev.server.oem.OemUtils;
 import io.onedev.server.annotation.DependsOn;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Password;
@@ -74,6 +76,7 @@ import io.onedev.server.exception.NotAcceptableException;
 @Editable
 public class User extends AbstractEntity implements AuthenticationInfo {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	public enum Type {ORDINARY, SERVICE, AI};
@@ -149,6 +152,12 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	@OneToMany(mappedBy="owner", cascade=CascadeType.REMOVE)
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 	private Collection<AccessToken> accessTokens = new ArrayList<>();
+
+	@OneToMany(mappedBy="owner", cascade=CascadeType.REMOVE)
+	private Collection<OAuthGrant> oauthGrants = new ArrayList<>();
+
+	@OneToMany(mappedBy="owner", cascade=CascadeType.REMOVE)
+	private Collection<OAuthApplication> oauthApplications = new ArrayList<>();
 	
 	@OneToMany(mappedBy="user", cascade=CascadeType.REMOVE)
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
@@ -252,8 +261,8 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	@OneToMany(mappedBy=PullRequestCommentRevision.PROP_USER, cascade=CascadeType.REMOVE)
 	private Collection<PullRequestCommentRevision> pullRequestCommentRevisions = new ArrayList<>();
 
-	@OneToMany(mappedBy=ReviewedDiff.PROP_USER, cascade=CascadeType.REMOVE)
-	private Collection<ReviewedDiff> reviewedDiffs = new ArrayList<>();
+	@OneToMany(mappedBy=ReviewedFile.PROP_USER, cascade=CascadeType.REMOVE)
+	private Collection<ReviewedFile> reviewedFiles = new ArrayList<>();
 
 	@OneToMany(mappedBy="ai", cascade=CascadeType.REMOVE)
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
@@ -814,7 +823,9 @@ public class User extends AbstractEntity implements AuthenticationInfo {
 	}
 	
 	public String getDisplayName() {
-		if (getFullName() != null)
+		if (isSystem())
+			return OemUtils.getProductName();
+		else if (getFullName() != null)
 			return getFullName();
 		else
 			return getName();

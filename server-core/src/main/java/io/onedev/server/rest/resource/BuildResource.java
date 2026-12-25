@@ -2,10 +2,10 @@ package io.onedev.server.rest.resource;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
+import io.onedev.server.service.IssueService;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.Consumes;
@@ -23,7 +23,6 @@ import jakarta.ws.rs.core.Response;
 import org.apache.commons.lang3.SerializationUtils;
 import org.apache.shiro.authz.UnauthorizedException;
 
-import io.onedev.server.buildspec.param.spec.ParamSpec;
 import io.onedev.server.buildspecmodel.inputspec.SecretInput;
 import io.onedev.server.data.migration.VersionedXmlDoc;
 import io.onedev.server.service.AuditService;
@@ -46,15 +45,14 @@ import io.onedev.server.security.SecurityUtils;
 @Singleton
 public class BuildResource {
 
-	private final BuildService buildService;
-	
-	private final AuditService auditService;
-	
 	@Inject
-	public BuildResource(BuildService buildService, AuditService auditService) {
-		this.buildService = buildService;
-		this.auditService = auditService;
-	}
+	private BuildService buildService;
+
+	@Inject
+	private AuditService auditService;
+
+	@Inject
+	private IssueService issueService;
 
 	@Api(order=100)
 	@Path("/{buildId}")
@@ -85,11 +83,8 @@ public class BuildResource {
 			throw new UnauthorizedException();
     	
     	List<BuildParam> params = SerializationUtils.clone(new ArrayList<>(build.getParams()));
-    	for (Iterator<BuildParam> it = params.iterator(); it.hasNext();) {
-    		BuildParam param = it.next();
-    		if (param.getType().equals(ParamSpec.SECRET))
-    			param.setValue(SecretInput.MASK);
-    	}
+		for (var param: params)
+			param.setValue(param.getMaskedValue());
     	return params;
     }
 	
@@ -120,7 +115,10 @@ public class BuildResource {
 		Build build = buildService.load(buildId);
     	if (!SecurityUtils.canAccessProject(build.getProject())) 
 			throw new UnauthorizedException();
-    	return build.getFixedIssueIds();
+		return build.getFixedIssueIds().stream().filter(it -> {
+			var issue = issueService.get(it);
+			return issue != null && SecurityUtils.canAccessIssue(issue);
+		}).toList();
     }
 	
 	@Api(order=600)

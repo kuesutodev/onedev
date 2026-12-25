@@ -1,5 +1,6 @@
 package io.onedev.server.model;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -20,7 +21,6 @@ import jakarta.validation.constraints.NotNull;
 import org.apache.shiro.authz.Permission;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
-import org.jetbrains.annotations.Nullable;
 
 import com.google.common.collect.Lists;
 
@@ -57,6 +57,7 @@ import io.onedev.server.security.permission.ManageCodeComments;
 import io.onedev.server.security.permission.ManageIssues;
 import io.onedev.server.security.permission.ManageJob;
 import io.onedev.server.security.permission.ManageProject;
+import io.onedev.server.security.permission.MaintainProject;
 import io.onedev.server.security.permission.ManagePullRequests;
 import io.onedev.server.security.permission.ManageWorkspaces;
 import io.onedev.server.security.permission.ReadCode;
@@ -70,7 +71,6 @@ import io.onedev.server.service.LinkSpecService;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.util.EditContext;
 import io.onedev.server.util.facade.RoleFacade;
-import io.onedev.server.util.facade.UserFacade;
 
 /**
  * @author robin
@@ -82,6 +82,7 @@ import io.onedev.server.util.facade.UserFacade;
 @Editable
 public class Role extends AbstractEntity implements BasePermission {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	public static final String PROP_NAME = "name";
@@ -136,6 +137,8 @@ public class Role extends AbstractEntity implements BasePermission {
 	private boolean manageWorkspaces;
 
 	private boolean createWorkspaces;
+
+	private boolean maintenance;
 	
 	@OneToMany(mappedBy="role", cascade=CascadeType.REMOVE)
 	@Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
@@ -419,6 +422,18 @@ public class Role extends AbstractEntity implements BasePermission {
 		this.createWorkspaces = createWorkspaces;
 	}
 
+	@Editable(order=1000, name="Work in Maintenance Mode", description="""
+			Allow to work on a project while in maintenance mode. Permission for each action is still required""")
+	@DependsOn(property="manageProject", value="false")
+	@ShowCondition("isSubscriptionActive")
+	public boolean isMaintenance() {
+		return maintenance;
+	}
+
+	public void setMaintenance(boolean maintenance) {
+		this.maintenance = maintenance;
+	}
+
 	public Collection<BaseAuthorization> getBaseAuthorizations() {
 		return baseAuthorizations;
 	}
@@ -447,6 +462,8 @@ public class Role extends AbstractEntity implements BasePermission {
 	private Collection<BasePermission> getPermissions() {
 		Collection<BasePermission> permissions = Lists.newArrayList(new AccessProject());
 		
+		if (maintenance)
+			permissions.add(new MaintainProject());
 		if (manageProject) 
 			permissions.add(new ManageProject());
 		if (createChildren)
@@ -506,11 +523,6 @@ public class Role extends AbstractEntity implements BasePermission {
 	@SuppressWarnings("unused")
 	private static boolean isSubscriptionActive() {
 		return OneDev.getInstance(SubscriptionService.class).isSubscriptionActive();
-	}
-
-	@Override
-	public boolean isApplicable(@Nullable UserFacade user) {
-		return getPermissions().stream().allMatch(it -> it.isApplicable(user));
 	}
 	
 }

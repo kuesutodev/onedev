@@ -1,14 +1,12 @@
 package io.onedev.server.security;
 
 import static io.onedev.server.security.SecurityUtils.getUser;
+import static java.util.Objects.requireNonNull;
 
 import java.io.ObjectStreamException;
+import java.io.Serial;
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
+import java.util.*;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -26,11 +24,12 @@ import org.apache.wicket.request.cycle.RequestCycle;
 import com.google.common.collect.Lists;
 
 import io.onedev.commons.loader.ManagedSerializedForm;
+import io.onedev.server.SubscriptionService;
 import io.onedev.server.model.Group;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.UserAuthorization;
 import io.onedev.server.persistence.SessionService;
-import io.onedev.server.security.permission.BasePermission;
+import io.onedev.server.security.permission.MaintainProject;
 import io.onedev.server.security.permission.ConfidentialIssuesPermission;
 import io.onedev.server.security.permission.ProjectPermission;
 import io.onedev.server.security.permission.SystemAdministration;
@@ -38,7 +37,6 @@ import io.onedev.server.security.permission.UserAdministration;
 import io.onedev.server.service.IssueAuthorizationService;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.util.Pair;
-import io.onedev.server.util.facade.UserFacade;
 
 @Singleton
 public class DefaultAuthorizingService extends AuthorizingRealm implements AuthorizingService, Serializable {
@@ -51,6 +49,9 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 
 	@Inject
 	private IssueAuthorizationService issueAuthorizationService;
+
+	@Inject
+	private SubscriptionService subscriptionService;
     
     private final MetaDataKey<Map<String, AuthorizationInfo>> AUTHORIZATION_INFOS = new MetaDataKey<>() {};    
 	
@@ -101,24 +102,26 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 			
 			if (!SecurityUtils.isAnonymous(principal) || settingService.getSecuritySetting().isEnableAnonymousAccess()) {
 				permissions.add(p -> {
-					if (p instanceof ProjectPermission) {
-						ProjectPermission projectPermission = (ProjectPermission) p;
-						Project project = projectPermission.getProject();
+					if (p instanceof ProjectPermission projectPermission) {
+                        Project project = projectPermission.getProject();
 						Permission privilege = projectPermission.getPrivilege();
 						do {
 							if (project.isPermittedByLoginUser(privilege))
 								return true;
-							project = project.getSettingsParent();
+							project = project.getParent();
 						} while (project != null);
 					}
 					return false;
 				});
 			}
-			return new Pair<>(UserFacade.of(getUser(user, accessToken)), permissions);
+			return new Pair<>(getUser(user, accessToken) != null, permissions);
 		});
+		boolean hasUser = requireNonNull(result.getLeft());
+		var grants = requireNonNull(result.getRight());
 		
 		return new AuthorizationInfo() {
 			
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -134,12 +137,17 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 			@Override
 			public Collection<Permission> getObjectPermissions() {
 				return Lists.newArrayList(permission -> {
-					if (permission instanceof BasePermission) {
-						BasePermission basePermission = (BasePermission) permission;	
-						if (!basePermission.isApplicable(result.getLeft()))							
+					if (!hasUser && SecurityUtils.requiresUser(permission))
+						return false;
+					if (permission instanceof ProjectPermission projectPermission
+							&& projectPermission.getProject().isMaintenance()
+							&& subscriptionService.isSubscriptionActive()
+							&& projectPermission.isWrite()) {
+						var maintenance = new ProjectPermission(projectPermission.getProject(), new MaintainProject());
+						if (grants.stream().noneMatch(it -> it.implies(maintenance)))
 							return false;
-					} 
-					return result.getRight().stream().anyMatch(it -> it.implies(permission));
+					}
+					return grants.stream().anyMatch(it -> it.implies(permission));
 				});
 			}
 			
@@ -183,7 +191,8 @@ public class DefaultAuthorizingService extends AuthorizingRealm implements Autho
 		throw new UnsupportedOperationException();
 	}
 	
-	public Object writeReplace() throws ObjectStreamException {
+	@Serial
+    public Object writeReplace() throws ObjectStreamException {
 		return new ManagedSerializedForm(AuthorizingService.class);
 	}
 

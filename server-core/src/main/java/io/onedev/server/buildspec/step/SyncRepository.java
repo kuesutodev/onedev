@@ -1,9 +1,7 @@
 package io.onedev.server.buildspec.step;
 
 import java.io.File;
-import java.io.UnsupportedEncodingException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+import java.io.Serial;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -12,26 +10,33 @@ import jakarta.validation.constraints.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
-import com.google.common.base.Preconditions;
+import com.google.common.net.PercentEscaper;
 
 import io.onedev.commons.codeassist.InputSuggestion;
 import io.onedev.commons.utils.FileUtils;
 import io.onedev.commons.utils.StringUtils;
 import io.onedev.commons.utils.command.Commandline;
 import io.onedev.server.annotation.ChoiceProvider;
+import io.onedev.server.annotation.DependsOn;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Interpolative;
 import io.onedev.server.annotation.Multiline;
 import io.onedev.server.buildspec.BuildSpec;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.Project;
+import io.onedev.server.util.UrlUtils;
 
 @Editable
 public abstract class SyncRepository extends ServerSideStep {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
+	private static final PercentEscaper CREDENTIAL_ESCAPER = new PercentEscaper("-._~", false);
+
 	private String remoteUrl;
+
+	private boolean withCredential;
 	
 	private String userName;
 	
@@ -60,9 +65,20 @@ public abstract class SyncRepository extends ServerSideStep {
 	static List<InputSuggestion> suggestVariables(String matchWith) {
 		return BuildSpec.suggestVariables(matchWith, false, false, false);
 	}
+
+	@Editable(order=250, description="Whether or not to use credentials to access remote repository")
+	public boolean isWithCredential() {
+		return withCredential;
+	}
+
+	public void setWithCredential(boolean withCredential) {
+		this.withCredential = withCredential;
+	}
 	
-	@Editable(order=300, description="Optionally specify user name to access remote repository")
+	@Editable(order=300, description="Specify user name to access remote repository")
+	@DependsOn(property="withCredential")
 	@Interpolative(variableSuggester="suggestVariables")
+	@NotEmpty
 	public String getUserName() {
 		return userName;
 	}
@@ -72,7 +88,9 @@ public abstract class SyncRepository extends ServerSideStep {
 	}
 
 	@Editable(order=400, name="Password or Access Token for Remote Repository", 
-			description="Specify a <a href='https://docs.onedev.io/tutorials/cicd/job-secrets' target='_blank'>job secret</a> to be used as password or access token to access remote repository")
+			description="Specify a <a href='${docsite}/tutorials/cicd/job-secrets' target='_blank'>job secret</a> to be used as password or access token to access remote repository")
+	@DependsOn(property="withCredential")
+	@NotEmpty
 	@ChoiceProvider("getSecretChoices")
 	public String getPasswordSecret() {
 		return passwordSecret;
@@ -121,35 +139,18 @@ public abstract class SyncRepository extends ServerSideStep {
 	}
 	
 	public String getRemoteUrlWithCredential(Build build) {
-		String encodedPassword = null;
-		if (getPasswordSecret() != null) {
-			try {
-				String password = build.getJobAuthorizationContext().getSecretValue(getPasswordSecret());
-				encodedPassword = URLEncoder.encode(password, StandardCharsets.UTF_8.name());
-			} catch (UnsupportedEncodingException e) {
-				throw new RuntimeException(e);
-			}
+		// Validate the resolved URL before passing it to Git (OD-2221 and OD-2224).
+		var builder = UrlUtils.newHttpUrlBuilder(getRemoteUrl());
+		if (isWithCredential()) {
+			// Encode the fields separately to preserve colons in usernames.
+			String encodedUserName = CREDENTIAL_ESCAPER.escape(getUserName());
+			String password = build.getJobAuthorizationContext().getSecretValue(getPasswordSecret());
+			String encodedPassword = CREDENTIAL_ESCAPER.escape(password);
+			String hostAndPath = StringUtils.substringAfter(builder.setUserInfo(null).toString(), "://");
+			return builder.getScheme() + "://" + encodedUserName + ":" + encodedPassword + "@" + hostAndPath;
+		} else {
+			return builder.toString();
 		}
-
-		String protocol = StringUtils.substringBefore(getRemoteUrl(), "//");
-
-		// Fix OD-2221 and OD-2224
-		Preconditions.checkState(protocol.equals("http:") || protocol.equals("https:"));
-
-		String hostAndPath = StringUtils.substringAfter(getRemoteUrl(), "//");
-		
-		String remoteUrlWithCredentials = protocol + "//";
-		
-		if (getUserName() != null && encodedPassword != null)
-			remoteUrlWithCredentials += getUserName() + ":" + encodedPassword + "@" + hostAndPath;
-		else if (getUserName() != null)
-			remoteUrlWithCredentials += getUserName() + "@" + hostAndPath;
-		else if (encodedPassword != null)
-			remoteUrlWithCredentials += encodedPassword + "@" + hostAndPath;
-		else
-			remoteUrlWithCredentials += hostAndPath;
-		
-		return remoteUrlWithCredentials;
 	}
 	
 	/**

@@ -45,8 +45,8 @@ public abstract class CreateWorkspaceLink extends AjaxLink<Void> {
 
 	@Override
 	public void onClick(AjaxRequestTarget target) {
-		var workspace = workspaceService.create(SecurityUtils.getUser(), getProject(), getIssue(),
-				getPullRequest(), getCommitId(), getBranch(), getSpec().getName(), false);
+		var workspace = workspaceService.create(SecurityUtils.getUser(), getProject(),
+				getIssue(), getPullRequest(), getCommitId(), getBranch(), getSpec().getName());
 		setResponsePage(WorkspaceDefaultPage.class, WorkspaceDefaultPage.paramsOf(workspace));
 	}
 

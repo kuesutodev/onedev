@@ -3,7 +3,9 @@ package io.onedev.server.git;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.eclipse.jgit.lib.Constants.R_HEADS;
 import static org.eclipse.jgit.lib.Constants.R_TAGS;
+import static org.eclipse.jgit.merge.MergeStrategy.RECURSIVE;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -11,12 +13,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringTokenizer;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -40,6 +42,8 @@ import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.diff.DiffEntry.ChangeType;
 import org.eclipse.jgit.diff.DiffFormatter;
 import org.eclipse.jgit.diff.RawTextComparator;
+import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.errors.AmbiguousObjectException;
 import org.eclipse.jgit.errors.IncorrectObjectTypeException;
 import org.eclipse.jgit.errors.MissingObjectException;
@@ -55,17 +59,15 @@ import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
-import org.eclipse.jgit.merge.MergeStrategy;
-import org.eclipse.jgit.merge.Merger;
 import org.eclipse.jgit.merge.ResolveMerger;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevObject;
 import org.eclipse.jgit.revwalk.RevTree;
 import org.eclipse.jgit.revwalk.RevWalk;
-import org.eclipse.jgit.revwalk.RevWalkUtils;
 import org.eclipse.jgit.revwalk.filter.RevFilter;
 import org.eclipse.jgit.transport.PacketLineOut;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.filter.TreeFilter;
 import org.eclipse.jgit.util.QuotedString;
@@ -455,16 +457,22 @@ public class GitUtils {
 			return new IsAncestorCommand(repository.getDirectory(), base.name(), tip.name(), gitEnvs).run();
 		} else {
 			try (RevWalk revWalk = new RevWalk(repository)) {
-				RevCommit baseCommit;
-				try {
-					baseCommit = revWalk.parseCommit(base);
-				} catch (MissingObjectException e) {
-					return false;
-				}
-				return revWalk.isMergedInto(baseCommit, revWalk.parseCommit(tip));
-			} catch (IOException e) {
-				throw new RuntimeException(e);
+				return isMergedInto(revWalk, base, tip);
 			}
+		}
+	}
+
+	public static boolean isMergedInto(RevWalk revWalk, ObjectId base, ObjectId tip) {
+		try {
+			RevCommit baseCommit;
+			try {
+				baseCommit = revWalk.parseCommit(base);
+			} catch (MissingObjectException e) {
+				return false;
+			}
+			return revWalk.isMergedInto(baseCommit, revWalk.parseCommit(tip));
+		} catch (IOException e) {
+			throw new RuntimeException(e);
 		}
 	}
 
@@ -528,7 +536,7 @@ public class GitUtils {
 		try (RevWalk revWalk = new RevWalk(repository); ObjectInserter inserter = repository.newObjectInserter();) {
 			var revertCommit = revWalk.parseCommit(revertCommitId);
 			revWalk.setRevFilter(RevFilter.NO_MERGES);
-            ResolveMerger merger = (ResolveMerger) MergeStrategy.RECURSIVE.newMerger(repository, true);
+            ResolveMerger merger = (ResolveMerger) RECURSIVE.newMerger(repository, true);
 			merger.setBase(revertCommit);
 			if (merger.merge(targetCommitId, revertCommit.getParent(0))) {
 				CommitBuilder commitBuilder = new CommitBuilder();
@@ -554,7 +562,7 @@ public class GitUtils {
 		try (RevWalk revWalk = new RevWalk(repository); ObjectInserter inserter = repository.newObjectInserter();) {
 			var cherryPickCommit = revWalk.parseCommit(cherryPickCommitId);
 			revWalk.setRevFilter(RevFilter.NO_MERGES);
-            ResolveMerger merger = (ResolveMerger) MergeStrategy.RECURSIVE.newMerger(repository, true);
+            ResolveMerger merger = (ResolveMerger) RECURSIVE.newMerger(repository, true);
 			merger.setBase(cherryPickCommit.getParent(0));
 			if (merger.merge(targetCommitId, cherryPickCommit)) {
 				CommitBuilder commitBuilder = new CommitBuilder();
@@ -574,92 +582,113 @@ public class GitUtils {
 		}
 	}
 
-	@Nullable
-	public static ObjectId rebase(Repository repository, ObjectId source, ObjectId target, PersonIdent committer) {
-		try (RevWalk revWalk = new RevWalk(repository); ObjectInserter inserter = repository.newObjectInserter();) {
-			RevCommit sourceCommit = revWalk.parseCommit(source);
-			RevCommit targetCommit = revWalk.parseCommit(target);
-			revWalk.setRevFilter(RevFilter.NO_MERGES);
-			List<RevCommit> commits = RevWalkUtils.find(revWalk, sourceCommit, targetCommit);
-			Collections.reverse(commits);
-			RevCommit headCommit = targetCommit;
-			for (RevCommit commit : commits) {
-				ResolveMerger merger = (ResolveMerger) MergeStrategy.RECURSIVE.newMerger(repository, true);
-				merger.setBase(commit.getParent(0));
-				if (merger.merge(headCommit, commit)) {
-					if (!headCommit.getTree().getId().equals(merger.getResultTreeId())) {
-						if (!commit.getTree().getId().equals(merger.getResultTreeId())
-								|| !commit.getParent(0).equals(headCommit)) {
-							CommitBuilder commitBuilder = new CommitBuilder();
-							commitBuilder.setAuthor(commit.getAuthorIdent());
-							commitBuilder.setCommitter(committer);
-							commitBuilder.setParentId(headCommit);
-							commitBuilder.setMessage(commit.getFullMessage());
-							commitBuilder.setTreeId(merger.getResultTreeId());
-							headCommit = revWalk.parseCommit(inserter.insert(commitBuilder));
-						} else {
-							headCommit = commit;
-						}
-					}
-				} else {
-					return null;
-				}
-			}
-			inserter.flush();
-			return headCommit.copy();
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
-	@Nullable
-	public static ObjectId merge(Repository repository, ObjectId targetCommitId, ObjectId sourceCommitId,
-								 boolean squash, PersonIdent committer, PersonIdent author, String commitMessage,
-								 boolean useOursOnConflict) {
-		try (RevWalk revWalk = new RevWalk(repository); ObjectInserter inserter = repository.newObjectInserter();) {
-			RevCommit sourceCommit = revWalk.parseCommit(sourceCommitId);
-			RevCommit targetCommit = revWalk.parseCommit(targetCommitId);
-			Merger merger;
-			if (useOursOnConflict)
-				merger = MergeStrategy.OURS.newMerger(repository, true);
-			else
-				merger = MergeStrategy.RECURSIVE.newMerger(repository, true);
-			if (merger.merge(targetCommit, sourceCommit)) {
-				CommitBuilder mergedCommit = new CommitBuilder();
-				mergedCommit.setAuthor(author);
-				mergedCommit.setCommitter(committer);
-				if (squash)
-					mergedCommit.setParentId(targetCommit);
-				else
-					mergedCommit.setParentIds(targetCommit, sourceCommit);
-				mergedCommit.setMessage(commitMessage);
-				mergedCommit.setTreeId(merger.getResultTreeId());
-				ObjectId mergedCommitId = inserter.insert(mergedCommit);
-				inserter.flush();
-				return mergedCommitId;
-			} else {
-				return null;
-			}
-		} catch (IOException e) {
-			throw new RuntimeException(e);
-		}
-	}
-
 	public static Collection<String> getChangedFiles(Repository repository, ObjectId oldCommitId,
 													 ObjectId newCommitId) {
+		try (RevWalk revWalk = new RevWalk(repository)) {
+			var oldTree = oldCommitId.equals(ObjectId.zeroId()) ? null : revWalk.parseCommit(oldCommitId).getTree();
+			return getChangedFilesBetweenTrees(repository, oldTree, revWalk.parseCommit(newCommitId).getTree());
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	public static Collection<String> getChangedFilesAfterMerging(Repository repository, @Nullable ObjectId oldBase,
+			ObjectId oldHead, @Nullable ObjectId newBase, ObjectId newHead, ObjectId target) {
+		try (var inserter = repository.newObjectInserter(); var walk = new RevWalk(repository)) {
+			var oldCommit = walk.parseCommit(oldHead);
+			var newCommit = walk.parseCommit(newHead);
+			var conflicts = new HashSet<String>();
+			var oldTree = mergeTree(repository, inserter, oldBase, target, oldCommit, oldCommit, conflicts);
+			var latestConflicts = new HashSet<String>();
+			var newTree = mergeTree(repository, inserter, newBase, target, newCommit, newCommit, latestConflicts);
+			conflicts.addAll(latestConflicts);
+			inserter.flush();
+			var changed = getChangedFilesBetweenTrees(repository, oldTree, newTree);
+			if (!conflicts.isEmpty()) {
+				changed.removeIf(path -> isConflicted(path, conflicts));
+				for (var path : getChangedFilesBetweenTrees(repository, oldCommit.getTree(), newCommit.getTree())) {
+					if (isConflicted(path, conflicts))
+						changed.add(path);
+				}
+			}
+			return changed;
+		} catch (IOException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static boolean isConflicted(String path, Set<String> conflicts) {
+		while (!conflicts.contains(path)) {
+			int slash = path.lastIndexOf('/');
+			if (slash < 0)
+				return false;
+			path = path.substring(0, slash);
+		}
+		return true;
+	}
+
+	static ObjectId mergeTree(Repository repository, ObjectInserter inserter, @Nullable ObjectId base,
+			ObjectId first, ObjectId second, RevCommit preferred, Set<String> conflicts) throws IOException {
+		var merger = (ResolveMerger) RECURSIVE.newMerger(repository, true);
+		merger.setObjectInserter(inserter);
+		if (base != null)
+			merger.setBase(base);
+		var index = DirCache.newInCore();
+		merger.setDirCache(index);
+		if (merger.merge(false, first, second) && conflicts.isEmpty())
+			return merger.getResultTreeId();
+		if (merger.failed())
+			throw new IllegalStateException("Unable to merge " + second.name() + ": " + merger.getFailingPaths());
+
+		conflicts.addAll(merger.getUnmergedPaths());
+		for (int i = 0; i < index.getEntryCount(); i = index.nextEntry(i)) {
+			var entry = index.getEntry(i);
+			if (entry.getStage() != DirCacheEntry.STAGE_0)
+				conflicts.add(entry.getPathString());
+		}
+		var builder = index.builder();
+		for (int i = 0; i < index.getEntryCount(); i = index.nextEntry(i)) {
+			var entry = index.getEntry(i);
+			if (entry.getStage() == DirCacheEntry.STAGE_0 && !isConflicted(entry.getPathString(), conflicts))
+				builder.add(entry);
+		}
+		// Copy whole entries, including subtrees, from the preferred tree. Missing entries stay deleted.
+		try (var treeWalk = new TreeWalk(repository)) {
+			treeWalk.addTree(preferred.getTree());
+			while (treeWalk.next()) {
+				if (conflicts.contains(treeWalk.getPathString())) {
+					var path = treeWalk.getRawPath();
+					if (treeWalk.isSubtree()) {
+						builder.addTree(path, DirCacheEntry.STAGE_0, treeWalk.getObjectReader(), treeWalk.getObjectId(0));
+					} else {
+						var entry = new DirCacheEntry(path);
+						entry.setFileMode(treeWalk.getFileMode(0));
+						entry.setObjectId(treeWalk.getObjectId(0));
+						builder.add(entry);
+					}
+				} else if (treeWalk.isSubtree()) {
+					treeWalk.enterSubtree();
+				}
+			}
+		}
+		builder.finish();
+		return index.writeTree(inserter);
+	}
+
+	static Collection<String> getChangedFilesBetweenTrees(Repository repository, @Nullable ObjectId oldTreeId,
+			ObjectId newTreeId) throws IOException {
 		Collection<String> changedFiles = new HashSet<>();
-		try (RevWalk revWalk = new RevWalk(repository); TreeWalk treeWalk = new TreeWalk(repository)) {
+		try (TreeWalk treeWalk = new TreeWalk(repository)) {
 			treeWalk.setFilter(TreeFilter.ANY_DIFF);
 			treeWalk.setRecursive(true);
-			RevCommit oldCommit = revWalk.parseCommit(oldCommitId);
-			RevCommit newCommit = revWalk.parseCommit(newCommitId);
-			treeWalk.addTree(oldCommit.getTree());
-			treeWalk.addTree(newCommit.getTree());
+			if (oldTreeId != null)
+				treeWalk.addTree(oldTreeId);
+			else
+				treeWalk.addTree(new EmptyTreeIterator());
+			treeWalk.addTree(newTreeId);
 			while (treeWalk.next()) {
 				changedFiles.add(treeWalk.getPathString());
 			}
-		} catch (IOException e) {
-			throw new RuntimeException(e);
 		}
 		return changedFiles;
 	}
@@ -689,6 +718,56 @@ public class GitUtils {
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
+	}
+
+	/**
+	 * Verify all expected ref tips and apply updates in a single transaction.
+	 * Refs listed only in {@code expectedTips} are verified without changing them.
+	 */
+	public static boolean updateRefsAtomically(Repository repository, Map<String, ObjectId> expectedTips,
+			Map<String, ObjectId> updates, boolean noWait) {
+		var commands = new StringBuilder();
+		for (var entry : expectedTips.entrySet()) {
+			var ref = entry.getKey();
+			if (!Repository.isValidRefName(ref))
+				throw new IllegalArgumentException("Invalid ref name: " + ref);
+			var oldTip = entry.getValue();
+			var newTip = updates.get(ref);
+			if (newTip == null || newTip.equals(oldTip))
+				commands.append("verify ").append(ref).append(' ').append(oldTip.name()).append('\n');
+			else if (newTip.equals(ObjectId.zeroId()))
+				commands.append("delete ").append(ref).append(' ').append(oldTip.name()).append('\n');
+			else
+				commands.append("update ").append(ref).append(' ').append(newTip.name())
+						.append(' ').append(oldTip.name()).append('\n');
+		}
+		if (!expectedTips.keySet().containsAll(updates.keySet()))
+			throw new IllegalArgumentException("Expected tips are required for all ref updates");
+
+		var git = newGit().workingDir(repository.getDirectory());
+		if (noWait)
+			git.addArgs("-c", "core.filesRefLockTimeout=0");
+		git.addArgs("update-ref", "--stdin");
+		git.envs().put("LC_ALL", "C");
+		var stderr = new ByteArrayOutputStream();
+		var result = git.execute(null, stderr, new ByteArrayInputStream(commands.toString().getBytes(UTF_8)));
+		if (result.getReturnCode() != 0) {
+			var error = stderr.toString(UTF_8).strip();
+			if (error.contains("cannot lock ref")) {
+				if (error.contains("File exists")) {
+					if (noWait)
+						throw new ExplicitException("A branch is busy");
+					return false;
+				}
+				if (error.contains("but expected") || error.contains("reference already exists")
+						|| error.contains("unable to resolve reference"))
+					return false;
+			}
+			result.setErrorMessage(error);
+			result.checkReturnCode();
+		}
+		repository.getRefDatabase().refresh();
+		return true;
 	}
 
 	public static void deleteRef(RefUpdate refUpdate) {
@@ -806,6 +885,10 @@ public class GitUtils {
 				
 			}).checkReturnCode();
 			
+			// Restrict Git LFS to our trusted config. In bare repositories, GIT_CONFIG also
+			// prevents its "git config --blob HEAD:.lfsconfig" from reading repository content.
+			git.envs().put("GIT_CONFIG", new File(homeDir, ".gitconfig").getAbsolutePath());
+
 			return task.call(git);
 		} catch (IOException e) {
 			throw new RuntimeException(e);

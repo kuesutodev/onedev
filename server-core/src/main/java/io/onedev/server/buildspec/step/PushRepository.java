@@ -2,11 +2,14 @@ package io.onedev.server.buildspec.step;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
+
+import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.commons.bootstrap.SecretMasker;
 import io.onedev.commons.utils.FileUtils;
@@ -15,7 +18,9 @@ import io.onedev.commons.utils.command.Commandline;
 import io.onedev.commons.utils.command.LineConsumer;
 import io.onedev.k8shelper.ServerStepResult;
 import io.onedev.server.OneDev;
+import io.onedev.server.annotation.ChoiceProvider;
 import io.onedev.server.annotation.Editable;
+import io.onedev.server.annotation.Interpolative;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.model.Project;
 import io.onedev.server.persistence.SessionService;
@@ -26,7 +31,14 @@ import io.onedev.server.service.ProjectService;
 		description="This step pushes current commit to same ref on remote")
 public class PushRepository extends SyncRepository {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
+
+	@Editable
+	@Override
+	public boolean isWithCredential() {
+		return true;
+	}
 
 	@Override
 	public ServerStepResult run(Long buildId, File inputDir, TaskLogger logger) {

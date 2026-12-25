@@ -18,9 +18,6 @@ import java.util.Set;
 
 import jakarta.inject.Inject;
 
-import org.apache.commons.codec.binary.Base64;
-import org.apache.commons.lang3.SerializationUtils;
-
 import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
@@ -77,7 +74,6 @@ import io.onedev.server.model.support.code.ConventionalCommitChecker;
 import io.onedev.server.search.commit.PathCriteria;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.SettingService;
-import io.onedev.server.util.CryptoUtils;
 import io.onedev.server.util.FileExtension;
 import io.onedev.server.util.FilenameUtils;
 import io.onedev.server.util.RevisionAndPath;
@@ -90,6 +86,7 @@ import io.onedev.server.web.component.markdown.BlobMarkdownEditor;
 import io.onedev.server.web.component.markdown.BlobSelectionSupport;
 import io.onedev.server.web.component.markdown.BlobUploadSupport;
 import io.onedev.server.web.component.markdown.MarkdownViewer;
+import io.onedev.server.web.component.markdown.MarkdownWidthToggle;
 import io.onedev.server.web.component.menu.MenuItem;
 import io.onedev.server.web.component.menu.MenuLink;
 import io.onedev.server.web.component.modal.ModalLink;
@@ -287,9 +284,7 @@ public class ProjectWikiPage extends ProjectPage {
 							"onedev.server.wiki.init('" + navigation.getMarkupId() + "', "
 							+ navigateBehavior.getCallbackFunction(
 									CallbackParameter.explicit("page"),
-									CallbackParameter.explicit("hash")) + ", '"
-							+ Base64.encodeBase64String(CryptoUtils.encrypt(
-									SerializationUtils.serialize(page))) + "');"));
+									CallbackParameter.explicit("hash")) + ");"));
 			}
 		};
 		view.setVisible(!editing && !creating && !missingHome);
@@ -548,6 +543,8 @@ public class ProjectWikiPage extends ProjectPage {
 		actions.setVisible(!editing && !creating
 				&& (content != null || submodule && wikiProjectId != null && commitId != null));
 
+		actions.add(new MarkdownWidthToggle("fullWidth"));
+
 		actions.add(new MenuLink("add") {
 			@Override
 			protected List<MenuItem> getMenuItems(FloatingPanel dropdown) {
@@ -692,7 +689,7 @@ public class ProjectWikiPage extends ProjectPage {
 	}
 
 	private String outline(String markdown, String pageUrl) {
-		String html = markdown != null ? markdownService.render(markdown) : "";
+		String html = markdown != null ? markdownService.renderRawHtml(markdown) : "";
 		var result = new Element("div");
 		if (!html.isEmpty()) {
 			for (var heading : Jsoup.parseBodyFragment(html).select("h1, h2, h3, h4, h5, h6")) {
@@ -903,7 +900,7 @@ public class ProjectWikiPage extends ProjectPage {
 	private String render(String markdown, String currentPath) {
 		if (markdown == null)
 			return "";
-		String html = markdownService.process(markdownService.render(markdown), getWikiProject(), null, null, false);
+		String html = markdownService.renderHtml(markdown, getWikiProject(), null, null);
 		return new WikiLinkResolver(getProject(), revision, folder, currentPath, returnPage,
 				getWikiProject(), submodule && commitId != null ? commitId.name() : revision, submodule).resolve(html);
 	}

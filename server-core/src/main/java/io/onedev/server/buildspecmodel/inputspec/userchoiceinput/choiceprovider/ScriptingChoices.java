@@ -1,5 +1,6 @@
 package io.onedev.server.buildspecmodel.inputspec.userchoiceinput.choiceprovider;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,6 +22,7 @@ import io.onedev.server.annotation.ScriptChoice;
 @Editable(order=300, name="Evaluate script to get choices")
 public class ScriptingChoices implements ChoiceProvider {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private static final Logger logger = LoggerFactory.getLogger(ScriptingChoices.class);
@@ -28,7 +30,7 @@ public class ScriptingChoices implements ChoiceProvider {
 	private String scriptName;
 
 	@Editable(description="Groovy script to be evaluated. The return value should be a list of user login names to "
-			+ "be used as choices. Check <a href='https://docs.onedev.io/appendix/scripting' target='_blank'>scripting help</a> for details")
+			+ "be used as choices. Check <a href='${docsite}/appendix/scripting' target='_blank'>scripting help</a> for details")
 	@ScriptChoice
 	@OmitName
 	@NotEmpty

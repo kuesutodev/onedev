@@ -1,11 +1,9 @@
 package io.onedev.server.buildspec.job.trigger;
 
 import io.onedev.commons.codeassist.InputSuggestion;
-import io.onedev.server.OneDev;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Patterns;
 import io.onedev.server.buildspec.job.TriggerMatch;
-import io.onedev.server.service.ProjectService;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
@@ -13,14 +11,14 @@ import io.onedev.commons.utils.match.Matcher;
 import io.onedev.commons.utils.match.PathMatcher;
 import io.onedev.server.util.patternset.PatternSet;
 import io.onedev.server.web.util.SuggestionUtils;
-import org.eclipse.jgit.lib.Repository;
 
 import org.jspecify.annotations.Nullable;
-import java.util.Collection;
+import java.io.Serial;
 import java.util.List;
 
 public abstract class PullRequestTrigger extends JobTrigger {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String branches;
@@ -29,7 +27,7 @@ public abstract class PullRequestTrigger extends JobTrigger {
 	
 	@Editable(name="Target Branches", placeholder="Any branch", order=100, description=""
 			+ "Optionally specify space-separated target branches of the pull requests to check. "
-			+ "Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. "
+			+ "Use '**', '*' or '?' for <a href='${docsite}/appendix/path-wildcard' target='_blank'>path wildcard match</a>. "
 			+ "Prefix with '-' to exclude. Leave empty to match all branches")
 	@Patterns(suggester = "suggestBranches", path=true)
 	public String getBranches() {
@@ -47,7 +45,7 @@ public abstract class PullRequestTrigger extends JobTrigger {
 	
 	@Editable(name="Touched Files", order=200, placeholder="Any file", description=""
 			+ "Optionally specify space-separated files to check. "
-			+ "Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. "
+			+ "Use '**', '*' or '?' for <a href='${docsite}/appendix/path-wildcard' target='_blank'>path wildcard match</a>. "
 			+ "Prefix with '-' to exclude. Leave empty to match all files")
 	@Patterns(suggester = "getPathSuggestions", path=true)
 	public String getPaths() {
@@ -65,13 +63,9 @@ public abstract class PullRequestTrigger extends JobTrigger {
 
 	private boolean touchedFile(PullRequest request) {
 		if (getPaths() != null) {
-			Repository repository = OneDev.getInstance(ProjectService.class)
-					.getRepository(request.getTargetProject().getId());
-			Collection<String> changedFiles = GitUtils.getChangedFiles(repository, 
-					request.getBaseCommit(), request.getLatestUpdate().getHeadCommit());
 			PatternSet patternSet = PatternSet.parse(getPaths());
 			Matcher matcher = new PathMatcher();
-			for (String changedFile: changedFiles) {
+			for (String changedFile: request.getChangedFiles()) {
 				if (patternSet.matches(matcher, changedFile))
 					return true;
 			}
@@ -82,13 +76,16 @@ public abstract class PullRequestTrigger extends JobTrigger {
 	}
 	
 	@Nullable
-	protected TriggerMatch triggerMatches(PullRequest request, String submitReason) {
-		String targetBranch = request.getTargetBranch();
-		Matcher matcher = new PathMatcher();
-		if ((branches == null || PatternSet.parse(branches).matches(matcher, targetBranch)) 
-				&& touchedFile(request)) {
-			
-			return new TriggerMatch(request.getMergeRef(), request, null, getParamMatrix(), 
+	protected TriggerMatch triggerMatches(PullRequest request, String refName, String submitReason) {
+		if (branches != null) {
+			var targetBranch = GitUtils.ref2branch(refName);
+			if (targetBranch == null)
+				targetBranch = request.getEffectiveTargetBranch();
+			if (!PatternSet.parse(branches).matches(new PathMatcher(), targetBranch))
+				return null;
+		}
+		if (touchedFile(request)) {
+			return new TriggerMatch(refName, request, null, getParamMatrix(),
 					getExcludeParamMaps(), submitReason);
 		}
 		return null;

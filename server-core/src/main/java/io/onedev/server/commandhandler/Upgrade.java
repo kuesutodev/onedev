@@ -1,7 +1,7 @@
 package io.onedev.server.commandhandler;
 
+import static io.onedev.server.oem.OemUtils.interpolate;
 import static io.onedev.server.persistence.PersistenceUtils.callWithLock;
-import static io.onedev.server.persistence.PersistenceUtils.newSiteLibClassLoader;
 import static io.onedev.server.persistence.PersistenceUtils.openConnection;
 import static java.lang.Integer.parseInt;
 import static java.lang.String.valueOf;
@@ -9,14 +9,20 @@ import static java.lang.System.lineSeparator;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.commons.io.FileUtils.writeStringToFile;
 import static org.hibernate.cfg.AvailableSettings.DIALECT;
+import static org.hibernate.cfg.AvailableSettings.JAKARTA_JDBC_URL;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.Callable;
@@ -28,6 +34,10 @@ import jakarta.inject.Singleton;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.commons.lang3.math.NumberUtils;
+import org.eclipse.jgit.internal.storage.file.FileRepository;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.RefUpdate;
+import org.eclipse.jgit.lib.Repository;
 import org.joda.time.DateTime;
 import org.joda.time.format.DateTimeFormat;
 import org.slf4j.Logger;
@@ -47,10 +57,14 @@ import io.onedev.server.OneDev;
 import io.onedev.server.data.migration.DataMigrator;
 import io.onedev.server.data.migration.MigrationHelper;
 import io.onedev.server.exception.ExceptionUtils;
+import io.onedev.server.git.GitUtils;
 import io.onedev.server.jetty.MaintenanceProbeServer;
 import io.onedev.server.model.Project;
+import io.onedev.server.model.PullRequest;
+import io.onedev.server.model.PullRequestUpdate;
 import io.onedev.server.persistence.HibernateConfig;
 import io.onedev.server.security.SecurityUtils;
+import io.onedev.server.util.SemanticVersion;
 import io.onedev.server.util.SiteSyncUtils;
 
 @Singleton
@@ -129,6 +143,13 @@ public class Upgrade extends AbstractPlugin {
 			}
 		}
 		Commandline cmdline= new Commandline(System.getProperty("java.home") + "/bin/java");
+		// Older servers discard the fully qualified MySQL dialect and infer MariaDB
+		// from the driver name when they inherit the new environment settings.
+		// Use Hibernate's short name to keep MySQL explicit during the upgrade.
+		if ("org.hibernate.dialect.MySQLDialect".equals(getDialect(upgradeDir))
+				&& (HibernateConfig.MARIADB_DRIVER.equals(System.getenv("hibernate_connection_driver_class"))
+						|| HibernateConfig.MARIADB_DRIVER.equals(System.getenv("jakarta_persistence_jdbc_driver"))))
+			cmdline.envs().put("hibernate_dialect", "MySQL");
 		cmdline.addArgs(
 				"-Xmx" + Runtime.getRuntime().maxMemory()/1024/1024 + "m",
 				"--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
@@ -212,8 +233,8 @@ public class Upgrade extends AbstractPlugin {
 		SecurityUtils.bindAsSystem();
 		
 		if (Bootstrap.command.getArgs().length == 0) {
-			logger.error("Missing upgrade target parameter. Usage: {} <OneDev installation directory>", 
-					Bootstrap.command.getScript());
+			logger.error("Missing upgrade target parameter. Usage: {} <{} installation directory>",
+					Bootstrap.command.getScript(), interpolate("${productName}"));
 			System.exit(1);
 		}
 		
@@ -233,6 +254,7 @@ public class Upgrade extends AbstractPlugin {
 		for (File file: upgradeDir.listFiles()) {
 			if (!file.getName().equals("lost+found") 
 					&& !file.getName().equals("site") 
+					&& !file.getName().equals("oem")
 					&& !file.getName().equals("conf") // conf/trust-certs might be mounted
 					&& !file.getName().startsWith(".")) {
 				isEmpty = false;
@@ -241,9 +263,9 @@ public class Upgrade extends AbstractPlugin {
 		}
 		if (!isEmpty) {
 			if (!new File(upgradeDir, "boot").exists()) {
-				logger.error("Invalid OneDev installation directory: {}, make sure you are specifying the top level "
-						+ "installation directory (it contains sub directories such as \"bin\", \"boot\", \"conf\", etc)", 
-						upgradeDir.getAbsolutePath());
+				logger.error("Invalid {} installation directory: {}, make sure you are specifying the top level "
+						+ "installation directory (it contains sub directories such as \"bin\", \"boot\", \"conf\", etc)",
+						interpolate("${productName}"), upgradeDir.getAbsolutePath());
 				System.exit(1);
 			}
 
@@ -257,21 +279,6 @@ public class Upgrade extends AbstractPlugin {
 				if (OneDev.isServerRunning(upgradeDir)) {
 					logger.error("Please stop server before upgrading");
 					System.exit(1);
-				}
-
-				for (File file : new File(upgradeDir, "lib").listFiles()) {
-					if (file.getName().contains("mariadb") || file.getName().contains("mysql")
-							|| file.getName().contains("ojdbc") || file.getName().contains("postgresql")
-							|| file.getName().contains("sqljdbc")) {
-						try {
-							File destDir = new File(upgradeDir, "site/lib");
-							FileUtils.createDir(destDir);
-							FileUtils.copyFileToDirectory(file, destDir);
-							FileUtils.deletePath(file);
-						} catch (IOException e) {
-							throw new RuntimeException(e);
-						}
-					}
 				}
 
 				File statusDir = new File(upgradeDir, "status");
@@ -297,6 +304,7 @@ public class Upgrade extends AbstractPlugin {
 				}
 				
 				try {
+					var repositoryUpgrades = getRepositoryUpgrades(oldReleaseProps);
 					var callable = new Callable<Void>() {
 						@Override
 						public Void call() {
@@ -311,7 +319,7 @@ public class Upgrade extends AbstractPlugin {
 							if (dbDataVersion != oldAppDataVersion && dbDataVersion != newAppDataVersion) 
 								throw new ExplicitException("Unable to upgrade specified installation as data version of application and database is not the same");
 							if (newAppDataVersion < oldAppDataVersion) 
-								throw new ExplicitException("OneDev program is too old, please use a newer version");
+								throw new ExplicitException(interpolate("${productName} program is too old, please use a newer version"));
 							
 							String timestamp = DateTimeFormat.forPattern(BACKUP_DATETIME_FORMAT).print(new DateTime());
 							File programBackup = new File(upgradeDir, "site/program-backup/" + timestamp);
@@ -420,6 +428,9 @@ public class Upgrade extends AbstractPlugin {
 									logger.info("Copying new program files into {}...", upgradeDir.getAbsolutePath());
 									updateProgramFiles(upgradeDir, oldAppDataVersion);
 								}
+								// Each node upgrades its local repositories against the upgraded database.
+								if (!failed && !repositoryUpgrades.isEmpty())
+									upgradeRepositories(upgradeDir, repositoryUpgrades);
 							} catch (Exception e) {
 								logger.error("Error upgrading " + upgradeDir.getAbsolutePath(), e);
 								failed = true;
@@ -454,8 +465,9 @@ public class Upgrade extends AbstractPlugin {
 								boolean programRestored = false;
 								logger.info("Restoring old program files...");
 								try {
+									FileUtils.deletePath(new File(upgradeDir, "oem"));
 									for (File file : programBackup.listFiles()) {
-										if (!file.getName().equals("site")) 
+										if (!file.getName().equals("site"))
 											restoreProgramFiles(file, new File(upgradeDir, file.getName()));
 									}
 
@@ -501,9 +513,9 @@ public class Upgrade extends AbstractPlugin {
 								StringBuilder errorMessage = new StringBuilder(String.format("!! Failed to upgrade %s", upgradeDir.getAbsolutePath()));
 								if (dbChanged) {
 									if (inDocker)
-										errorMessage.append("\nOneDev is unable to restore old database, please do it manually by first resetting it (delete and create), and then exec into the container to run below command:");
+										errorMessage.append(interpolate("\n${productName} is unable to restore old database, please do it manually by first resetting it (delete and create), and then exec into the container to run below command:"));
 									else
-										errorMessage.append("\nOneDev is unable to restore old database, please do it manually by first resetting it (delete and create), and then running below command:");										
+										errorMessage.append(interpolate("\n${productName} is unable to restore old database, please do it manually by first resetting it (delete and create), and then running below command:"));
 									if (SystemUtils.IS_OS_WINDOWS) 
 										errorMessage.append("\n" + upgradeDir.getAbsolutePath() + File.separator + "bin" + File.separator + "restore-db.bat " + dbBackupFile.getAbsolutePath());
 									else 
@@ -524,8 +536,7 @@ public class Upgrade extends AbstractPlugin {
 					try {
 						var hibernateConfig = new HibernateConfig(upgradeDir);
 						if (!hibernateConfig.isHSQLDialect()) {
-							var classLoader = newSiteLibClassLoader(upgradeDir);
-							try (var conn = openConnection(hibernateConfig, classLoader)) {
+							try (var conn = openConnection(hibernateConfig)) {
 								callWithLock(conn, () -> callable.call());
 							}
 						} else {
@@ -568,6 +579,7 @@ public class Upgrade extends AbstractPlugin {
 			}
 
 			try {
+				FileUtils.deletePath(new File(upgradeDir, "oem"));
 				FileUtils.copyDirectory(Bootstrap.installDir, upgradeDir);
 				FileUtils.cleanDir(new File(upgradeDir, "logs"));
 				restoreExecutables(upgradeDir);
@@ -575,12 +587,136 @@ public class Upgrade extends AbstractPlugin {
 				System.exit(0);
 			} catch (Exception e) {
 				logger.error("!! Error populating " + upgradeDir.getAbsolutePath(), e);
-				FileUtils.cleanDir(upgradeDir);
+				for (var file : upgradeDir.listFiles())
+					FileUtils.deletePath(file);
 				System.exit(1);
 			}
 		}
 	}
 	
+	@FunctionalInterface
+	private interface RepositoryUpgrade {
+		// Return true if the repository changed and needs to be synced to other nodes.
+		boolean apply(Connection connection, long projectId, Repository repository) throws SQLException, IOException;
+	}
+
+	private List<RepositoryUpgrade> getRepositoryUpgrades(Properties oldReleaseProps) throws ParseException {
+		var oldVersion = new SemanticVersion(oldReleaseProps.getProperty("version", "0.0.0"));
+		var upgrades = new ArrayList<RepositoryUpgrade>();
+		// Register upgrades in release order. Each step must be safe to retry.
+		if (new SemanticVersion("17.2.12").isUpdateFor(oldVersion))
+			upgrades.add(this::upgradePullRequestUpdateRefs);
+		return upgrades;
+	}
+
+	private void upgradeRepositories(File upgradeDir, List<RepositoryUpgrade> upgrades) throws SQLException, IOException {
+		var projectsDir = new File(upgradeDir, "site/projects");
+		if (!projectsDir.exists())
+			return;
+
+		logger.info("Upgrading project repositories...");
+		var config = new HibernateConfig(upgradeDir);
+		try (var connection = openConnection(config)) {
+			for (var projectDir : projectsDir.listFiles()) {
+				var gitDir = new File(projectDir, "git");
+				if (!NumberUtils.isDigits(projectDir.getName()) || !GitUtils.isValid(gitDir))
+					continue;
+				var projectId = Long.parseLong(projectDir.getName());
+				try (var repository = new FileRepository(gitDir)) {
+					var changed = false;
+					for (var upgrade : upgrades)
+						changed |= upgrade.apply(connection, projectId, repository);
+					if (changed)
+						SiteSyncUtils.bumpVersions(projectDir, gitDir);
+				}
+			}
+		}
+	}
+
+	private boolean upgradePullRequestUpdateRefs(Connection connection, long projectId, Repository repository)
+			throws SQLException, IOException {
+		resolvePullRequestUpdateTargets(connection, projectId, repository);
+		var sql = """
+				select u.o_id, u.o_headCommitHash, u.o_targetHeadCommitHash
+				from o_PullRequestUpdate u join o_PullRequest p on u.o_request_id = p.o_id
+				where p.o_targetProject_id = ?
+				""";
+		var changed = false;
+		try (var statement = connection.prepareStatement(sql)) {
+			statement.setLong(1, projectId);
+			try (var rows = statement.executeQuery()) {
+				while (rows.next()) {
+					var prefix = PullRequestUpdate.REFS_PREFIX + rows.getLong(1);
+					if (repository.exactRef(prefix) != null) {
+						var result = repository.renameRef(prefix, prefix + "/head").rename();
+						if (result != RefUpdate.Result.RENAMED)
+							throw new IOException("Unable to rename " + prefix + " in " + repository.getDirectory() + ": " + result);
+						changed = true;
+					} else {
+						changed |= addMissingRef(repository, prefix + "/head", rows.getString(2));
+					}
+					changed |= addMissingRef(repository, prefix + "/target", rows.getString(3));
+				}
+			}
+		}
+		return changed;
+	}
+
+	private void resolvePullRequestUpdateTargets(Connection connection, long projectId, Repository repository)
+			throws SQLException, IOException {
+		// Keep the pre-merge target for merged PRs and only replace migration defaults.
+		// Another node may already have resolved the target in the shared database.
+		var sql = """
+				select u.o_id, p.o_targetBranch, u.o_targetHeadCommitHash
+				from o_PullRequestUpdate u join o_PullRequest p on u.o_request_id = p.o_id
+				where p.o_targetProject_id = ?
+				  and (p.o_status <> ? or p.o_PREVIEW_LANDING_COMMIT is null)
+				  and u.o_targetHeadCommitHash = coalesce(p.o_PREVIEW_LANDING_COMMIT, u.o_headCommitHash)
+				""";
+		var tips = new HashMap<String, String>();
+		try (var select = connection.prepareStatement(sql);
+			 var update = connection.prepareStatement("update o_PullRequestUpdate set o_targetHeadCommitHash = ? where o_id = ?")) {
+			select.setLong(1, projectId);
+			select.setInt(2, PullRequest.Status.MERGED.ordinal());
+			int pending = 0;
+			try (var rows = select.executeQuery()) {
+				while (rows.next()) {
+					var branch = rows.getString(2);
+					if (!tips.containsKey(branch)) {
+						var ref = repository.exactRef(GitUtils.branch2ref(branch));
+						tips.put(branch, ref != null ? ref.getObjectId().name() : null);
+					}
+					var tip = tips.get(branch);
+					if (tip != null && !tip.equals(rows.getString(3))) {
+						update.setString(1, tip);
+						update.setLong(2, rows.getLong(1));
+						update.addBatch();
+						if (++pending == 1000) {
+							update.executeBatch();
+							pending = 0;
+						}
+					}
+				}
+			}
+			if (pending != 0)
+				update.executeBatch();
+		}
+	}
+
+	private boolean addMissingRef(Repository repository, String name, String hash) throws IOException {
+		if (repository.exactRef(name) != null)
+			return false;
+		var id = ObjectId.fromString(hash);
+		if (!repository.getObjectDatabase().has(id)) {
+			logger.warn("Unable to create {} in {} as commit {} is missing", name, repository.getDirectory(), hash);
+			return false;
+		}
+		var update = repository.updateRef(name);
+		update.setNewObjectId(id);
+		GitUtils.updateRef(update);
+		return true;
+	}
+
 	private void restoreProgramFiles(File srcFile, File destFile) {
 		if (srcFile.isDirectory()) {
 			if (destFile.isDirectory()) {
@@ -614,6 +750,12 @@ public class Upgrade extends AbstractPlugin {
 	}
 	
 	protected void updateProgramFiles(File upgradeDir, int oldAppDataVersion) {
+		var sourceOemDir = new File(Bootstrap.installDir, "oem");
+		var targetOemDir = new File(upgradeDir, "oem");
+		FileUtils.deletePath(targetOemDir);
+		if (sourceOemDir.exists())
+			cleanAndCopy(sourceOemDir, targetOemDir);
+
 		cleanAndCopy(new File(Bootstrap.installDir, "3rdparty-licenses"), new File(upgradeDir, "3rdparty-licenses"));
 
 		File siteServerScriptFile = new File(upgradeDir, "bin/server.sh");
@@ -1049,6 +1191,8 @@ public class Upgrade extends AbstractPlugin {
 			
 			File hibernatePropsFile = new File(upgradeDir, "conf/hibernate.properties");
 			String hibernateProps = FileUtils.readFileToString(hibernatePropsFile, UTF_8);
+			hibernateProps = migrateHibernateDialects(hibernateProps);
+			hibernateProps = migrateMySQLDriver(hibernateProps);
 			hibernateProps = Strings.CS.replace(hibernateProps, "hibernate.hikari.autoCommit=false", 
 					"hibernate.hikari.autoCommit=true");
 			hibernateProps = Strings.CS.replace(hibernateProps, "javax.persistence.validation.mode",
@@ -1149,6 +1293,11 @@ public class Upgrade extends AbstractPlugin {
 						"<logger name=\"com.hazelcast\" level=\"ERROR\"/>\n\t<logger name=\"io.onedev.server.persistence.HazelcastLocalCacheRegionFactory\" level=\"WARN\"/>");
 			}
 
+			if (!logbackConfig.contains("org.hibernate.orm.deprecation")) {
+				logbackConfig = Strings.CS.replace(logbackConfig, "</configuration>",
+						"\t<logger name=\"org.hibernate.orm.deprecation\" level=\"ERROR\"/>\n</configuration>");
+			}
+
 			writeStringToFile(logbackConfigFile, logbackConfig, UTF_8);
 			
 			FileUtils.copyFile(new File(Bootstrap.installDir, "readme.txt"), new File(upgradeDir, "readme.txt"));
@@ -1198,6 +1347,43 @@ public class Upgrade extends AbstractPlugin {
 		restoreExecutables(upgradeDir);
 	}
 	
+	static String migrateHibernateDialects(String hibernateProps) throws IOException {
+		var properties = new Properties();
+		properties.load(new StringReader(hibernateProps));
+		var dialectMatcher = Pattern.compile("(?m)^(\\h*([#!]\\h*)?hibernate\\.dialect\\h*[=:]\\h*)"
+				+ "org\\.hibernate\\.dialect\\.MySQL5InnoDBDialect(?=\\h*$)").matcher(hibernateProps);
+		var migrated = new StringBuilder();
+		while (dialectMatcher.find()) {
+			var connectionProperties = properties;
+			if (dialectMatcher.group(2) != null) {
+				// Commented examples have their own connection settings, separated by blank lines.
+				var example = hibernateProps.substring(dialectMatcher.start()).split("\\r?\\n[ \\t]*\\r?\\n", 2)[0];
+				connectionProperties = new Properties();
+				var urlMatcher = Pattern.compile("(?m)^\\h*[#!]\\h*((?:hibernate\\.connection|jakarta\\.persistence\\.jdbc)"
+						+ "\\.url\\h*[=:][^\\r\\n]*)$").matcher(example);
+				while (urlMatcher.find())
+					connectionProperties.load(new StringReader(urlMatcher.group(1)));
+			}
+			// Persist the file's configuration, independently of environment overrides.
+			var url = connectionProperties.getProperty(JAKARTA_JDBC_URL,
+					connectionProperties.getProperty("hibernate.connection.url", ""));
+			var dialect = url.startsWith("jdbc:mariadb:")
+					? "org.hibernate.dialect.MariaDBDialect" : "org.hibernate.dialect.MySQLDialect";
+			dialectMatcher.appendReplacement(migrated, Matcher.quoteReplacement(dialectMatcher.group(1) + dialect));
+		}
+		return dialectMatcher.appendTail(migrated).toString();
+	}
+
+	static String migrateMySQLDriver(String hibernateProps) {
+		// Update active settings and commented examples without persisting environment overrides.
+		hibernateProps = hibernateProps.replaceAll(
+				"(?m)^(\\h*[#!]?\\h*(?:hibernate\\.connection\\.driver_class|jakarta\\.persistence\\.jdbc\\.driver)"
+						+ "\\h*[=:]\\h*)com\\.mysql\\.(?:cj\\.)?jdbc\\.Driver(?=\\h*$)", "$1" + HibernateConfig.MARIADB_DRIVER);
+		return Pattern.compile("(?m)^(\\h*[#!]?\\h*(?:hibernate\\.connection|jakarta\\.persistence\\.jdbc)"
+				+ "\\.url\\h*[=:]\\h*)(jdbc:mysql:.*?)(?=\\h*$)").matcher(hibernateProps)
+				.replaceAll(match -> Matcher.quoteReplacement(match.group(1) + HibernateConfig.migrateMySQLUrl(match.group(2))));
+	}
+
 	static String migrateWrapperConf(String wrapperConf) {
 		var mainClassPattern = Pattern.compile(
 				"(?m)^(\\h*wrapper\\.java\\.mainclass\\h*=\\h*)([\\w.]+\\.WrapperSimpleApp)(\\h*(?:#.*)?)$");

@@ -45,13 +45,13 @@ import io.onedev.server.exception.BadRequestException;
 import io.onedev.server.exception.ServerNotFoundException;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.GitService;
-import io.onedev.server.job.match.JobMatchContext;
 import io.onedev.server.logging.ServerLogger;
 import io.onedev.server.logging.build.BuildLogService;
 import io.onedev.server.model.*;
 import io.onedev.server.model.Build.Status;
 import io.onedev.server.model.support.administration.DockerAware;
 import io.onedev.server.model.support.administration.jobexecutor.JobExecutor;
+import io.onedev.server.model.support.administration.jobexecutor.SandboxAware;
 import io.onedev.server.model.support.build.StepExecution;
 import io.onedev.server.persistence.SessionService;
 import io.onedev.server.persistence.TransactionService;
@@ -66,6 +66,8 @@ import io.onedev.server.service.*;
 import io.onedev.server.taskschedule.SchedulableTask;
 import io.onedev.server.taskschedule.TaskScheduler;
 import io.onedev.server.terminal.Shell;
+import io.onedev.server.util.ContributingBranchesAware;
+import io.onedev.server.util.ProjectScopedBranch;
 import io.onedev.server.util.ProjectScopedCommit;
 import io.onedev.server.util.ProjectScopedCommitAware;
 import io.onedev.server.util.concurrent.WorkExecutionService;
@@ -104,10 +106,12 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
 
+import static com.google.common.base.Preconditions.checkArgument;
 import static com.google.common.base.Preconditions.checkNotNull;
 import static io.onedev.commons.utils.ExceptionUtils.find;
 import static io.onedev.k8shelper.KubernetesHelper.replacePlaceholders;
 import static io.onedev.server.buildspec.param.ParamUtils.resolveParams;
+import static java.util.Objects.requireNonNull;
 import static org.eclipse.jgit.lib.Constants.R_HEADS;
 
 @Singleton
@@ -231,16 +235,22 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 
 	@Transactional
 	@Override
-	public Build submit(User user, Project project, ObjectId commitId, String jobName, 
-						Map<String, List<String>> paramMap, String refName, 
-						PullRequest request, Issue issue, String reason) {
-		Lock lock = LockUtils.getLock("job-manager: " + project.getId() + "-" + commitId.name());
-		transactionService.mustRunAfterTransaction(lock::unlock);
-
-		JobAuthorizationContext.push(new JobAuthorizationContext(project, commitId, request));
+	public Build submit(User user, Project project, ObjectId commitId, String jobName,
+						Map<String, List<String>> paramMap, String refName,
+						@Nullable PullRequest request, @Nullable Set<ProjectScopedBranch> commitContributingBranches,
+						@Nullable Issue issue, String reason) {
+		if (request != null) {
+			checkArgument(project.equals(request.getTargetProject()), "Pull request builds must run in the target project");
+			checkArgument(commitContributingBranches != null && !commitContributingBranches.isEmpty(),
+					"Pull request builds require recorded contributing branches");
+		}
+		commitContributingBranches = commitContributingBranches != null ? Set.copyOf(commitContributingBranches) : null;
+		JobAuthorizationContext.push(new JobAuthorizationContext(project, commitId, commitContributingBranches));
 		try {
 			// Lock to guarantee uniqueness of build (by project, commit, job and parameters)
+			Lock lock = LockUtils.getLock("job-servie: " + project.getId() + "-" + commitId.name());
 			lock.lockInterruptibly();
+			transactionService.mustRunAfterTransaction(lock::unlock);
 
 			BuildSpec buildSpec = project.getBuildSpec(commitId);
 			if (buildSpec == null) {
@@ -258,7 +268,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 				throw new BadRequestException(errorMessage);
 			}
 
-			return doSubmit(user, project, commitId, jobName, paramMap, refName, request, issue, reason);
+			return doSubmit(user, project, commitId, jobName, paramMap, refName, request, commitContributingBranches, issue, reason);
 		} catch (Throwable t) {
 			throw ExceptionUtils.unchecked(t);
 		} finally {
@@ -268,12 +278,8 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 
 	private Build doSubmit(User user, Project project, ObjectId commitId, String jobName,
 						   Map<String, List<String>> paramMap, String refName, 
-						   @Nullable PullRequest request, @Nullable Issue issue, String reason) {
-		if (request != null) {
-			request.setBuildCommitHash(commitId.name());
-			dao.persist(request);
-		}
-		
+						   @Nullable PullRequest request, @Nullable Set<ProjectScopedBranch> contributingBranches,
+						   @Nullable Issue issue, String reason) {
 		Build build = new Build();
 		build.setProject(project);
 		build.setCommitHash(commitId.name());
@@ -285,11 +291,12 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 		build.setSubmitter(user);
 		build.setRefName(refName);
 		build.setRequest(request);
+		build.setContributingBranches(contributingBranches);
 		build.setIssue(issue);
 
 		ProjectScopedCommit.push(new ProjectScopedCommit(project, commitId));
 		try {
-			ParamUtils.validateParamMap(build.getJob().getParamSpecs(), paramMap);
+			ParamUtils.validateParamMap(requireNonNull(build.getJob()).getParamSpecs(), paramMap);
 		} finally {
 			ProjectScopedCommit.pop();
 		}
@@ -302,7 +309,9 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 
 		Collection<Build> builds = buildService.query(project, commitId, jobName,
 				refName, Optional.ofNullable(request), Optional.ofNullable(issue), 
-				paramMapToQuery);
+				paramMapToQuery).stream()
+				.filter(it -> Objects.equals(it.getContributingBranches(), contributingBranches))
+				.toList();
 
 		if (builds.isEmpty()) {
 			for (Map.Entry<String, List<String>> entry : paramMap.entrySet()) {
@@ -338,7 +347,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 				}
 				for (var dependencyParamMap: dependencyParamMaps) {
 					Build dependencyBuild = doSubmit(user, project, commitId, interpolated.getJobName(), 
-							dependencyParamMap, refName, request, issue, reason);
+							dependencyParamMap, refName, request, contributingBranches, issue, reason);
 					BuildDependence dependence = new BuildDependence();
 					dependence.setDependency(dependencyBuild);
 					dependence.setDependent(build);
@@ -441,31 +450,18 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 	}
 
 	private boolean isApplicable(Build build, JobExecutor executor) {
-		if (!build.getJob().getRequiredServices().isEmpty() && !(executor instanceof DockerAware))
+		var job = requireNonNull(build.getJob());
+		if (job.isExecuteInSandbox() != (executor instanceof SandboxAware))
+			return false;
+		if (!job.getRequiredServices().isEmpty()
+				&& !(executor instanceof DockerAware) && !(executor instanceof SandboxAware))
 			return false;
 			
-		for (var step: build.getJob().getSteps()) {
+		for (var step: job.getSteps()) {
 			if (!step.isApplicable(build, executor)) 
 				return false;
 		}
-		PullRequest request = build.getRequest();
-		if (request != null) {
-			if (request.getSource() != null) {
-				JobMatchContext sourceContext = new JobMatchContext(
-						request.getSourceProject(), request.getSourceBranch(),
-						null, build.getJobName());
-				JobMatchContext targetContext = new JobMatchContext(
-						request.getTargetProject(), request.getTargetBranch(),
-						null, build.getJobName());
-				return executor.isApplicable(sourceContext) && executor.isApplicable(targetContext);
-			} else {
-				return false;
-			}
-		} else {
-			return executor.isApplicable(new JobMatchContext(
-					build.getProject(), null, build.getCommitId(),
-					build.getJobName()));
-		}
+		return build.getJobAuthorizationContext().isExecutorAuthorized(executor, build.getJobName());
 	}
 
 	private JobExecutor getJobExecutor(Build build, @Nullable String jobExecutorName, TaskLogger jobLogger) {
@@ -530,7 +526,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 		Long buildSequence = build.getSubmitSequence();
 		String refName = build.getRefName();
 		ObjectId commitId = ObjectId.fromString(build.getCommitHash());
-		BuildSpec buildSpec = build.getSpec();
+		BuildSpec buildSpec = requireNonNull(build.getSpec());
 
 		List<ServiceFacade> services = new ArrayList<>();
 		List<Action> actions = new ArrayList<>();
@@ -538,13 +534,15 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 
 		Job job;
 		JobExecutor jobExecutor;
+		String sandboxTemplate;
 		String sequentialKey;
 		JobAuthorizationContext.push(build.getJobAuthorizationContext());
 		Build.push(build);
 		try {
-			job = build.getJob();
+			job = requireNonNull(build.getJob());
 			String jobExecutorName = interpolator.interpolate(job.getJobExecutor());
 			jobExecutor = interpolator.interpolateProperties(getJobExecutor(build, jobExecutorName, jobLogger));
+			sandboxTemplate = job.isExecuteInSandbox() ? interpolator.interpolate(job.getSandboxTemplate()) : null;
 			String sequentialGroup = interpolator.interpolate(job.getSequentialGroup());
 			if (sequentialGroup != null)
 				sequentialKey = jobExecutorName + ":" + sequentialGroup;
@@ -567,7 +565,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 			JobAuthorizationContext.pop();
 		}
 
-		JobContext jobContext = new JobContext(jobToken, jobExecutor, projectId, projectPath,
+		JobContext jobContext = new JobContext(jobToken, jobExecutor, sandboxTemplate, projectId, projectPath,
 				projectGitDir, buildId, buildNumber, buildSequence, actions, refName, commitId,
 				services, timeout, build.getSecretMasker());
 		
@@ -747,14 +745,15 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 	@Sessional
 	@Listen
 	public void on(ProjectEvent event) {
-		if (event instanceof ProjectScopedCommitAware && ((ProjectScopedCommitAware) event).getProjectScopedCommit() != null) {
-			ObjectId commitId = ((ProjectScopedCommitAware) event).getProjectScopedCommit().getCommitId();
+		var commit = event instanceof ProjectScopedCommitAware aware ? aware.getProjectScopedCommit() : null;
+		if (commit != null) {
+			ObjectId commitId = commit.getCommitId();
 			if (!commitId.equals(ObjectId.zeroId())) {
-				PullRequest request = null;
+				var contributingBranches = event instanceof ContributingBranchesAware aware
+						? aware.getContributingBranches() : null;
 				if (event instanceof PullRequestEvent)
-					request = ((PullRequestEvent) event).getRequest();
-				JobAuthorizationContext jobAuthorizationContext = new JobAuthorizationContext(event.getProject(), commitId, request);
-				JobAuthorizationContext.push(jobAuthorizationContext);
+					requireNonNull(contributingBranches);
+				JobAuthorizationContext.push(new JobAuthorizationContext(event.getProject(), commitId, contributingBranches));
 				try {
 					BuildSpec buildSpec = event.getProject().getBuildSpec(commitId);
 					if (buildSpec != null) {
@@ -780,7 +779,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
                                     try {
                                         for (var paramMap: paramMaps) {
                                             submit(user, project, commitId, job.getName(), paramMap, match.getRefName(),
-                                                    match.getRequest(), match.getIssue(), match.getReason());
+                                                    match.getRequest(), contributingBranches, match.getIssue(), match.getReason());
                                         }
                                     } catch (Throwable e) {
                                         String message = String.format("Error submitting build (project: %s, commit: %s, job: %s)",
@@ -814,7 +813,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 		if (!doResubmit(user, build, reason))
 			return;
 
-		var job = build.getJob();
+		var job = requireNonNull(build.getJob());
 		var systemUser = userService.getSystem();
 		if (job.isIncludeUpstreamWhenRebuild()) {
 			for (var dependence : build.getDependencies()) {
@@ -900,6 +899,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 			if (jobServer != null) {
 				clusterService.runOnServer(jobServer, new ClusterTask<Void>() {
 
+					@Serial
 					private static final long serialVersionUID = 1L;
 
 					@Override
@@ -942,6 +942,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 
 				return new JobShell(build.getId(), terminal.getSessionId()) {
 
+					@Serial
 					private static final long serialVersionUID = 1L;
 
 					@Override
@@ -1043,14 +1044,14 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 
 	@Listen
 	public void on(SystemStarting event) {
-		var hazelcastInstance = clusterService.getHazelcastInstance();
+		var hazelcastInstance = requireNonNull(clusterService.getHazelcastInstance());
 		jobServers = hazelcastInstance.getMap("jobServers");
 		sequentialKeys = hazelcastInstance.getMap("seqentialKeys");
 		branchSchedules = hazelcastInstance.getReplicatedMap("branchSchedules");
 	}
 	
 	private void cacheBranchSchedules(Project project, String branch, ObjectId commitId) {
-		JobAuthorizationContext.push(new JobAuthorizationContext(project, commitId, null));
+		JobAuthorizationContext.push(new JobAuthorizationContext(project, commitId));
 		try {
 			var schedules = new ArrayList<JobSchedule>();
 			if (!commitId.equals(ObjectId.zeroId())) {
@@ -1372,14 +1373,19 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 		Build.push(build);
 		try {
 			JobVariableInterpolator interpolator = new JobVariableInterpolator(build, build.getParamCombination());
-			if (build.getJob() != null) {
-				for (PostBuildAction action : build.getJob().getPostBuildActions()) {
-					action = interpolator.interpolateProperties(action);
-					if (ActionCondition.parse(build.getJob(), action.getCondition()).matches(build))
-						action.execute(build);
-				}
-			} else {
+			var job = build.getJob();
+			if (job == null)
 				throw new ExplicitException("Job not found");
+			for (PostBuildAction action : job.getPostBuildActions()) {
+				try {
+					var interpolatedAction = interpolator.interpolateProperties(action);
+					if (ActionCondition.parse(job, interpolatedAction.getCondition()).matches(build))
+						interpolatedAction.execute(build);
+				} catch (Throwable e) {
+					String message = String.format("Error processing post build action (project: %s, commit: %s, job: %s, action: %s)",
+							build.getProject().getPath(), build.getCommitHash(), build.getJobName(), action.getDescription());
+					logException(message, e);
+				}
 			}
 		} catch (Throwable e) {
 			String message = String.format("Error processing post build actions (project: %s, commit: %s, job: %s)",
@@ -1509,8 +1515,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 					targetDir = tempDir;
 				}
 
-				String dependencyActiveServer = projectService.getActiveServer(
-						dependency.getProject().getId(), true);
+				String dependencyActiveServer = requireNonNull(projectService.getActiveServer(dependency.getProject().getId(), true));
 				if (dependencyActiveServer.equals(clusterService.getLocalServerAddress())) {
 					LockUtils.read(dependency.getArtifactsLockName(), () -> {
 						File artifactsDir = dependency.getArtifactsDir();
@@ -1554,7 +1559,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 	public ServerStepResult runServerStep(JobContext jobContext, List<Integer> stepPosition,
 											 File inputDir, Map<String, String> placeholderValues,
 											 boolean callByAgent, TaskLogger logger) {
-		String activeServer = projectService.getActiveServer(jobContext.getProjectId(), true);
+		String activeServer = requireNonNull(projectService.getActiveServer(jobContext.getProjectId(), true));
 		if (activeServer.equals(clusterService.getLocalServerAddress())) {
 			Thread thread = Thread.currentThread();
 			Collection<Thread> threads = serverStepThreads.get(jobContext.getJobToken());
@@ -1586,7 +1591,7 @@ public class DefaultJobService implements JobService, Runnable, CodePullAuthoriz
 	
 	private Collection<String> getActiveJobTokens() {
 		var activeJobTokens = new HashSet<String>();
-		for (var value: clusterService.runOnAllServers(jobContexts::keySet).values()) {
+		for (var value: clusterService.runOnAllServers(() -> new HashSet<>(jobContexts.keySet())).values()) {
 			activeJobTokens.addAll(value);
 		}
 		return activeJobTokens;

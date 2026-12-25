@@ -3,6 +3,7 @@ package io.onedev.server.buildspec.step;
 import static io.onedev.commons.utils.FileUtils.hasSymbolLinks;
 
 import java.io.File;
+import java.io.Serial;
 import java.util.List;
 
 import jakarta.validation.constraints.NotEmpty;
@@ -22,6 +23,7 @@ import io.onedev.server.validation.validator.PathValidator;
 @Editable
 public abstract class PublishReportStep extends ServerSideStep {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private String reportName;
@@ -50,7 +52,7 @@ public abstract class PublishReportStep extends ServerSideStep {
 		return PatternSet.parse(getFilePatterns());
 	}
 	
-	@Editable(order=100, description="Specify files relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> to be published. "
+	@Editable(order=100, description="Specify files relative to <a href='${docsite}/concepts#job-workdir'>job working directory</a> to be published. "
 			+ "Use * or ? for pattern match")
 	@Interpolative(variableSuggester="suggestVariables")
 	@Patterns(path=true)

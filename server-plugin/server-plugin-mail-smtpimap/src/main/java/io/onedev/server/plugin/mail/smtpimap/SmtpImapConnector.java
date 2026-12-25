@@ -14,6 +14,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import java.io.Serial;
 import java.util.Collection;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
@@ -21,6 +22,7 @@ import java.util.function.Consumer;
 @Editable(name="SMTP/IMAP", order=100)
 public class SmtpImapConnector implements MailConnector {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private String smtpHost;
@@ -96,7 +98,7 @@ public class SmtpImapConnector implements MailConnector {
 
 	@Editable(order=450, name="Check Incoming Email", description="Enable this to process issue or pull request comments posted via email. "
 			+ "<b class='text-danger'>NOTE:</b> <a href='https://en.wikipedia.org/wiki/Email_address#Subaddressing' target='_blank'>Sub addressing</a> "
-			+ "needs to be enabled for system email address above, as OneDev uses it to track issue and pull request contexts")
+			+ "needs to be enabled for system email address above, as ${productName} uses it to track issue and pull request contexts")
 	public InboxPollSetting getInboxPollSetting() {
 		return inboxPollSetting;
 	}

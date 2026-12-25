@@ -20,6 +20,7 @@ import org.dom4j.io.SAXReader;
 import jakarta.validation.constraints.NotEmpty;
 import java.io.File;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -28,9 +29,10 @@ import java.util.List;
 @Editable(order=10000, group=StepGroup.PUBLISH, name="Google Test Report")
 public class PublishGTestReportStep extends PublishUnitTestReportStep {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
-	@Editable(order=100, description="Specify GoogleTest XML result file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. " +
+	@Editable(order=100, description="Specify GoogleTest XML result file relative to <a href='${docsite}/concepts#job-workdir'>job working directory</a>. " +
 			"This report can be generated with environment variable <tt>GTEST_OUTPUT</tt> when running tests, " +
 			"For instance, <code>export GTEST_OUTPUT=&quot;xml:gtest-result.xml&quot;</code>. " +
 			"Use * or ? for pattern match")

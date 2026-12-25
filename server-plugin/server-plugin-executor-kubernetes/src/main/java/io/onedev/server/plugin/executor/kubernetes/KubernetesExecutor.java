@@ -31,6 +31,7 @@ import static org.apache.commons.codec.binary.Base64.encodeBase64String;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,12 +42,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.SerializationUtils;
 import org.jspecify.annotations.Nullable;
@@ -66,15 +67,11 @@ import io.onedev.commons.utils.StringUtils;
 import io.onedev.commons.utils.TaskLogger;
 import io.onedev.commons.utils.command.Commandline;
 import io.onedev.commons.utils.command.LineConsumer;
-import io.onedev.k8shelper.BuildImageFacade;
 import io.onedev.k8shelper.CommandFacade;
 import io.onedev.k8shelper.CompositeFacade;
 import io.onedev.k8shelper.JobHelper;
 import io.onedev.k8shelper.LeafFacade;
-import io.onedev.k8shelper.PruneBuilderCacheFacade;
 import io.onedev.k8shelper.RegistryLoginFacade;
-import io.onedev.k8shelper.RunContainerFacade;
-import io.onedev.k8shelper.RunImagetoolsFacade;
 import io.onedev.k8shelper.ServiceFacade;
 import io.onedev.k8shelper.SetupCacheFacade;
 import io.onedev.server.OneDev;
@@ -109,6 +106,7 @@ import io.onedev.server.web.util.Testable;
 		+ "settings as job pods need to access it to download source and artifacts")
 public class KubernetesExecutor extends JobExecutor implements KubernetesAware, Testable<TestData> {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	static final int ORDER = 700;
@@ -300,7 +298,7 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 
 	@Editable(name="Path to kubectl", order=27000, group="More Settings", placeholder="Use default", 
 			description="Specify absolute path to the kubectl utility, for instance: <i>/usr/bin/kubectl</i>. "
-			+ "If left empty, OneDev will try to find the utility from system path")
+			+ "If left empty, ${productName} will try to find the utility from system path")
 	public String getKubectlPath() {
 		return kubectlPath;
 	}
@@ -316,6 +314,7 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 		var server = servers.get(RandomUtils.secure().randomInt(0, servers.size()));
 		return clusterService.runOnServer(server, ()-> getJobService().runJob(jobContext, new JobRunnable() {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -395,7 +394,7 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 		try {
 			testCluster(this::newKubectl, namespace, testData.getDockerImage(),
 					IMAGE_REPO + ":" + getVersion(), getServerUrl(), UUID.randomUUID().toString(),
-					getStorageClass(), getStorageSize(), isAlwaysPullImage(), jobLogger);
+					getStorageClass(), getStorageSize(), isAlwaysPullImage(), false, jobLogger);
 		} finally {
 			deleteNamespace(namespace, jobLogger);
 		}
@@ -767,7 +766,7 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 					));
 
 			Map<String, String> cacheMounts = new LinkedHashMap<>();
-			var cacheConfigIndex = new AtomicInteger(1);
+
 			entryFacade.traverse((facade, position) -> {
 				String containerName = getContainerName(position);
 				containerNames.add(containerName);
@@ -775,8 +774,8 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 				if (facade instanceof CommandFacade) {
 					CommandFacade commandFacade = (CommandFacade) facade;
 					if (commandFacade.getImage() == null) {
-						throw new ExplicitException("This step can only be executed by server shell "
-								+ "executor or remote shell executor");
+						throw new ExplicitException("This step can only be executed by server host "
+								+ "executor or remote host executor");
 					}
 
 					stepContainerSpec = newHashMap(
@@ -798,22 +797,14 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 					stepContainerSpec.put("env", envs);
 					var runAs = commandFacade.getRunAs();
 					setupSecurityContext(stepContainerSpec, runAs);
-				} else if (facade instanceof BuildImageFacade) {
-					throw new ExplicitException("This step can only be executed by server docker executor or " +
-							"remote docker executor. Use kaniko step instead to build image in kubernetes cluster");
-				} else if (facade instanceof RunContainerFacade || facade instanceof RunImagetoolsFacade
-						|| facade instanceof PruneBuilderCacheFacade) {
-					throw new ExplicitException("This step can only be executed by server docker executor or " +
-							"remote docker executor");
 				} else {
 					if (facade instanceof SetupCacheFacade) {
 						var setupCacheFacade = (SetupCacheFacade) facade;
 						var cacheProvisioner = new ServerJobCacheProvisioner(
-								setupCacheFacade.getCacheConfig(), cacheConfigIndex.getAndIncrement(), jobContext);
+								setupCacheFacade.getCacheConfig(), jobContext);
 						for (var path: setupCacheFacade.getCacheConfig().getPaths()) {
-							var absolutePathIndex = cacheProvisioner.getAbsolutePathIndexes().get(path);
-							if (absolutePathIndex != null)
-								cacheMounts.put(path, cacheProvisioner.getSubPath(absolutePathIndex));
+							if (FilenameUtils.getPrefixLength(path) > 0)
+								cacheMounts.put(path, cacheProvisioner.getDataPath(path));
 						}
 					}
 					stepContainerSpec = newHashMap(
@@ -1109,11 +1100,12 @@ public class KubernetesExecutor extends JobExecutor implements KubernetesAware, 
 	@Editable(name="Specify a Docker Image to Test Against")
 	public static class TestData implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 
 		private String dockerImage;
 
-		@Editable
+		@Editable(description = "Specify a Docker image to test against. The image must have shell installed")
 		@OmitName
 		@NotEmpty
 		public String getDockerImage() {

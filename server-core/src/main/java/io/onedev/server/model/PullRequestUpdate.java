@@ -1,32 +1,23 @@
 package io.onedev.server.model;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Index;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-
+import jakarta.persistence.*;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
-
-import com.google.common.base.Preconditions;
-import com.google.common.collect.Lists;
-
+import org.jspecify.annotations.Nullable;
 import io.onedev.server.OneDev;
-import io.onedev.server.service.PullRequestService;
+import io.onedev.server.git.ComparisonBase;
 import io.onedev.server.git.service.GitService;
+
+import java.io.Serial;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
 
 @Entity
 @Table(indexes={@Index(columnList="request_id"), @Index(columnList="date")})
 public class PullRequestUpdate extends AbstractEntity {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	public static final String REFS_PREFIX = "refs/updates/";
@@ -37,17 +28,30 @@ public class PullRequestUpdate extends AbstractEntity {
 	
 	@Column(nullable=false)
 	private String headCommitHash;
-	
+
 	@Column(nullable=false)
 	private String targetHeadCommitHash;
-	
+
 	@Column(nullable=false)
 	private Date date = new Date();
-	
-	private transient List<RevCommit> commits;
-	
-	private transient Collection<String> changedFiles;
-	
+
+	private transient ObjectId comparisonTarget;
+
+	private transient ComparisonBase comparisonBase;
+
+	public String getTargetHeadCommitHash() {
+		return targetHeadCommitHash;
+	}
+
+	public void recordTarget(ObjectId tip) {
+		comparisonTarget = null;
+		targetHeadCommitHash = tip.name();
+	}
+
+	public String getTargetHeadRef() {
+		return REFS_PREFIX + Objects.requireNonNull(getId()) + "/target";
+	}
+
 	public PullRequest getRequest() {
 		return request;
 	}
@@ -61,15 +65,8 @@ public class PullRequestUpdate extends AbstractEntity {
 	}
 	
 	public void setHeadCommitHash(String headCommitHash) {
+		comparisonTarget = null;
 		this.headCommitHash = headCommitHash;
-	}
-	
-	public String getTargetHeadCommitHash() {
-		return targetHeadCommitHash;
-	}
-
-	public void setTargetHeadCommitHash(String targetHeadCommitHash) {
-		this.targetHeadCommitHash = targetHeadCommitHash;
 	}
 
 	public Date getDate() {
@@ -81,57 +78,33 @@ public class PullRequestUpdate extends AbstractEntity {
 	}
 
 	public String getHeadRef() {
-		Preconditions.checkNotNull(getId());
-		return REFS_PREFIX + getId();
+		return REFS_PREFIX + Objects.requireNonNull(getId()) + "/head";
 	}
-		
-	public Collection<String> getChangedFiles() {
-		if (changedFiles == null) {
-			ObjectId headCommitId = ObjectId.fromString(getHeadCommitHash());
-			ObjectId comparisonBaseCommitId = getPullRequestService().getComparisonBase(
-					getRequest(), ObjectId.fromString(getBaseCommitHash()), headCommitId);
-			changedFiles = getGitService().getChangedFiles(
-					getRequest().getTargetProject(), headCommitId, comparisonBaseCommitId, null);
-		}
-		return changedFiles;
+
+	public List<RevCommit> getCommits() {
+		return getRequest().getCommits(this);
 	}
 	
-	public String getBaseCommitHash() {
-		PullRequest request = getRequest();
+	public ObjectId getHeadCommitId() {
+		return ObjectId.fromString(getHeadCommitHash());
+	}
 
-		int index = request.getSortedUpdates().indexOf(this);
-		if (index > 0)
-			return request.getSortedUpdates().get(index-1).getHeadCommitHash();
-		else
-			return request.getBaseCommitHash();
+	public ObjectId getTargetHeadCommitId() {
+		return ObjectId.fromString(getTargetHeadCommitHash());
 	}
 	
 	public RevCommit getHeadCommit() {
 		return request.getTargetProject().getRevCommit(ObjectId.fromString(getHeadCommitHash()), true);
 	}
-	
-	public List<RevCommit> getCommits() {
-		if (commits == null) {
-			Collection<ObjectId> uninterestingCommitIds = Lists.newArrayList(
-					ObjectId.fromString(getBaseCommitHash()), 
-					ObjectId.fromString(getTargetHeadCommitHash()));
-			commits = getGitService().getReachableCommits(
-					getRequest().getTargetProject(), 
-					Lists.newArrayList(ObjectId.fromString(getHeadCommitHash())), 
-					uninterestingCommitIds);
-			if (commits.isEmpty()) // in case source branch reverted to a previous update
-				commits.add(getGitService().getCommit(getRequest().getTargetProject(), ObjectId.fromString(getHeadCommitHash())));
-			Collections.reverse(commits);
+
+	public @Nullable ComparisonBase getComparisonBase(ObjectId target) {
+		if (!target.equals(comparisonTarget)) {
+			var project = request.getProject();
+			comparisonBase = OneDev.getInstance(GitService.class).getComparisonBase(project,
+					request.isNew() ? request.getSourceProject() : project, getHeadCommitId(), target, request.getTargetTips(this, target));
+			comparisonTarget = target;
 		}
-		return commits;
+		return comparisonBase;
 	}
-	
-	private GitService getGitService() {
-		return OneDev.getInstance(GitService.class);
-	}
-	
-	private PullRequestService getPullRequestService() {
-		return OneDev.getInstance(PullRequestService.class);
-	}
-	
+
 }

@@ -1,5 +1,6 @@
 package io.onedev.server.model.support.issue.changedata;
 
+import java.io.Serial;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -10,6 +11,7 @@ import io.onedev.server.notification.ActivityDetail;
 
 public class IssueTitleChangeData extends IssueChangeData {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private final String oldTitle;
@@ -19,6 +21,10 @@ public class IssueTitleChangeData extends IssueChangeData {
 	public IssueTitleChangeData(String oldTitle, String newTitle) {
 		this.oldTitle = oldTitle;
 		this.newTitle = newTitle;
+	}
+
+	public String getNewTitle() {
+		return newTitle;
 	}
 	
 	@Override

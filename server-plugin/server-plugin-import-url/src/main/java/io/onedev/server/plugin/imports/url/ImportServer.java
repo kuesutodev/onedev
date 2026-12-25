@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.url;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.net.URISyntaxException;
 
@@ -27,6 +28,7 @@ import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.AuditService;
 import io.onedev.server.service.ProjectService;
 import io.onedev.server.util.EditContext;
+import io.onedev.server.util.UrlUtils;
 import io.onedev.server.validation.Validatable;
 import io.onedev.server.web.component.taskbutton.TaskResult;
 import io.onedev.server.web.component.taskbutton.TaskResult.PlainMessage;
@@ -35,6 +37,7 @@ import io.onedev.server.web.component.taskbutton.TaskResult.PlainMessage;
 @ClassValidating
 public class ImportServer implements Serializable, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private String url;
@@ -64,7 +67,7 @@ public class ImportServer implements Serializable, Validatable {
 	}
 
 	@Editable(order=200, placeholderProvider="getProjectPlaceholder", 
-			description="Specify project to import into at OneDev side")
+			description="Specify project to import into at ${productName} side")
 	public String getProject() {
 		return project;
 	}
@@ -96,6 +99,7 @@ public class ImportServer implements Serializable, Validatable {
 	TaskResult importProject(@Nullable String parentProjectPath, boolean dryRun, TaskLogger logger) {
 		return OneDev.getInstance(TransactionService.class).call(() -> {
 			try {
+				URIBuilder builder = UrlUtils.newHttpUrlBuilder(getUrl());
 				String projectPath = getProject();
 				if (projectPath == null)
 					projectPath = deriveProjectPath(getUrl());
@@ -117,9 +121,9 @@ public class ImportServer implements Serializable, Validatable {
 				if (project.isNew() || project.getDefaultBranch() == null) {
 					logger.log("Cloning code...");
 
-					URIBuilder builder = new URIBuilder(getUrl());
 					if (authentication != null)
 						builder.setUserInfo(authentication.getUserName(), authentication.getPassword());
+					String cloneUrl = builder.build().toString();
 
 					SecretMasker.push(text -> {
 						if (authentication != null)
@@ -129,13 +133,13 @@ public class ImportServer implements Serializable, Validatable {
 					});
 					try {
 						if (dryRun) {
-							new LsRemoteCommand(builder.build().toString()).refs("HEAD").quiet(true).run();
+							new LsRemoteCommand(cloneUrl).refs("HEAD").quiet(true).run();
 						} else {
 							if (project.isNew()) {
 								getProjectService().create(SecurityUtils.getUser(), project);
 								OneDev.getInstance(AuditService.class).audit(project, "created project", null, VersionedXmlDoc.fromBean(project).toXML());
 							}
-							getProjectService().clone(project, builder.build().toString());
+							getProjectService().clone(project, cloneUrl);
 						}
 					} finally {
 						SecretMasker.pop();
@@ -156,22 +160,23 @@ public class ImportServer implements Serializable, Validatable {
 
 	@Override
 	public boolean isValid(ConstraintValidatorContext context) {
-		boolean isValid = true;
-		
-		if (getUrl() != null && !getUrl().startsWith("http://") && !getUrl().startsWith("https://")) {
-			isValid = false;
-			context.buildConstraintViolationWithTemplate("Only http(s) protocol is supported")
-					.addPropertyNode("url").addConstraintViolation();
+		if (StringUtils.isNotEmpty(getUrl())) {
+			try {
+				UrlUtils.newHttpUrlBuilder(getUrl());
+			} catch (ExplicitException e) {
+				context.disableDefaultConstraintViolation();
+				context.buildConstraintViolationWithTemplate(e.getMessage())
+						.addPropertyNode("url").addConstraintViolation();
+				return false;
+			}
 		}
-		
-		if (!isValid)
-			context.disableDefaultConstraintViolation();
-		return isValid;
+		return true;
 	}
 
 	@Editable
 	public static class Authentication implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 		
 		private String userName;

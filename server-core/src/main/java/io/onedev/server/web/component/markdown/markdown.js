@@ -1,3 +1,5 @@
+$("html").toggleClass("markdown-full-width", Cookies.get("markdown.fullWidth") === "true");
+
 onedev.server.markdown = {
 	shortcuts: { // cmd (Mac) or ctrl (non-Mac) plus below keys
 		"b": ".do-bold",
@@ -453,37 +455,16 @@ onedev.server.markdown = {
 			onedev.server.markdown.fireInputEvent($input);
 		});
 		
-		var minHeight = 75;
 		$body.resizable({
 			autoHide: false,
 			handles: {"s": $body.children(".ui-resizable-handle")},
-			minHeight: minHeight,
+			minHeight: 75,
 			stop: function() {
 				Cookies.set(onedev.server.markdown.getCookiePrefix($container)+".bodyHeight", 
 						$body.height(), {expires: Infinity});
 			}
 		});
 		
-		$edit.resizable({
-			autoHide: false,
-			handles: {"s": $edit.children(".ui-resizable-handle")},
-			minHeight: minHeight,
-			stop: function() {
-				Cookies.set(onedev.server.markdown.getCookiePrefix($container)+".editHeight", 
-						$edit.height(), {expires: Infinity});
-			}
-		});
-		
-		$preview.resizable({
-			autoHide: false,
-			handles: {"s": $preview.children(".ui-resizable-handle")},
-			minHeight: minHeight,
-			stop: function() {
-				Cookies.set(onedev.server.markdown.getCookiePrefix($container)+".previewHeight", 
-						$preview.height(), {expires: Infinity});
-			}
-		});
-
 		var $doFixedWidth = $head.find(".do-fixedwidth");
 		if ($container.hasClass("fixed-width"))
 			$doFixedWidth.addClass("active");
@@ -1136,37 +1117,20 @@ onedev.server.markdown = {
 		var $body = $container.children(".body");
 		var $warning = $head.children(".warning");
 		var $edit = $body.children(".edit");
-		var $preview = $body.children(".preview");
 		var $input = $edit.children("textarea");
 		$warning.find(".discard-unsaved-change").click(function() {
 			$warning.hide();
-			$input.val($input.data("initialValue"));
-			$preview.children(".markdown-rendered").html("");
+			$input.val($input.data("initialValue")).trigger("preview");
 			localStorage.removeItem(autosaveKey);
 			var $form = $container.data("screenModeForm") || $input.closest("form");
 			onedev.server.form.markClean($form);
 		});
 		if ($body.find(".ui-resizable-handle:visible").length != 0) {
-			var defaultHeight = 200;
-			if ($container.hasClass("normal-mode")) {
-				var bodyHeight = Cookies.get(onedev.server.markdown.getCookiePrefix($container)+".bodyHeight");
-				if (bodyHeight) 
-					$body.height(parseInt(bodyHeight));
-				else 
-					$body.height(defaultHeight);
-			} else {
-				var editHeight = Cookies.get(onedev.server.markdown.getCookiePrefix($container)+".editHeight");
-				if (editHeight) 
-					$edit.height(parseInt(editHeight));
-				else
-					$edit.height(defaultHeight);
-					
-				var previewHeight = Cookies.get(onedev.server.markdown.getCookiePrefix($container)+".previewHeight");
-				if (previewHeight) 
-					$preview.height(parseInt(previewHeight));
-				else
-					$preview.height(defaultHeight);
-			}
+			var bodyHeight = Cookies.get(onedev.server.markdown.getCookiePrefix($container)+".bodyHeight");
+			if (bodyHeight)
+				$body.height(parseInt(bodyHeight));
+			else
+				$body.height(200);
 		}
 		var autosaveKey = $container.data("autosaveKey");
 		if (autosaveKey) {
@@ -1353,14 +1317,8 @@ onedev.server.markdown = {
 			onedev.server.markdown.translations["copied"]);
 
 		var $mermaid = $container.find(".mermaid");
-		if ($mermaid.length != 0) 
-			mermaid.init(undefined, $mermaid, function(id) {
-				var svg = document.getElementById(id);
-				if (svg && svg.viewBox.baseVal.width > 0) {
-					// Keep labels readable instead of shrinking wide diagrams to fit the page.
-					$(svg).css({width: svg.viewBox.baseVal.width, maxWidth: "none", height: "auto"});
-				}
-			});
+		if ($mermaid.length != 0)
+			onedev.server.mermaid.render($mermaid);
 
 		var $plantuml = $container.find(".plantuml");
 		if ($plantuml.length != 0 && onedev.server.plantuml)
@@ -1423,8 +1381,17 @@ onedev.server.markdown = {
 		Cookies.set("markdownBlob.outline", visible ? "yes" : "no", {expires: Infinity});
 		$(window).resize();
 	},
+	toggleFullWidth: function() {
+		onedev.server.markdown.setFullWidth(!$("html").hasClass("markdown-full-width"));
+	},
+	setFullWidth: function(fullWidth) {
+		$("html").toggleClass("markdown-full-width", fullWidth);
+		$(".markdown-width-toggle").toggleClass("active", fullWidth).attr("aria-pressed", String(fullWidth));
+		Cookies.set("markdown.fullWidth", fullWidth, {expires: Infinity});
+		$(window).resize();
+	},
 	onViewerDomReady: function(containerId, taskCallback, taskSourcePositionDataAttribute, referenceCallback, 
-			suggestionCallback, translations) {
+			suggestionCallback, translations, referenceTooltipTranslations) {
 		onedev.server.markdown.translations = translations;
 		var $container = $("#" + containerId);
 		$container.data("suggestionCallback", suggestionCallback);
@@ -1445,8 +1412,7 @@ onedev.server.markdown = {
 			});	
 		}
 		
-		var alignment = {targetX: 0, targetY: 0, x: 0, y: 100};
-		$container.find(".reference").hover(function() {
+		onedev.server.referenceTooltip.init($container.find(".reference"), function() {
 			var $reference = $(this);
 			var referenceType;
 			var referenceId = $reference.data("reference");
@@ -1463,15 +1429,9 @@ onedev.server.markdown = {
 			} else if ($reference.hasClass("workspace")) {
 				referenceType = "workspace";
 			}
-			if (referenceType) {
-				var $tooltip = $("<div id='reference-tooltip'>" + onedev.server.markdown.translations["loading"] + "</div>");
-				$tooltip.data("trigger", this);
-				$tooltip.data("alignment", alignment);
-				$("body").append($tooltip);
+			if (referenceType)
 				referenceCallback(referenceType, referenceId);
-				return $tooltip;
-			}
-		}, alignment);
+		}, referenceTooltipTranslations);
 		
 		onedev.server.markdown.initRendered(containerId);
 		
@@ -1484,89 +1444,6 @@ onedev.server.markdown = {
 		});
 		
 		lozad("#" + containerId + " .markdown-rendered img").observe();
-	},
-	renderIssueTooltip: function(title, state, stateFontColor, stateBackgroundColor) {
-		var $tooltip = $("#reference-tooltip");
-		if (title) {
-			$tooltip.empty().append("" +
-					"<div class='d-flex issue align-items-center'>" +
-					"  <span class='state badge mr-3'></span> <span class='title font-weight-bold'></span>" +
-					"</div>");
-			$tooltip.find(".state").css({
-				"color": stateFontColor,
-				"background": stateBackgroundColor
-			}).text(state);
-			$tooltip.find(".title").text(title);
-		} else {
-			$tooltip.empty().append("<i>" + onedev.server.markdown.translations["issue-not-exist-or-access-denied"] + "</i>");			
-		}
-		$tooltip.align({placement: $tooltip.data("alignment"), target: {element: $tooltip.data("trigger")}});
-	},
-	renderPullRequestTooltip: function(title, status, statusCss) {
-		var $tooltip = $("#reference-tooltip");
-		if (title) {
-			$tooltip.empty().append("" +
-					"<div class='d-flex align-items-center'>" +
-					"  <span class='badge status mr-3'></span> <span class='title font-weight-bold'></span>" +
-					"</div>");
-			$tooltip.find(".status").addClass(statusCss).text(status);
-			$tooltip.find(".title").text(title);
-		} else {
-			$tooltip.empty().append("<i>" + onedev.server.markdown.translations["pull-request-not-exist-or-access-denied"] + "</i>");			
-		}
-		$tooltip.align({placement: $tooltip.data("alignment"), target: {element: $tooltip.data("trigger")}});
-	},
-	renderBuildTooltip: function(title, iconHref, iconCss) {
-		var $tooltip = $("#reference-tooltip");
-		if (title) {
-			$tooltip.empty().append("" +
-					"<div class='d-flex align-items-center'>" +
-					"  <svg class='mr-2 " + iconCss + "'><use xlink:href='" + iconHref + "'/></svg> <span class='title font-weight-bold'></span>" +
-					"</div>");
-			$tooltip.find(".title").text(title);
-		} else {
-			$tooltip.empty().append("<i>" + onedev.server.markdown.translations["build-not-exist-or-access-denied"] + "</i>");			
-		}
-		$tooltip.align({placement: $tooltip.data("alignment"), target: {element: $tooltip.data("trigger")}});
-	},
-	renderWorkspaceTooltip: function(title) {
-		var $tooltip = $("#reference-tooltip");
-		if (title) {
-			$tooltip.empty().append("<span class='title'></span>");
-			$tooltip.find(".title").text(title);
-		} else {
-			$tooltip.empty().append("<i>" + onedev.server.markdown.translations["workspace-not-exist-or-access-denied"] + "</i>");
-		}
-		$tooltip.align({placement: $tooltip.data("alignment"), target: {element: $tooltip.data("trigger")}});
-	},
-	renderUserTooltip: function(avatarUrl, name) {
-		var $tooltip = $("#reference-tooltip");
-		$tooltip.empty().append("" +
-				"<div class='d-flex align-items-center'>" +
-				"  <img class='avatar mr-2'></img> <div class='name font-weight-bold'></div>" +
-				"</div>");
-		$tooltip.find(".avatar").attr("src", avatarUrl);
-		$tooltip.find(".name").text(name);
-		$tooltip.align({placement: $tooltip.data("alignment"), target: {element: $tooltip.data("trigger")}});
-	},
-	renderCommitTooltip: function(author, date, dateTitle, commitMessage) {
-		var $tooltip = $("#reference-tooltip");
-		if (commitMessage) {
-			$tooltip.empty().append("" +
-					"  <div class='font-weight-bolder mb-2'><span class='author'></span> <span class='date'></span></div>" +
-					"  <pre class='body mb-0'></pre>");
-			$tooltip.find(".author").text(author);
-			var $date = $tooltip.find(".date");
-			$date.text(date).attr("data-tippy-content", dateTitle);
-			tippy($date[0], {
-				delay: [500, 0],
-				placement: "auto"
-			});
-			$tooltip.find(".body").text(commitMessage);
-		} else {
-			$tooltip.empty().append("<i>" + onedev.server.markdown.translations["commit-not-exist-or-access-denied"] + "</i>");			
-		}
-		$tooltip.align({placement: $tooltip.data("alignment"), target: {element: $tooltip.data("trigger")}});
 	},
 	onEmojisLoaded: function(containerId, emojis) {
 		var $container = $("#" + containerId);

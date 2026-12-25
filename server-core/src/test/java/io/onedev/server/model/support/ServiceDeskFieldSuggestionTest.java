@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,7 +28,7 @@ import io.onedev.server.model.support.administration.GlobalIssueSetting;
 import io.onedev.server.model.support.administration.GroovyScript;
 import io.onedev.server.model.support.issue.field.FieldUtils;
 import io.onedev.server.model.support.issue.field.instance.FieldInstance;
-import io.onedev.server.model.support.issue.field.instance.JevDecideValue;
+import io.onedev.server.model.support.issue.field.instance.DecisionModelValue;
 import io.onedev.server.model.support.issue.field.instance.ScriptingValue;
 import io.onedev.server.model.support.issue.field.instance.SpecifiedValue;
 import io.onedev.server.model.support.issue.field.spec.choicefield.ChoiceField;
@@ -40,6 +41,7 @@ class ServiceDeskFieldSuggestionTest {
 
 	@Editable
 	public static class Fields implements Serializable {
+		@Serial
 		private static final long serialVersionUID = 1L;
 
 		private String type;
@@ -80,11 +82,11 @@ class ServiceDeskFieldSuggestionTest {
 	}
 
 	@Test
-	void suggestsOnlyConfidentChoicesAndFallsBackOnUnavailableJev() throws Exception {
+	void suggestsOnlyConfidentChoicesAndFallsBackOnUnavailableModel() throws Exception {
 		var settings = mock(SettingService.class);
 		var ai = new AiSetting();
-		var jev = mock(JevSetting.class);
-		ai.setJevSetting(jev);
+		var decisionModel = mock(DecisionModelSetting.class);
+		ai.setDecisionModelSetting(decisionModel);
 		when(settings.getAiSetting()).thenReturn(ai);
 		var issueSetting = new GlobalIssueSetting();
 		issueSetting.setFieldSpecs(List.of(field("Type", false), field("Priority", false), field("Labels", true)));
@@ -107,9 +109,10 @@ class ServiceDeskFieldSuggestionTest {
 			}}
 			""");
 		when(client.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
-		when(jev.choose(anyString(), anyMap(), anyDouble())).thenAnswer(it ->
-				new JevSetting().choose(client, it.getArgument(0),
-						it.<Map<String, JevSetting.ChoiceQuestion>>getArgument(1), it.getArgument(2, Double.class)));
+		var setting = DecisionModelSettingTest.configuredSetting();
+		when(decisionModel.choose(anyString(), anyMap(), anyDouble())).thenAnswer(it ->
+				setting.choose(client, it.getArgument(0),
+						it.<Map<String, DecisionModelSetting.ChoiceQuestion>>getArgument(1), it.getArgument(2, Double.class)));
 		var validator = mock(Validator.class);
 		try (var oneDev = mockStatic(OneDev.class); var utils = mockStatic(FieldUtils.class, CALLS_REAL_METHODS)) {
 			oneDev.when(() -> OneDev.getInstance(SettingService.class)).thenReturn(settings);
@@ -117,7 +120,7 @@ class ServiceDeskFieldSuggestionTest {
 			utils.when(() -> FieldUtils.getFieldBeanClass(false)).thenReturn(Fields.class);
 			var names = List.of("Type", "Priority", "Labels");
 			assertEquals(Map.of("Type", "Bug", "Labels", List.of("Bug")), FieldUtils.suggestFieldValues(issue, names));
-			verify(jev).choose(contains("Cannot log in"), anyMap(), eq(0.75));
+			verify(decisionModel).choose(contains("Cannot log in"), anyMap(), eq(0.75));
 			verify(client).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
 
 			when(response.body()).thenReturn("{\"answers\":{\"field0\":{\"choice\":\"unknown\",\"confidence\":1}}}");
@@ -125,20 +128,20 @@ class ServiceDeskFieldSuggestionTest {
 			when(client.send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
 					.thenThrow(new IOException("Unavailable"));
 			assertTrue(FieldUtils.suggestFieldValues(issue, names).isEmpty());
-			clearInvocations(jev);
+			clearInvocations(decisionModel);
 			assertTrue(FieldUtils.suggestFieldValues(issue, List.of()).isEmpty());
-			ai.setJevSetting(null);
+			ai.setDecisionModelSetting(null);
 			assertTrue(FieldUtils.suggestFieldValues(issue, names).isEmpty());
-			verifyNoInteractions(jev);
+			verifyNoInteractions(decisionModel);
 		}
 	}
 
 	@Test
-	void assigneeScriptSeesJevDecisionAndRunsOnce() throws Exception {
+	void assigneeScriptSeesModelDecisionAndRunsOnce() throws Exception {
 		var settings = mock(SettingService.class);
 		var ai = new AiSetting();
-		var jev = mock(JevSetting.class);
-		ai.setJevSetting(jev);
+		var decisionModel = mock(DecisionModelSetting.class);
+		ai.setDecisionModelSetting(decisionModel);
 		when(settings.getAiSetting()).thenReturn(ai);
 		var typeSpec = field("Type", false);
 		((SpecifiedChoices) typeSpec.getChoiceProvider()).getChoices().get(1).setValue("Support Request");
@@ -158,7 +161,7 @@ class ServiceDeskFieldSuggestionTest {
 		when(settings.getGroovyScripts()).thenReturn(List.of(script));
 		var type = new FieldInstance();
 		type.setName("Type");
-		var defaultType = new JevDecideValue();
+		var defaultType = new DecisionModelValue();
 		defaultType.setValue(List.of("Support Request"));
 		type.setValueProvider(defaultType);
 		var assignees = new FieldInstance();
@@ -177,8 +180,8 @@ class ServiceDeskFieldSuggestionTest {
 			for (var fields: List.of(List.of(type, assignees), List.of(assignees, type))) {
 				for (var outcome: List.of("bug", "support", "uncertain", "unconfigured")) {
 					clearInvocations(provider);
-					ai.setJevSetting(outcome.equals("unconfigured") ? null : jev);
-					when(jev.choose(anyString(), anyMap(), eq(0.75))).thenReturn(switch (outcome) {
+					ai.setDecisionModelSetting(outcome.equals("unconfigured") ? null : decisionModel);
+					when(decisionModel.choose(anyString(), anyMap(), eq(0.75))).thenReturn(switch (outcome) {
 						case "bug" -> Map.of("field0", "choice0");
 						case "support" -> Map.of("field0", "choice1");
 						default -> Map.of();
@@ -198,7 +201,7 @@ class ServiceDeskFieldSuggestionTest {
 
 	@Test
 	void fallbackValuesParticipateInWorkflowReconciliationAndProviderIdentity() {
-		var provider = new JevDecideValue();
+		var provider = new DecisionModelValue();
 		provider.setValue(new ArrayList<>(List.of("Old")));
 		var specified = new SpecifiedValue();
 		specified.setValue(new ArrayList<>(provider.getValue()));

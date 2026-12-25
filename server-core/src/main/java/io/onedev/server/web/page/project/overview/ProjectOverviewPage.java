@@ -85,6 +85,7 @@ import io.onedev.server.web.component.link.ViewStateAwarePageLink;
 import io.onedev.server.web.component.markdown.BlobMarkdownViewer;
 import io.onedev.server.web.component.markdown.MarkdownOutlineDropdownLink;
 import io.onedev.server.web.component.markdown.MarkdownViewer;
+import io.onedev.server.web.component.markdown.MarkdownWidthToggle;
 import io.onedev.server.web.component.menu.MenuItem;
 import io.onedev.server.web.component.menu.MenuLink;
 import io.onedev.server.web.component.modal.ModalLink;
@@ -399,7 +400,7 @@ public class ProjectOverviewPage extends ProjectPage {
 					}
 
 					@Override
-					public void onCommentOpened(AjaxRequestTarget target, CodeComment comment, PlanarRange range) {
+					public void onCommentOpened(AjaxRequestTarget target, CodeComment comment) {
 						throw new UnsupportedOperationException();
 					}
 
@@ -409,7 +410,7 @@ public class ProjectOverviewPage extends ProjectPage {
 					}
 
 					@Override
-					public void onAddComment(AjaxRequestTarget target, PlanarRange range) {
+					public void onAddComment(AjaxRequestTarget target) {
 						throw new UnsupportedOperationException();
 					}
 
@@ -453,6 +454,7 @@ public class ProjectOverviewPage extends ProjectPage {
 
 		};
 		readme.add(markdown);
+		readme.add(new MarkdownWidthToggle("fullWidth"));
 		readme.add(new MarkdownOutlineDropdownLink("outline") {
 
 			@Override

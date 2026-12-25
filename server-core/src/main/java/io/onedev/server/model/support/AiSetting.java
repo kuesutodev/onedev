@@ -1,5 +1,6 @@
 package io.onedev.server.model.support;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 
@@ -11,6 +12,7 @@ import com.google.common.collect.Lists;
 
 public class AiSetting implements Serializable {
     
+    @Serial
     private static final long serialVersionUID = 1L;
 
     public enum PullRequestAssigneeResponsibility {
@@ -81,6 +83,18 @@ public class AiSetting implements Serializable {
 
     public void setMaxLoopCount(int maxLoopCount) {
         this.maxLoopCount = maxLoopCount;
+    }
+
+    public boolean shouldMergeIfAcceptable() {
+        return pullRequestAssigneeResponsibilities.contains(PullRequestAssigneeResponsibility.MERGE_IF_ACCEPTABLE);
+    }
+
+    public boolean shouldFixFailedBuilds() {
+        return pullRequestAssigneeResponsibilities.contains(PullRequestAssigneeResponsibility.FIX_FAILED_BUILDS);
+    }
+
+    public boolean shouldResolveMergeConflicts() {
+        return pullRequestAssigneeResponsibilities.contains(PullRequestAssigneeResponsibility.RESOLVE_MERGE_CONFLICTS);
     }
 
 }

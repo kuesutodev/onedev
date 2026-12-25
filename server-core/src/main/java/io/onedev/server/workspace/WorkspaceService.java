@@ -1,10 +1,9 @@
 package io.onedev.server.workspace;
 
 import java.io.File;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
+import io.onedev.server.model.support.workspace.spec.ShortcutConfig;
 import org.apache.shiro.subject.Subject;
 import org.apache.wicket.protocol.ws.api.IWebSocketConnection;
 import org.eclipse.jgit.lib.ObjectId;
@@ -26,13 +25,14 @@ public interface WorkspaceService extends EntityService<Workspace> {
 
 	@Nullable Workspace find(Project project, long number);
 
-	default Workspace create(User user, Project project, ObjectId commitId, @Nullable String branch,
-			String specName, boolean forTaskAutomation) {
-		return create(user, project, null, null, commitId, branch, specName, forTaskAutomation);
+	default Workspace create(User user, Project project, ObjectId commitId,
+							 @Nullable String branch, String specName) {
+		return create(user, project, null, null, commitId, branch, specName);
 	}
 
-	Workspace create(User user, Project project, @Nullable Issue issue, @Nullable PullRequest pullRequest,
-			ObjectId commitId, @Nullable String branch, String specName, boolean forTaskAutomation);
+	Workspace create(User user, Project project, @Nullable Issue issue,
+					 @Nullable PullRequest pullRequest, ObjectId commitId,
+					 @Nullable String branch, String specName);
 
 	void update(Workspace workspace);
 
@@ -47,7 +47,7 @@ public interface WorkspaceService extends EntityService<Workspace> {
 
 	List<ProjectWorkspaceStatusStat> queryStatusStats(Collection<Project> projects);
 
-	void delete(Collection<Workspace> workspaces);
+	void delete(Collection<Workspace> workspaces, Project project);
 
 	void reset(Workspace workspace);
 
@@ -59,8 +59,7 @@ public interface WorkspaceService extends EntityService<Workspace> {
 	 */
 	File getLogFile(Long projectId, Long workspaceNumber);
 
-	String openShell(Workspace workspace, String label, @Nullable String command, 
-		@Nullable ShellOutputCallback outputCallback);
+	String openShell(Workspace workspace, String label, @Nullable String command);
 
 	Map<String, String> getShellLabels(Workspace workspace);	
 
@@ -85,10 +84,11 @@ public interface WorkspaceService extends EntityService<Workspace> {
 
 	@Nullable
 	FileData readFileData(Workspace workspace, String path);
-	
-	void runPrompt(User ai, Project project, @Nullable Issue issue, @Nullable PullRequest request,
-			@Nullable ObjectId commitId, @Nullable String branch, String prompt,
-			boolean mergeIfReady, List<Long> participatingUserIds, 
-			TaskFailedCallback taskFailedCallback);
-	
+
+	void workOnIssue(User ai, Issue issue, ObjectId commitId, @Nullable String branch,
+					 Date eventDate, List<Long> participatingUserIds);
+
+	void workOnPullRequest(User ai, PullRequest request, ObjectId commitId, @Nullable String branch,
+						   Date eventDate, List<Long> participatingUserIds);
+
 }

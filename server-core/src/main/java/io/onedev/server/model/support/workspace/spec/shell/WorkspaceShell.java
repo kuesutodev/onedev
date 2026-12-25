@@ -1,21 +1,24 @@
 package io.onedev.server.model.support.workspace.spec.shell;
 
-import static io.onedev.server.web.translation.Translation._T;
-
-import java.io.Serializable;
-import java.util.List;
-
 import io.onedev.commons.codeassist.InputSuggestion;
 import io.onedev.k8shelper.ShellFacility;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.web.util.SuggestionUtils;
 
+import java.io.Serial;
+import java.io.Serializable;
+import java.util.List;
+
+import static io.onedev.server.web.translation.Translation._T;
+
 @Editable
 public abstract class WorkspaceShell implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	protected static final String CHECK_TOD_VERSION_COMMAND = "tod check-version";
+
 	
 	private String setupCommands;
 
@@ -39,8 +42,7 @@ public abstract class WorkspaceShell implements Serializable {
 
 	public abstract ShellFacility getFacility();
 
-	public abstract String decorateRunPromptCommand(String command, String systemPrompt, String userPrompt,
-													String successMarker, String failureMarker);
+	public abstract String createTaskCommands(String command, String systemPrompt, String userPrompt);
 
 	protected String getCombinedTaskPrompt(String systemPrompt, String userPrompt) {
 		return ("### Rules\n" + systemPrompt + "\n\n### User\n" + userPrompt).trim();

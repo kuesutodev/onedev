@@ -1,5 +1,6 @@
 package io.onedev.server.model.support.administration.jobexecutor;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import io.onedev.server.util.patternset.PatternSet;
 @Editable
 public class ServiceLocator implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String serviceNames;
@@ -40,7 +42,7 @@ public class ServiceLocator implements Serializable {
 	
 	@Editable(order=200, name="Applicable Images", placeholder="All", description=""
 			+ "Optionally specify space-separated service images applicable for this locator. "
-			+ "Use '**', '*' or '?' for <a href='https://docs.onedev.io/appendix/path-wildcard' target='_blank'>path wildcard match</a>. "
+			+ "Use '**', '*' or '?' for <a href='${docsite}/appendix/path-wildcard' target='_blank'>path wildcard match</a>. "
 			+ "Prefix with '-' to exclude. Leave empty to match all")
 	@Patterns(path=true)
 	public String getServiceImages() {

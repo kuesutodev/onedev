@@ -1,5 +1,6 @@
 package io.onedev.server.model.support.administration;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 import jakarta.validation.constraints.Min;
@@ -12,11 +13,12 @@ import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Multiline;
 import io.onedev.server.annotation.OmitName;
 import io.onedev.server.model.support.AiModelSetting;
-import io.onedev.server.model.support.JevSetting;
+import io.onedev.server.model.support.DecisionModelSetting;
 
 @Editable
 public class AiSetting implements Serializable {
 
+    @Serial
     private static final long serialVersionUID = 1L;
 
     public static final String DEFAULT_CODE_EXPLANATION_PROMPT = "Help me understand highlighted text.";
@@ -25,16 +27,10 @@ public class AiSetting implements Serializable {
 
     public static final String DEFAULT_PULL_REQUEST_SUMMARY_PROMPT = "Summarize comments of current pull request.";
 
-    public static final String DEFAULT_BUILD_FAILURE_ISSUE_PROMPT = """
-        Create an issue for the build failure using the createIssue tool. Call getBuild first for build details.
+    public static final String DEFAULT_BUILD_FAILURE_ISSUE_PROMPT =
+            "Create an issue for the build failure using the createIssue tool and assign to yourself.";
 
-        - title: Job '<job name>' failed on '<ref name>'
-        - description: <the build summary>
-        - fields: {"Type": "Build Failed", "Priority": "Major", "Build": "<build number>", "Assignees": ["<your user name>"]}
-
-        Create exactly one issue. If you find problems with the created issue, report them instead of creating additional issues.""";
-
-    public static final String PROP_JEV_SETTING = "jevSetting";
+    public static final String PROP_DECISION_MODEL_SETTING = "decisionModelSetting";
 
     public static final String PROP_LITE_MODEL_SETTING = "liteModelSetting";
 
@@ -50,7 +46,7 @@ public class AiSetting implements Serializable {
     
     private AiModelSetting liteModelSetting;
 
-    private JevSetting jevSetting;
+    private DecisionModelSetting decisionModelSetting;
 
     private String codeExplanationPrompt = DEFAULT_CODE_EXPLANATION_PROMPT;
 
@@ -74,12 +70,12 @@ public class AiSetting implements Serializable {
 
     @Editable(order=150)
     @Nullable
-    public JevSetting getJevSetting() {
-        return jevSetting;
+    public DecisionModelSetting getDecisionModelSetting() {
+        return decisionModelSetting;
     }
 
-    public void setJevSetting(JevSetting jevSetting) {
-        this.jevSetting = jevSetting;
+    public void setDecisionModelSetting(DecisionModelSetting decisionModelSetting) {
+        this.decisionModelSetting = decisionModelSetting;
     }
 
     @Nullable

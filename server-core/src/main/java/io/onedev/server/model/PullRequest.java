@@ -21,6 +21,7 @@ import static io.onedev.server.model.PullRequest.PROP_THUMBS_UP_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_TICK_COUNT;
 import static io.onedev.server.model.PullRequest.PROP_TITLE;
 import static io.onedev.server.model.PullRequest.PROP_UUID;
+import static io.onedev.server.model.User.Type.AI;
 import static io.onedev.server.model.support.TimeGroups.PROP_DAY;
 import static io.onedev.server.model.support.TimeGroups.PROP_MONTH;
 import static io.onedev.server.model.support.TimeGroups.PROP_WEEK;
@@ -31,42 +32,19 @@ import static io.onedev.server.search.entity.EntitySort.Direction.DESCENDING;
 import static io.onedev.server.web.translation.Translation._T;
 import static java.lang.ThreadLocal.withInitial;
 
+import java.io.Serial;
 import java.text.MessageFormat;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.Stack;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-import jakarta.persistence.AttributeOverride;
-import jakarta.persistence.AttributeOverrides;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Index;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.*;
 
 import org.apache.commons.lang3.StringUtils;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.collection.spi.PersistentCollection;
 import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -78,6 +56,7 @@ import io.onedev.server.OneDev;
 import io.onedev.server.attachment.AttachmentStorageSupport;
 import io.onedev.server.entityreference.EntityReference;
 import io.onedev.server.entityreference.PullRequestReference;
+import io.onedev.server.git.ComparisonBase;
 import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.CommitMessageError;
 import io.onedev.server.git.service.GitService;
@@ -100,6 +79,7 @@ import io.onedev.server.service.UserService;
 import io.onedev.server.util.BranchSemantic;
 import io.onedev.server.util.HierarchicalContext;
 import io.onedev.server.util.ProjectAndBranch;
+import io.onedev.server.util.ProjectScopedBranch;
 import io.onedev.server.web.asset.emoji.Emojis;
 import io.onedev.server.web.util.PullRequestAware;
 import io.onedev.server.web.util.TextUtils;
@@ -110,8 +90,10 @@ import io.onedev.server.xodus.VisitInfoService;
 		indexes={
 				@Index(columnList=PROP_TITLE), @Index(columnList=PROP_UUID), 
 				@Index(columnList=PROP_NUMBER), @Index(columnList="targetProject_id"),
+				@Index(columnList="targetProject_id, " + PROP_STATUS),
 				@Index(columnList=PROP_SUBMIT_DATE), @Index(columnList= LastActivity.COLUMN_DATE), 
 				@Index(columnList="sourceProject_id"), @Index(columnList="submitter_id"),
+				@Index(columnList=AutoMerge.COLUMN_USER),
 				@Index(columnList=MergePreview.COLUMN_HEAD_COMMIT_HASH), @Index(columnList=PROP_SUBMIT_MONTH), 
 				@Index(columnList=PROP_SUBMIT_WEEK), @Index(columnList=PROP_SUBMIT_DAY), 
 				@Index(columnList=PROP_CLOSE_MONTH), @Index(columnList=PROP_CLOSE_WEEK), 
@@ -128,6 +110,7 @@ import io.onedev.server.xodus.VisitInfoService;
 public class PullRequest extends ProjectBelonging 
 		implements AttachmentStorageSupport, LabelSupport<PullRequestLabel> {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 		
 	public static final int MAX_TITLE_LEN = 255;
@@ -248,7 +231,7 @@ public class PullRequest extends ProjectBelonging
 	
 	public static final String REFS_PREFIX = "refs/pulls/";
 
-	private static final int MAX_CHECK_ERROR_LEN = 1024;
+	private static final int MAX_RECONCILIATION_ERROR_LEN = 1024;
 
 	private static final List<String> CONVENTIONAL_COMMIT_TYPES = List.of(
 		"feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert");
@@ -329,12 +312,12 @@ public class PullRequest extends ProjectBelonging
 	
 	@Column(nullable=false)
 	private String sourceBranch;
-	
-	@Column(nullable=false)
-	private String baseCommitHash;
-	
+
 	@Column
 	private String buildCommitHash;
+
+	@Lob
+	private HashSet<ProjectScopedBranch> buildCommitContributingBranches;
 		
 	@JsonIgnore
 	@Embedded
@@ -399,8 +382,8 @@ public class PullRequest extends ProjectBelonging
 	@Column(name="CODE_COMMENTS_UPDT")
 	private Date codeCommentsUpdateDate;
 	
-	@Column(length=MAX_CHECK_ERROR_LEN)
-	private String checkError;
+	@Column(length=MAX_RECONCILIATION_ERROR_LEN)
+	private String reconciliationError;
 	
 	@OneToMany(mappedBy="request", cascade=CascadeType.REMOVE)
 	private Collection<PullRequestLabel> labels = new ArrayList<>();
@@ -444,27 +427,47 @@ public class PullRequest extends ProjectBelonging
 	@OneToMany(mappedBy="request", cascade=CascadeType.REMOVE)
 	private Collection<PullRequestDescriptionRevision> descriptionRevisions = new ArrayList<>();
 
+	private transient boolean draftPrepared;
+
 	private transient Boolean mergedIntoTarget;
 
 	private transient Boolean sourceOutdated;
 
-	private transient Collection<ObjectId> missingCommits;
-	
+	private transient PullRequestUpdate prefetchedLatestUpdate;
+
+	private transient List<RevCommit> commits;
+
+	private transient Map<PullRequestUpdate, List<RevCommit>> commitsByUpdate;
+
 	private transient Collection<Long> fixedIssueIds;
 	
 	private transient Collection<User> participants;
-	
-	private transient Collection<RevCommit> pendingCommits;
-	
+
 	private transient BuildRequirement buildRequirement;
 	
 	private transient Collection<Build> currentBuilds;
 	
 	private transient Collection<User> assignees;
 	
-	private transient Optional<CommitMessageError> commitMessageErrorOpt;
+	private transient Optional<CommitMessageError> sourceCommitMessageErrorOpt;
 
-	private transient Optional<Collection<String>> violatedFileTypesOpt;
+	private transient Collection<String> violatedFileTypes;
+
+	@PostLoad
+	private void clearCachedChecks() {
+		prefetchedLatestUpdate = null;
+		mergedIntoTarget = null;
+		participants = null;
+		assignees = null;
+		sourceOutdated = null;
+		commits = null;
+		commitsByUpdate = null;
+		fixedIssueIds = null;
+		buildRequirement = null;
+		currentBuilds = null;
+		sourceCommitMessageErrorOpt = null;
+		violatedFileTypes = null;
+	}
 
 	public String getTitle() {
 		return title;
@@ -532,6 +535,7 @@ public class PullRequest extends ProjectBelonging
 
 	public void setTargetBranch(String targetBranch) {
 		this.targetBranch = targetBranch;
+		invalidateGitState();
 	}
 
 	@Nullable
@@ -545,6 +549,11 @@ public class PullRequest extends ProjectBelonging
 
 	public String getSourceBranch() {
 		return sourceBranch;
+	}
+
+	public Set<ProjectScopedBranch> getSourceAndTargetBranches() {
+		return Set.of(new ProjectScopedBranch(getSourceProject(), getSourceBranch()),
+				new ProjectScopedBranch(getTargetProject(), getTargetBranch()));
 	}
 
 	public void setSourceBranch(String sourceBranch) {
@@ -567,14 +576,6 @@ public class PullRequest extends ProjectBelonging
 	public String getSourceRef() {
 		return GitUtils.branch2ref(getSourceBranch());
 	}
-		
-	public String getBaseCommitHash() {
-		return baseCommitHash;
-	}
-
-	public void setBaseCommitHash(String baseCommitHash) {
-		this.baseCommitHash = baseCommitHash;
-	}
 
 	@Nullable
 	public String getBuildCommitHash() {
@@ -582,13 +583,24 @@ public class PullRequest extends ProjectBelonging
 	}
 
 	public void setBuildCommitHash(@Nullable String buildCommitHash) {
-		this.buildCommitHash = buildCommitHash;
+		setBuildCommit(buildCommitHash, null);
 	}
 
-	public RevCommit getBaseCommit() {
-		return getTargetProject().getRevCommit(ObjectId.fromString(getBaseCommitHash()), true);
+	public @Nullable Set<ProjectScopedBranch> getBuildCommitContributingBranches() {
+		return buildCommitContributingBranches != null ? Collections.unmodifiableSet(buildCommitContributingBranches) : null;
 	}
-	
+
+	public void setBuildCommit(@Nullable String buildCommitHash, @Nullable Set<ProjectScopedBranch> contributingBranches) {
+		this.buildCommitHash = buildCommitHash;
+		this.buildCommitContributingBranches = contributingBranches != null ? new HashSet<>(contributingBranches) : null;
+		currentBuilds = null;
+	}
+
+	public boolean matchesBuildCommit(@Nullable String commitHash, @Nullable Set<ProjectScopedBranch> contributingBranches) {
+		return Objects.equals(buildCommitHash, commitHash)
+				&& Objects.equals(buildCommitContributingBranches, contributingBranches);
+	}
+
 	@Override
 	public Collection<PullRequestLabel> getLabels() {
 		return labels;
@@ -604,6 +616,7 @@ public class PullRequest extends ProjectBelonging
 	
 	public void setUpdates(Collection<PullRequestUpdate> updates) {
 		this.updates = updates;
+		clearCachedChecks();
 	}
 	
 	public Collection<PullRequestComment> getComments() {
@@ -699,13 +712,8 @@ public class PullRequest extends ProjectBelonging
 	}
 	
 	/**
-	 * Get last merge preview of this pull request. Note that this method may return an 
-	 * outdated merge preview. Refer to {@link this#getMergePreview()}
-	 * if you'd like to get an update-to-date merge preview
-	 *  
-	 * @return
-	 * 			merge preview of this pull request, or <tt>null</tt> if merge 
-	 * 			preview has not been calculated yet. 
+	 * Returns the stored merge preview, which may be outdated.
+	 * Use {@link #getCurrentMergePreview()} to check freshness.
 	 */
 	@Nullable
 	public MergePreview getMergePreview() {
@@ -717,22 +725,16 @@ public class PullRequest extends ProjectBelonging
 	}
 
 	/**
-	 * Check merge preview of this pull request.
-	 * 
-	 * @return
-	 * 			update to date merge preview of this pull request, or <tt>null</tt> if 
-	 * 			the merge preview has not been calculated or outdated
+	 * Returns the current merge preview, or {@code null} if it is missing or outdated.
+	 * For closed pull requests, returns the stored preview without checking freshness.
 	 */
 	@Nullable
-	public MergePreview checkMergePreview() {
-		if (isOpen()) {
-			if (mergePreview != null && mergePreview.isUpToDate(this))
-				return mergePreview;
-			else
-				return null;
-		} else {
+	public MergePreview getCurrentMergePreview() {
+		if (!isOpen() || mergePreview == null)
 			return mergePreview;
-		}
+		if (isNew())
+			return mergePreview.isUpToDate(this) ? mergePreview : null;
+		return getPullRequestService().getCurrentMergePreview(this);
 	}
 	
 	/**
@@ -769,20 +771,42 @@ public class PullRequest extends ProjectBelonging
 
 	public void setMergeStrategy(MergeStrategy mergeStrategy) {
 		this.mergeStrategy = mergeStrategy;
+		sourceCommitMessageErrorOpt = null;
 	}
 
 	public PullRequestUpdate getLatestUpdate() {
-		return getSortedUpdates().get(getSortedUpdates().size()-1);
+		if (prefetchedLatestUpdate != null && canUsePrefetchedUpdate())
+			return prefetchedLatestUpdate;
+		return Collections.max(getUpdates());
 	}
-	
-	public String getBaseRef() {
-		Preconditions.checkNotNull(getId());
-		return PullRequest.REFS_PREFIX + getNumber() + "/base";
+
+	private boolean canUsePrefetchedUpdate() {
+		return updates instanceof PersistentCollection<?> collection
+				&& !collection.wasInitialized() && !collection.hasQueuedOperations();
+	}
+
+	public boolean needsLatestUpdatePrefetch() {
+		return prefetchedLatestUpdate == null && canUsePrefetchedUpdate();
+	}
+
+	public void cacheLatestUpdate(PullRequestUpdate update) {
+		prefetchedLatestUpdate = update;
 	}
 
 	public String getMergeRef() {
 		Preconditions.checkNotNull(getId());
 		return PullRequest.REFS_PREFIX + getNumber() + "/merge";
+	}
+
+	public Set<ProjectScopedBranch> getContributingBranchesForCommit(ObjectId commitId) {
+		Set<ProjectScopedBranch> branches = null;
+		if (commitId.name().equals(buildCommitHash))
+			branches = getBuildCommitContributingBranches();
+		else if (mergePreview != null && commitId.name().equals(mergePreview.getMergeCommitHash()))
+			branches = mergePreview.getContributingBranches();
+		Preconditions.checkArgument(branches != null && !branches.isEmpty(),
+				"No contributing branches recorded for pull request commit %s", commitId.name());
+		return branches;
 	}
 
 	public String getBuildRef() {
@@ -850,12 +874,17 @@ public class PullRequest extends ProjectBelonging
 
 	public void setBuilds(Collection<Build> builds) {
 		this.builds = builds;
+		currentBuilds = null;
 	}
 	
+	public boolean isCurrentBuild(Build build) {
+		return matchesBuildCommit(build.getCommitHash(), build.getContributingBranches());
+	}
+
 	public Collection<Build> getCurrentBuilds() {
 		if (currentBuilds == null) {
 			currentBuilds = builds.stream()
-						.filter(it->it.getCommitHash().equals(getBuildCommitHash()))
+						.filter(this::isCurrentBuild)
 						.collect(Collectors.toList());
 		} 
 		return currentBuilds;
@@ -911,14 +940,14 @@ public class PullRequest extends ProjectBelonging
 	}
 
 	@Nullable
-	public String getCheckError() {
-		return checkError;
+	public String getReconciliationError() {
+		return reconciliationError;
 	}
 
-	public void setCheckError(@Nullable String checkError) {
-		if (checkError != null) 
-			checkError = StringUtils.abbreviate(checkError, MAX_CHECK_ERROR_LEN);
-		this.checkError = checkError;
+	public void setReconciliationError(@Nullable String reconciliationError) {
+		if (reconciliationError != null)
+			reconciliationError = StringUtils.abbreviate(reconciliationError, MAX_RECONCILIATION_ERROR_LEN);
+		this.reconciliationError = reconciliationError;
 	}
 
 	public boolean isVisitedAfter(Date date) {
@@ -958,11 +987,28 @@ public class PullRequest extends ProjectBelonging
 		return mergedIntoTarget;
 	}
 
+	public boolean isDraftPrepared() {
+		return draftPrepared;
+	}
+
+	public void setDraftPrepared(boolean draftPrepared) {
+		this.draftPrepared = draftPrepared;
+	}
+
 	public boolean isSourceOutdated() {
 		if (sourceOutdated == null) {
-			var sourceHead = Preconditions.checkNotNull(getSourceHead());
-			sourceOutdated = !getGitService().isMergedInto(getTargetProject(),
-					null, getTarget().getObjectId(), sourceHead);
+			var sourceHead = getLatestUpdate().getHeadCommitId();
+			var targetHead = getTarget().getObjectId();
+			var project = getTargetProject();
+			var gitService = getGitService();
+			boolean outdated = !gitService.isMergedInto(project, null, targetHead, sourceHead);
+			if (!outdated) {
+				// After a target reset, the comparison base can still be a former target tip.
+				var base = getComparisonBase();
+				outdated = !base.clean() || (!base.commit().equals(targetHead)
+						&& !gitService.isPullRequestSourceTreeUpToDate(project, base.commit(), sourceHead, targetHead));
+			}
+			sourceOutdated = outdated;
 		}
 		return sourceOutdated;
 	}
@@ -989,28 +1035,128 @@ public class PullRequest extends ProjectBelonging
 		var review = getReview(user);
 		return review != null && review.getStatus() != PullRequestReview.Status.EXCLUDED;
 	}
-	
-	public boolean canCommentOnCommit(String commitHash) {
-		if (commitHash.equals(baseCommitHash))
-			return true;
-		for (PullRequestUpdate update: getUpdates()) {
-			for (RevCommit commit: update.getCommits())
-				if (commit.name().equals(commitHash))
-					return true;
-		}
-		return false;
+
+	public ComparisonBase getComparisonBase() {
+		return getComparisonBase(true);
 	}
-	
-	public Collection<RevCommit> getPendingCommits() {
-		if (pendingCommits == null) {
-			pendingCommits = new HashSet<>();
-			Project project = getTargetProject();
-			ObjectId headCommitId = ObjectId.fromString(getLatestUpdate().getHeadCommitHash());
-			ObjectId targetHeadCommitId = ObjectId.fromString(getLatestUpdate().getTargetHeadCommitHash());
-			pendingCommits = getGitService().getReachableCommits(project, Lists.newArrayList(headCommitId), 
-					Lists.newArrayList(targetHeadCommitId)); 
+
+	@Nullable
+	public ComparisonBase getComparisonBase(boolean mustRelated) {
+		var comparisonBase = getLatestUpdate().getComparisonBase(getComparisonTarget());
+		if (mustRelated)
+			return Objects.requireNonNull(comparisonBase);
+		else
+			return comparisonBase;
+	}
+
+	private ObjectId getComparisonTarget() {
+		return isMerged() && getMergePreview() != null ? getMergePreview().getLandingCommitId() : getTarget().getObjectId();
+	}
+
+	public Set<ObjectId> getTargetTips(PullRequestUpdate through, ObjectId target) {
+		var tips = new LinkedHashSet<ObjectId>();
+		tips.add(target);
+		for (var update : getSortedUpdates()) {
+			tips.add(update.getTargetHeadCommitId());
+			if (update.equals(through))
+				break;
 		}
-		return pendingCommits;
+		return tips;
+	}
+
+	public List<RevCommit> getCommits() {
+		if (commits == null) {
+			commits = getGitService().getReachableCommits(
+					getProject(),
+					Set.of(getLatestUpdate().getHeadCommitId()),
+					getTargetTips(getLatestUpdate(), getComparisonTarget()));
+			Collections.reverse(commits);
+		}
+		return commits;
+	}
+
+	List<RevCommit> getCommits(PullRequestUpdate update) {
+		if (commitsByUpdate == null)
+			commitsByUpdate = groupCommitsByUpdate();
+		return commitsByUpdate.computeIfAbsent(update, it -> {
+			var updates = getSortedUpdates();
+			int index = updates.indexOf(it);
+			var excluded = getTargetTips(it, getComparisonTarget());
+			if (index > 0)
+				excluded.add(updates.get(index - 1).getHeadCommitId());
+			var reachable = getGitService().getReachableCommits(getProject(), Set.of(it.getHeadCommitId()), excluded);
+			var range = new ArrayList<>(getCommits());
+			range.retainAll(new HashSet<>(reachable));
+			return range;
+		});
+	}
+
+	private Map<PullRequestUpdate, List<RevCommit>> groupCommitsByUpdate() {
+		var groups = new HashMap<PullRequestUpdate, List<RevCommit>>();
+		var updates = getSortedUpdates();
+		var commits = getCommits();
+		if (updates.size() == 1) {
+			groups.put(updates.get(0), new ArrayList<>(commits));
+			return groups;
+		}
+
+		Map<ObjectId, RevCommit> byId = new HashMap<>();
+		for (var commit : commits)
+			byId.put(commit, commit);
+		Map<ObjectId, List<RevCommit>> groupByCommit = new HashMap<>();
+		ObjectId previousHead = null;
+		for (var update : updates) {
+			var head = update.getHeadCommitId();
+			// A historical head outside the current PR needs its original Git range.
+			if (!byId.containsKey(head))
+				return new HashMap<>();
+			var group = new ArrayList<RevCommit>();
+			groups.put(update, group);
+			var pending = new ArrayDeque<ObjectId>();
+			pending.push(head);
+			boolean reachedPrevious = previousHead == null;
+			while (!pending.isEmpty()) {
+				var id = pending.pop();
+				if (id.equals(previousHead))
+					reachedPrevious = true;
+				var commit = byId.get(id);
+				if (commit != null && groupByCommit.putIfAbsent(id, group) == null)
+					Collections.addAll(pending, commit.getParents());
+			}
+			// After a rewind or divergent push, a commit can belong to more than one update.
+			if (!reachedPrevious)
+				return new HashMap<>();
+			previousHead = head;
+		}
+		for (var commit : commits)
+			groupByCommit.get(commit).add(commit);
+		return groups;
+	}
+
+	public ObjectId getSinceCommitId(Date sinceDate) {
+		var lastVisitedCommitId = getComparisonBase().commit();
+		for (PullRequestUpdate update: getSortedUpdates()) {
+			if (update.getDate().before(sinceDate))
+				lastVisitedCommitId = update.getHeadCommitId();
+		}
+		return getComparisonBaseCommit(lastVisitedCommitId);
+	}
+
+	public ObjectId getComparisonBaseCommit(ObjectId previousHead) {
+		var comparisonBase = getComparisonBase().commit();
+		if (previousHead.equals(comparisonBase))
+			return previousHead;
+		var mergeBase = getGitService().getMergeBase(
+				getProject(), previousHead,
+				getProject(), getLatestUpdate().getHeadCommitId());
+		if (mergeBase != null && isRelatedCommit(mergeBase))
+			return mergeBase;
+		else
+			return comparisonBase;
+	}
+
+	public boolean isRelatedCommit(ObjectId commitId) {
+		return getComparisonBase().commit().equals(commitId) || getCommits().contains(commitId);
 	}
 
 	public List<User> getParticipants() {
@@ -1030,21 +1176,17 @@ public class PullRequest extends ProjectBelonging
 		return new ArrayList<>(participants);
 	}
 	
-	public boolean isValid() {
-		return getMissingCommits().isEmpty();
-	}
-
-	public Collection<ObjectId> getMissingCommits() {
-		if (missingCommits == null) {
-			Set<ObjectId> objIds = new LinkedHashSet<>();
-			objIds.add(ObjectId.fromString(baseCommitHash));
-			for (PullRequestUpdate update: updates) {
-				objIds.add(ObjectId.fromString(update.getTargetHeadCommitHash()));
-				objIds.add(ObjectId.fromString(update.getHeadCommitHash()));
-			}
-			missingCommits = getGitService().filterNonExistants(targetProject, objIds);
+	public boolean isCommitsMissing() {
+		var checkObjs = new HashSet<ObjectId>();
+		var targetCommitId = isMerged() && getMergePreview() != null ? getMergePreview().getLandingCommitId() : getTarget().getObjectId(false);
+		if (targetCommitId == null)
+			return true;
+		checkObjs.add(targetCommitId);
+		for (var update: getUpdates()) {
+			checkObjs.add(update.getHeadCommitId());
+			checkObjs.add(update.getTargetHeadCommitId());
 		}
-		return missingCommits;
+		return !getGitService().hasObjects(getProject(), checkObjs.toArray(new ObjectId[checkObjs.size()]));
 	}
 
 	/*
@@ -1061,6 +1203,10 @@ public class PullRequest extends ProjectBelonging
 	
 	public static String getChangeObservable(Long requestId) {
 		return PullRequest.class.getName() + ":" + requestId;
+	}
+
+	public static String getStackChangeObservable(Long requestId) {
+		return getChangeObservable(requestId) + ":stack";
 	}
 
 	public Collection<PullRequestDescriptionRevision> getDescriptionRevisions() {
@@ -1082,10 +1228,8 @@ public class PullRequest extends ProjectBelonging
 	public Collection<Long> getFixedIssueIds() {
 		if (fixedIssueIds == null) {
 			fixedIssueIds = new HashSet<>();
-			for (PullRequestUpdate update: getUpdates()) {
-				for (RevCommit commit: update.getCommits())
-					fixedIssueIds.addAll(getProject().parseFixedIssueIds(commit.getFullMessage()));
-			}
+			for (RevCommit commit: getCommits())
+				fixedIssueIds.addAll(getProject().parseFixedIssueIds(commit.getFullMessage()));
 			fixedIssueIds.addAll(getProject().parseFixedIssueIds(getTitle()));
 			if (getDescription() != null)
 				fixedIssueIds.addAll(getProject().parseFixedIssueIds(getDescription()));
@@ -1104,19 +1248,21 @@ public class PullRequest extends ProjectBelonging
 	}
 	
 	public boolean isBuildCommitOutdated() {
-		MergePreview mergePreview = checkMergePreview();
-		if (getBuildCommitHash() != null) {
-			return mergePreview == null
-					|| mergePreview.getMergeCommitHash() == null
-					|| !mergePreview.getMergeCommitHash().equals(getBuildCommitHash());
-		} else {
-			return mergePreview != null && mergePreview.getMergeCommitHash() != null;
-		}
+		var preview = getCurrentMergePreview();
+		if (preview == null || preview.getMergeCommitHash() == null)
+			return !matchesBuildCommit(null, null);
+		return !matchesBuildCommit(preview.getMergeCommitHash(), preview.getContributingBranches());
 	}
 	
 	public boolean isBuildRequirementSatisfied() {
+		return isBuildRequirementSatisfied(getCurrentMergePreview());
+	}
+
+	private boolean isBuildRequirementSatisfied(@Nullable MergePreview preview) {
 		BuildRequirement requirement = getBuildRequirement();
-		if (requirement.isStrictMode() && !requirement.getRequiredJobs().isEmpty() && isBuildCommitOutdated())
+		if (requirement.isStrictMode() && !requirement.getRequiredJobs().isEmpty()
+				&& (preview == null || preview.getMergeCommitHash() == null
+				|| !matchesBuildCommit(preview.getMergeCommitHash(), preview.getContributingBranches())))
 			return false;
 		
 		for (Build build: getCurrentBuilds()) {
@@ -1132,7 +1278,7 @@ public class PullRequest extends ProjectBelonging
 	
 	public boolean isSignatureRequirementSatisfied() {
 		return getProject().isCommitSignatureRequirementSatisfied(getSubmitter(), 
-				getTargetBranch(), getLatestUpdate().getHeadCommit());
+				getEffectiveTargetBranch(), getLatestUpdate().getHeadCommit());
 	}
 	
 	@Override
@@ -1177,41 +1323,98 @@ public class PullRequest extends ProjectBelonging
 		}
 	}
 	
-	public BuildRequirement getBuildRequirement() {
-		if (buildRequirement == null) {
-			BranchProtection protection = getTargetProject().getBranchProtection(getTargetBranch(), getSubmitter());
-			ObjectId requestHeadId = ObjectId.fromString(getLatestUpdate().getHeadCommitHash());
-			var mergeBaseId = getGitService().getMergeBase(
-					getProject(), ObjectId.fromString(getLatestUpdate().getTargetHeadCommitHash()),
-					getProject(), requestHeadId);
-			buildRequirement = protection.getBuildRequirement(getTargetProject(), mergeBaseId,
-					requestHeadId, new HashMap<>());
+	public String getEffectiveTargetBranch() {
+		var project = getTargetProject();
+		if (isOpen() && project.equals(getSourceProject())) {
+			var trunks = project.getPullRequestTrunkBranches();
+			if (!trunks.isEmpty() && !trunks.contains(getTargetBranch()))
+				return getPullRequestService().getStackGraph(project).getEffectiveTargetBranch(this);
 		}
+		return getTargetBranch();
+	}
+
+	public BranchProtection getBranchProtection() {
+		return getBranchProtection(getEffectiveTargetBranch());
+	}
+
+	private BranchProtection getBranchProtection(String targetBranch) {
+		return getTargetProject().getBranchProtection(targetBranch, getSubmitter());
+	}
+
+	public List<String> getChangedFiles() {
+		return getTargetProject().getChangedFiles(getComparisonBase().commit(), getLatestUpdate().getHeadCommitId());
+	}
+
+	public void invalidateGitState() {
+		prefetchedLatestUpdate = null;
+		mergedIntoTarget = null;
+		sourceOutdated = null;
+		commits = null;
+		commitsByUpdate = null;
+		fixedIssueIds = null;
+		buildRequirement = null;
+		sourceCommitMessageErrorOpt = null;
+		violatedFileTypes = null;
+	}
+
+	public BuildRequirement getBuildRequirement() {
+		if (buildRequirement == null)
+			buildRequirement = getBranchProtection().getBuildRequirement(this::getChangedFiles);
 		return buildRequirement;
 	}
 	
+	/** The selected PR's merge message can still be edited in the manual merge dialog. */
 	@Nullable
 	public String checkMergeCondition() {
+		var blocker = getBlockingAncestor();
+		if (blocker != null)
+			return blocker.getStackBlockingMessage();
+		var error = checkStatus();
+		return error != null ? error : checkOwnMergeCondition(getCurrentMergePreview());
+	}
+
+	@Nullable
+	public PullRequest getBlockingAncestor() {
+		if (isOpen() && !isNew() && getTargetProject().equals(getSourceProject())) {
+			var trunks = getTargetProject().getPullRequestTrunkBranches();
+			if (!trunks.isEmpty() && !trunks.contains(getTargetBranch()))
+				return getPullRequestService().getBlockingAncestor(this);
+		}
+		return null;
+	}
+
+	public String getStackBlockingMessage() {
+		return "Blocked by pull request #%d (%s ← %s)".formatted(getNumber(), getTargetBranch(), getSourceBranch());
+	}
+
+	@Nullable
+	private String checkStatus() {
     	if (!isOpen())
     		return _T("Pull request already closed");
-    	String checkError = getCheckError();
-    	if (checkError != null)
-    		return MessageFormat.format(_T("Pull request is in error: {0}"), checkError);
+		String reconciliationError = getReconciliationError();
+		if (reconciliationError != null)
+			return MessageFormat.format(_T("Pull request is in error: {0}"), reconciliationError);
 		if (isWorkInProgress())
 			return _T("Pull request is work in progress");
-			
-    	MergePreview preview = checkMergePreview();
+		return null;
+	}
+
+	@Nullable
+	public String checkOwnMergeCondition(@Nullable MergePreview preview) {
+		var error = checkStatus();
+		if (error != null)
+			return error;
     	if (preview == null)
     		return _T("Merge preview not calculated yet");
-    	if (preview.getMergeCommitHash() == null)
-    		return _T("There are merge conflicts");
+		if (preview.getMergeCommitHash() == null)
+			return preview.getFailure() != null ? preview.getFailure().describe() : _T("There are merge conflicts");
     	if (!isAllReviewsApproved())
     		return _T("Waiting for approvals");
-    	if (!isBuildRequirementSatisfied())
+		if (!isBuildRequirementSatisfied(preview))
     		return _T("Some required builds not passed");
     	if (!isSignatureRequirementSatisfied())
     		return _T("No valid signature for head commit");
-		var commitMessageError = checkCommitMessages();
+		var commitMessageError = checkSourceCommitMessages();
 		if (commitMessageError != null)
 			return commitMessageError.toString();		
 		var violatedFileTypes = getViolatedFileTypes();
@@ -1221,28 +1424,36 @@ public class PullRequest extends ProjectBelonging
 	}
 	
 	public String getDefaultMergeCommitMessage() {
+		return getDefaultMergeCommitMessage(getEffectiveTargetBranch());
+	}
+
+	public String getDefaultMergeCommitMessage(String targetBranch) {
 		if (getMergeStrategy() != SQUASH_SOURCE_BRANCH_COMMITS) {
 			return "Merges PR #" + getNumber() + " from " + getSourceBranch()
-					+ " into " + getTargetBranch() + "\n\n" + getTitle();
+					+ " into " + targetBranch + "\n\n" + getTitle();
 		} else {
 			var commitMessage = getTitle();
 			if (getDescription() != null)
 				commitMessage += "\n\n" + getDescription();
 			commitMessage += "\n\n" + "Merges PR #" + getNumber() + " from " + getSourceBranch()
-					+ " into " + getTargetBranch();
+					+ " into " + targetBranch;
 			return commitMessage;
 		}
 	}
 
 	@Nullable
-	public String checkMergeCommitMessage(User user, @Nullable String commitMessage) {
-		if (isMergeCommitMessageRequired()) {
-			var branchProtection = getProject().getBranchProtection(getTargetBranch(), user);
-			if (commitMessage == null)
-				commitMessage = getDefaultMergeCommitMessage();
-			return branchProtection.checkCommitMessage(commitMessage, getMergeStrategy() != SQUASH_SOURCE_BRANCH_COMMITS);
-		}
-		return null;
+	public String checkMergeCommitMessage(@Nullable String commitMessage) {
+		if (!isMergeCommitMessageRequired())
+			return null;
+		return checkMergeCommitMessage(getEffectiveTargetBranch(), commitMessage);
+	}
+
+	@Nullable
+	public String checkMergeCommitMessage(String targetBranch, @Nullable String commitMessage) {
+		if (commitMessage == null)
+			commitMessage = getDefaultMergeCommitMessage(targetBranch);
+		return getBranchProtection(targetBranch)
+				.checkCommitMessage(commitMessage, getMergeStrategy() != SQUASH_SOURCE_BRANCH_COMMITS);
 	}
 
 	@Nullable
@@ -1281,16 +1492,21 @@ public class PullRequest extends ProjectBelonging
 			return _T("Source branch no longer exists");
 		if (getSource().isDefault())
 			return _T("Source branch is default branch");
-		MergePreview preview = checkMergePreview();
+		if (getSourceProject().isPullRequestTrunkBranch(getSourceBranch()))
+			return _T("Source branch is a trunk branch");
+		MergePreview preview = getCurrentMergePreview();
 		if (preview == null)
 			return _T("Merge preview not calculated yet");
 		if (!getSource().getObjectName().equals(preview.getHeadCommitHash()) 
 				&& !getSource().getObjectName().equals(preview.getMergeCommitHash())) {
 			return _T("Change not updated yet");
 		}
-		PullRequestService manager = OneDev.getInstance(PullRequestService.class);
-		if (!manager.queryOpenTo(getSource()).isEmpty())
+		var source = getSource();
+		var openRequests = getPullRequestService().queryOpen(source);
+		if (openRequests.stream().anyMatch(request -> source.equals(request.getTarget())))
 			return _T("Some other pull requests are opening to this branch");
+		if (!openRequests.isEmpty())
+			return _T("Some other open pull requests use this source branch");
 		return null;
 	}
 	
@@ -1307,44 +1523,48 @@ public class PullRequest extends ProjectBelonging
 		if (mergeStrategy == SQUASH_SOURCE_BRANCH_COMMITS || mergeStrategy == CREATE_MERGE_COMMIT)
 			return true;
 		if (mergeStrategy == CREATE_MERGE_COMMIT_IF_NECESSARY) {
-			var preview = checkMergePreview();
-			if (preview != null && preview.getMergeCommitHash() != null) {
-				return !preview.getMergeCommitHash().equals(preview.getHeadCommitHash());
-			} else {
-				ObjectId requestHead = getLatestUpdate().getHeadCommit().copy();
-				ObjectId targetHead = getTarget().getObjectId();
-				return !getGitService().isMergedInto(getProject(), null, targetHead, requestHead);
-			}
+			var preview = getCurrentMergePreview();
+			return preview != null && preview.getMergeCommitHash() != null
+					&& !preview.getMergeCommitHash().equals(preview.getHeadCommitHash());
 		}
 		return false;
 	}
 
 	@Nullable
 	public CommitMessageError checkCommitMessages() {
-		if (commitMessageErrorOpt == null) {
-			CommitMessageError error = null;
-			if (mergeStrategy != SQUASH_SOURCE_BRANCH_COMMITS) {
-				error = getProject().checkCommitMessages(getTargetBranch(), getSubmitter(),
-						getBaseCommit().copy(), getLatestUpdate().getHeadCommit().copy(), new HashMap<>());
-			}
-			if (error == null && autoMerge.isEnabled()) {
-				var system = OneDev.getInstance(UserService.class).getSystem();
-				var errorMessage = checkMergeCommitMessage(system, autoMerge.getCommitMessage());
-				if (errorMessage != null)
-					error = new CommitMessageError(null, errorMessage);
-			}
-			commitMessageErrorOpt = Optional.ofNullable(error);
+		var error = checkSourceCommitMessages();
+		if (error == null && autoMerge.isEnabled()) {
+			var messageError = checkMergeCommitMessage(autoMerge.getCommitMessage());
+			if (messageError != null)
+				return new CommitMessageError(null, messageError);
 		}
-		return commitMessageErrorOpt.orElse(null);
+		return error;
+	}
+
+	@Nullable
+	public String checkAutoMergeCondition() {
+		var error = checkMergeCondition();
+		return error != null ? error : checkMergeCommitMessage(autoMerge.getCommitMessage());
+	}
+
+	@Nullable
+	private CommitMessageError checkSourceCommitMessages() {
+		if (mergeStrategy == SQUASH_SOURCE_BRANCH_COMMITS)
+			return null;
+		if (sourceCommitMessageErrorOpt == null) {
+			var protection = getBranchProtection();
+			sourceCommitMessageErrorOpt = protection.hasCommitMessageRules()
+					? Optional.ofNullable(getGitService().checkCommitMessages(protection, getProject(),
+							getComparisonBase().commit(), getLatestUpdate().getHeadCommitId(), new HashMap<>()))
+					: Optional.empty();
+		}
+		return sourceCommitMessageErrorOpt.orElse(null);
 	}
 
 	public Collection<String> getViolatedFileTypes() {
-		if (violatedFileTypesOpt == null) {
-			var violatedFileTypes = getProject().getViolatedFileTypes(getTargetBranch(), getSubmitter(),
-					getBaseCommit().copy(), getLatestUpdate().getHeadCommit().copy(), new HashMap<>());
-			violatedFileTypesOpt = Optional.of(violatedFileTypes);
-		}
-		return violatedFileTypesOpt.get();
+		if (violatedFileTypes == null)
+			violatedFileTypes = getBranchProtection().getViolatedFileTypes(this::getChangedFiles);
+		return violatedFileTypes;
 	}
 
 	public static String getSerialLockName(Long requestId) {
@@ -1447,7 +1667,7 @@ public class PullRequest extends ProjectBelonging
 			work = work.substring(4);
 		}
 		var commitTypes = CONVENTIONAL_COMMIT_TYPES;
-		var branchProtection = getProject().getBranchProtection(getTargetBranch(), getSubmitter());
+		var branchProtection = getBranchProtection();
 		if (branchProtection.getCommitMessageChecker() instanceof ConventionalCommitChecker conventionalCommitChecker 
 				&& !conventionalCommitChecker.getCommitTypes().isEmpty()) {
 			commitTypes = conventionalCommitChecker.getCommitTypes();
@@ -1493,6 +1713,27 @@ public class PullRequest extends ProjectBelonging
 		if (description.length() == 0)
 			description = null;
 		return description;
+	}
+
+	@Nullable
+	public User getResponsibilityAi(Predicate<User> hasResponsibility) {
+		return getAssignees().stream()
+				.filter(it -> it.getType() == AI && hasResponsibility.test(it))
+				.min(Comparator.comparing(User::getId))
+				.orElse(getSubmitter().getType() == AI ? getSubmitter() : null);
+	}
+
+	@Nullable
+	public User getMergeAssigneeAi() {
+		return getMergeAssigneeAi(getAssignees());
+	}
+
+	@Nullable
+	public static User getMergeAssigneeAi(Collection<User> assignees) {
+		return assignees.stream()
+				.filter(it -> it.getType() == AI && it.getAiSetting().shouldMergeIfAcceptable())
+				.min(Comparator.comparing(User::getId))
+				.orElse(null);
 	}
 
 	private static PullRequestService getPullRequestService() {

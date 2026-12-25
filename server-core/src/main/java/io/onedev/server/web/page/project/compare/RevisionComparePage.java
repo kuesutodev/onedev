@@ -5,6 +5,7 @@ import static io.onedev.server.ai.ToolUtils.wrapForChat;
 import static io.onedev.server.search.commit.Revision.Type.COMMIT;
 import static io.onedev.server.web.translation.Translation._T;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import io.onedev.server.model.support.CompareContext;
 import jakarta.inject.Inject;
 
 import org.apache.wicket.Component;
@@ -48,12 +50,8 @@ import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.service.GitService;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.CodeComment;
-import io.onedev.server.model.CodeCommentReply;
-import io.onedev.server.model.CodeCommentStatusChange;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
-import io.onedev.server.model.support.CompareContext;
-import io.onedev.server.model.support.Mark;
 import io.onedev.server.search.commit.CommitQuery;
 import io.onedev.server.search.commit.Revision;
 import io.onedev.server.search.commit.RevisionCriteria;
@@ -78,6 +76,7 @@ import io.onedev.server.web.page.project.commits.CommitDetailPage;
 import io.onedev.server.web.page.project.overview.ProjectOverviewPage;
 import io.onedev.server.web.page.project.pullrequests.create.NewPullRequestPage;
 import io.onedev.server.web.page.project.pullrequests.detail.activities.PullRequestActivitiesPage;
+import io.onedev.server.web.util.DiffPlanarRange;
 import io.onedev.server.web.util.EditParamsAware;
 
 public class RevisionComparePage extends ProjectPage implements RevisionAnnotationSupport, EditParamsAware {
@@ -101,7 +100,13 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	private static final String PARAM_RIGHT = "right";
 	
 	private static final String PARAM_COMPARE_WITH_MERGE_BASE = "compare-with-merge-base";
-	
+
+	private static final String PARAM_SOURCE_UPDATE_PREVIEW = "source-update-preview";
+
+	private static final String PARAM_PATH = "path";
+
+	private static final String PARAM_BLAME = "blame";
+
 	private static final String PARAM_WHITESPACE_OPTION = "whitespace-option";
 	
 	private static final String PARAM_COMMENT = "comment";
@@ -111,8 +116,6 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	private static final String PARAM_PATH_FILTER = "path-filter";
 	
 	private static final String PARAM_COMMIT_QUERY = "commit-query";
-	
-	private static final String PARAM_BLAME_FILE = "blame-file";
 	
 	private static final String PARAM_TAB = "tab";
 	
@@ -161,14 +164,11 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	public static RevisionComparePage.State getState(CodeComment comment, CompareContext compareContext) {
 		RevisionComparePage.State state = new RevisionComparePage.State();
 		state.commentId = comment.getId();
-		state.mark = comment.getMark();
 		state.compareWithMergeBase = false;
 		Project project = comment.getProject();
 		state.leftSide = new ProjectAndRevision(project, compareContext.getOldCommitHash());
 		state.rightSide = new ProjectAndRevision(project, compareContext.getNewCommitHash());
 		state.tabPanel = RevisionComparePage.TabPanel.FILE_CHANGES;
-		state.whitespaceOption = compareContext.getWhitespaceOption();
-		state.pathFilter = compareContext.getPathFilter();
 		return state;
 	}
 	
@@ -182,14 +182,18 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		else
 			params.add(PARAM_RIGHT, state.rightSide.getProjectId());
 		params.add(PARAM_COMPARE_WITH_MERGE_BASE, state.compareWithMergeBase);
-		if (state.whitespaceOption != WhitespaceOption.IGNORE_TRAILING)
+		if (state.sourceUpdatePreview)
+			params.add(PARAM_SOURCE_UPDATE_PREVIEW, true);
+		if (state.blobPath != null)
+			params.add(PARAM_PATH, state.blobPath);
+		if (state.blame)
+			params.add(PARAM_BLAME, true);
+		if (state.whitespaceOption != null)
 			params.add(PARAM_WHITESPACE_OPTION, state.whitespaceOption.name());
 		if (state.pathFilter != null)
 			params.add(PARAM_PATH_FILTER, state.pathFilter);
 		if (state.commitQuery != null)
 			params.add(PARAM_COMMIT_QUERY, state.commitQuery);
-		if (state.blameFile != null)
-			params.add(PARAM_BLAME_FILE, state.blameFile);
 		if (state.commentId != null)
 			params.add(PARAM_COMMENT, state.commentId);
 		if (state.mark != null)
@@ -219,9 +223,6 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		else
 			state.leftSide = new ProjectAndRevision(getProject(), null);
 		
-		if (state.leftSide.getRevision() != null)
-			leftCommitId = state.leftSide.getCommit().copy();
-		
 		str = params.get(PARAM_RIGHT).toString();
 		if (str != null) 
 			state.rightSide = new ProjectAndRevision(str);
@@ -230,38 +231,24 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		else
 			state.rightSide = new ProjectAndRevision(getProject(), null);
 		
-		if (state.rightSide.getRevision() != null)
-			rightCommitId = state.rightSide.getCommit().copy();
-		
-		state.compareWithMergeBase = params.get(PARAM_COMPARE_WITH_MERGE_BASE).toBoolean(true);
-		
-		/*
-		 * When compare across different projects, left revision and right revision might not 
-		 * exist in same project and this cause many difficulties such as calculating changes, 
-		 * recording comment revisions, or get permanent mark urls. So we add below constraint as
-		 * merge base commit and right side revision are guaranteed to be both in right side 
-		 * project  
-		 */
-		if (!state.compareWithMergeBase && !state.leftSide.getProject().equals(state.rightSide.getProject())) 
-			throw new IllegalArgumentException(_T("Can only compare with common ancestor when different projects are involved"));
+		state.sourceUpdatePreview = params.get(PARAM_SOURCE_UPDATE_PREVIEW).toBoolean(false);
+		state.compareWithMergeBase = !state.sourceUpdatePreview
+				&& params.get(PARAM_COMPARE_WITH_MERGE_BASE).toBoolean(true);
 		
 		state.pathFilter = params.get(PARAM_PATH_FILTER).toString();
-		state.blameFile = params.get(PARAM_BLAME_FILE).toString();
-		state.whitespaceOption = WhitespaceOption.ofName(
-				params.get(PARAM_WHITESPACE_OPTION).toString(WhitespaceOption.IGNORE_TRAILING.name()));
-		
+		state.blobPath = params.get(PARAM_PATH).toString();
+		state.mark = DiffPlanarRange.of(params.get(PARAM_MARK).toString());
+		state.blame = params.get(PARAM_BLAME).toBoolean(false);
+		state.whitespaceOption = WhitespaceOption.ofName(params.get(PARAM_WHITESPACE_OPTION).toString());
 		state.commitQuery = params.get(PARAM_COMMIT_QUERY).toString();
 		
 		state.commentId = params.get(PARAM_COMMENT).toOptionalLong();
-		state.mark = Mark.fromString(params.get(PARAM_MARK).toString());
-		
-		state.tabPanel = TabPanel.of(params.get(PARAM_TAB).toString());
 		
 		requestModel = new LoadableDetachableModel<PullRequest>() {
 
 			@Override
 			protected PullRequest load() {
-				if (state.leftSide.getBranch() != null && state.rightSide.getBranch() != null) {
+				if (!state.sourceUpdatePreview && state.leftSide.getBranch() != null && state.rightSide.getBranch() != null) {
 					ProjectAndBranch left = new ProjectAndBranch(state.leftSide.toString());
 					ProjectAndBranch right = new ProjectAndBranch(state.rightSide.toString());
 					return pullRequestService.findEffective(left, right);
@@ -272,17 +259,31 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 			
 		};
 
-		if (leftCommitId != null && rightCommitId != null) {
-			mergeBase = gitService.getMergeBase(
-					state.rightSide.getProject(), rightCommitId,
-					state.leftSide.getProject(), leftCommitId);
-		}
+		String tab = params.get(PARAM_TAB).toString();
+		state.tabPanel = tab == null && (state.blobPath != null || state.commentId != null)
+				? TabPanel.FILE_CHANGES : TabPanel.of(tab);
 	}
 		
 	@Override
 	protected void onInitialize() {
 		super.onInitialize();
-		
+
+		if (state.leftSide.getRevision() != null)
+			leftCommitId = state.leftSide.getCommit().copy();
+		if (state.rightSide.getRevision() != null)
+			rightCommitId = state.rightSide.getCommit().copy();
+
+		// Cross-project diffs, comments and permanent links need both commits in the right
+		// project. The merge base is guaranteed to exist there even if the left commit does not.
+		if (!state.compareWithMergeBase && !state.leftSide.getProject().equals(state.rightSide.getProject()))
+			throw new IllegalArgumentException(_T("Can only compare with common ancestor when different projects are involved"));
+
+		if (!state.sourceUpdatePreview && leftCommitId != null && rightCommitId != null) {
+			mergeBase = gitService.getMergeBase(
+					state.rightSide.getProject(), rightCommitId,
+					state.leftSide.getProject(), leftCommitId);
+		}
+
 		add(new AffinalRevisionPicker("leftRevSelector", state.leftSide.getProjectId(), state.leftSide.getRevision()) { 
 
 			@Override
@@ -290,12 +291,15 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				State newState = new State();
 				newState.leftSide = new ProjectAndRevision(project, revision);
 				newState.rightSide = state.rightSide;
+				newState.blobPath = state.blobPath;
+				newState.blame = state.blame;
 				newState.pathFilter = state.pathFilter;
 				newState.tabPanel = state.tabPanel;
 				newState.whitespaceOption = state.whitespaceOption;
 				newState.compareWithMergeBase = state.compareWithMergeBase;
 				newState.commentId = state.commentId;
-				newState.mark = state.mark;
+				if (state.mark != null && !state.mark.isLeftSide())
+					newState.mark = state.mark;
 				newState.tabPanel = state.tabPanel;
 
 				PageParameters params = paramsOf(project, newState);
@@ -317,7 +321,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(mergeBase != null && !mergeBase.equals(leftCommitId));
+				setVisible(!state.sourceUpdatePreview && mergeBase != null && !mergeBase.equals(leftCommitId));
 			}
 			
 		};
@@ -328,10 +332,13 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				State newState = new State();
 				newState.leftSide = state.leftSide;
 				newState.rightSide = state.rightSide;
+				newState.blobPath = state.blobPath;
+				newState.blame = state.blame;
 				newState.whitespaceOption = state.whitespaceOption;
 				newState.compareWithMergeBase = !state.compareWithMergeBase;
 				newState.commentId = state.commentId;
-				newState.mark = state.mark;
+				if (state.mark != null && !state.mark.isLeftSide())
+					newState.mark = state.mark;
 				newState.tabPanel = state.tabPanel;
 				
 				PageParameters params = RevisionComparePage.paramsOf(projectModel.getObject(), newState);
@@ -384,12 +391,15 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				State newState = new State();
 				newState.leftSide = state.leftSide;
 				newState.rightSide = new ProjectAndRevision(project, revision);
+				newState.blobPath = state.blobPath;
+				newState.blame = state.blame;
 				newState.pathFilter = state.pathFilter;
 				newState.tabPanel = state.tabPanel;
 				newState.whitespaceOption = state.whitespaceOption;
 				newState.compareWithMergeBase = state.compareWithMergeBase;
 				newState.commentId = state.commentId;
-				newState.mark = state.mark;
+				if (state.mark != null && state.mark.isLeftSide() && !state.compareWithMergeBase)
+					newState.mark = state.mark;
 				newState.tabPanel = state.tabPanel;
 				
 				PageParameters params = paramsOf(getProject(), newState);
@@ -405,12 +415,19 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				State newState = new State();
 				newState.leftSide = state.rightSide;
 				newState.rightSide = state.leftSide;
+				newState.blobPath = state.blobPath;
+				newState.blame = state.blame;
 				newState.pathFilter = state.pathFilter;
 				newState.tabPanel = state.tabPanel;
 				newState.whitespaceOption = state.whitespaceOption;
 				newState.compareWithMergeBase = state.compareWithMergeBase;
 				newState.commentId = state.commentId;
-				newState.mark = state.mark;
+				if (state.mark != null) {
+					if (!state.compareWithMergeBase)
+						newState.mark = new DiffPlanarRange(!state.mark.isLeftSide(), state.mark);
+					else if (state.mark.isLeftSide())
+						newState.mark = state.mark;
+				}
 				
 				setResponsePage(RevisionComparePage.class,paramsOf(newState.leftSide.getProject(), newState));
 			}
@@ -430,15 +447,11 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 			protected void onConfigure() {
 				super.onConfigure();
 				
-				if (mergeBase != null 
-						&& getLoginUser() != null 
-						&& state.leftSide.getBranch()!=null 
-						&& state.rightSide.getBranch()!=null) {
-					PullRequest request = requestModel.getObject();
-					setVisible(request == null && !mergeBase.equals(rightCommitId));
-				} else {
-					setVisible(false);
-				}
+				setVisible(!state.sourceUpdatePreview && getLoginUser() != null
+						&& mergeBase != null && !mergeBase.equals(rightCommitId)
+						&& state.leftSide.getBranch() != null && state.rightSide.getBranch() != null
+						&& SecurityUtils.canWorkOnProject(state.leftSide.getProject())
+						&& requestModel.getObject() == null);
 			}
 			
 		});
@@ -489,12 +502,12 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(leftCommitId != null && rightCommitId != null && mergeBase == null);
+				setVisible(leftCommitId != null && rightCommitId != null && !canCompare());
 			}
 			
 		});
 		
-		if (mergeBase != null) {
+		if (canCompare()) {
 			List<Tab> tabs = new ArrayList<>();
 			
 			tabs.add(new AjaxActionTab(Model.of(_T("Commits"))) {
@@ -542,12 +555,20 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		setOutputMarkupId(true);
 	}
 	
+	private boolean canCompare() {
+		return mergeBase != null || (state.sourceUpdatePreview && leftCommitId != null && rightCommitId != null);
+	}
+
 	@Override
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
 		response.render(CssHeaderItem.forReference(
 				new io.onedev.server.web.asset.revisioncompare.RevisionCompareCssResourceReference()));
 		response.render(CssHeaderItem.forReference(new RevisionCompareCssResourceReference()));
+	}
+
+	private RevisionDiffPanel getRevisionDiff() {
+		return (RevisionDiffPanel) get(TAB_PANEL_ID);
 	}
 
 	private void newTabPanel(@Nullable AjaxRequestTarget target) {
@@ -566,20 +587,20 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		WebMarkupContainer tabPanel;
 		switch (state.tabPanel) {
 		case FILE_CHANGES:
-			IModel<String> blameModel = new IModel<String>() {
+			IModel<Boolean> blameModel = new IModel<>() {
 
 				@Override
 				public void detach() {
 				}
 
 				@Override
-				public String getObject() {
-					return state.blameFile;
+				public Boolean getObject() {
+					return state.blame;
 				}
 
 				@Override
-				public void setObject(String object) {
-					state.blameFile = object;
+				public void setObject(Boolean blame) {
+					state.blame = blame;
 					pushState(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null));
 				}
 				
@@ -599,6 +620,9 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				@Override
 				public void setObject(String object) {
 					state.pathFilter = object;
+					state.commentId = null;
+					state.blobPath = null;
+					state.mark = null;
 					pushState(RequestCycle.get().find(AjaxRequestTarget.class).orElse(null));
 				}
 				
@@ -611,7 +635,13 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 
 				@Override
 				public WhitespaceOption getObject() {
-					return state.whitespaceOption;
+					if (state.whitespaceOption != null) {
+						return state.whitespaceOption;
+					} else if (getOpenComment() != null) {
+						return getOpenComment().getCompareContext().getWhitespaceOption();
+					} else {
+						return null;
+					}
 				}
 
 				@Override
@@ -624,23 +654,52 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 			
 			tabPanel = new RevisionDiffPanel(TAB_PANEL_ID, 
 					state.compareWithMergeBase?mergeBase.name():state.leftSide.getRevision(), 
-					state.rightSide.getRevision(), pathFilterModel, whitespaceOptionModel,
-					blameModel, this) {
+					state.rightSide.getRevision(), state.blobPath, state.mark, pathFilterModel,
+					whitespaceOptionModel, blameModel, state.sourceUpdatePreview ? null : this) {
 				
+				@Override
+				protected void onChangeSelected(AjaxRequestTarget target, String blobPath) {
+					state.blobPath = blobPath;
+					state.commentId = null;
+					state.mark = null;
+					pushState(target);
+				}
+
+				@Override
+				protected void onMark(AjaxRequestTarget target, String blobPath, DiffPlanarRange mark) {
+					state.blobPath = blobPath;
+					state.mark = mark;
+					pushState(target);
+				}
+
+				@Override
+				protected String getMarkUrl(String blobPath, DiffPlanarRange mark) {
+					if (state.sourceUpdatePreview)
+						return null;
+					State markState = new State();
+					markState.leftSide = new ProjectAndRevision(state.rightSide.getProject(),
+							(state.compareWithMergeBase ? mergeBase : leftCommitId).name());
+					markState.rightSide = new ProjectAndRevision(state.rightSide.getProject(), rightCommitId.name());
+					markState.blobPath = blobPath;
+					markState.mark = mark;
+					markState.blame = state.blame;
+					markState.pathFilter = state.pathFilter;
+					markState.tabPanel = TabPanel.FILE_CHANGES;
+					markState.whitespaceOption = state.whitespaceOption;
+					markState.compareWithMergeBase = false;
+					return urlFor(RevisionComparePage.class, paramsOf(markState.rightSide.getProject(), markState)).toString();
+				}
+
 				@Override
 				protected Project getProject() {
 					return projectModel.getObject();
 				}
 
-				@Override
-				protected boolean isContextDifferent(CompareContext compareContext) {
-					return !compareContext.getOldCommitHash().equals(leftCommitId.name()) 
-							|| !compareContext.getNewCommitHash().equals(rightCommitId.name());
-				}
-
 			};
 			break;
 		default:
+			var commitBase = state.sourceUpdatePreview ? leftCommitId : mergeBase;
+			boolean includeLeft = !state.compareWithMergeBase && !commitBase.equals(leftCommitId);
 			tabPanel = new CommitListPanel(TAB_PANEL_ID, new IModel<String>() {
 
 				@Override
@@ -664,15 +723,10 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				protected CommitQuery getBaseQuery() {
 					List<Revision> revisions = new ArrayList<>();
 					
-					revisions.add(new Revision(COMMIT, mergeBase.name(), true));
+					revisions.add(new Revision(COMMIT, commitBase.name(), true));
 					revisions.add(new Revision(COMMIT, rightCommitId.name(), false));
-
-					Project rightProject = state.rightSide.getProject();
-					if (rightProject.equals(state.leftSide.getProject()) 
-							&& !state.compareWithMergeBase 
-							&& !mergeBase.equals(leftCommitId)) {
+					if (includeLeft)
 						revisions.add(new Revision(COMMIT, leftCommitId.name(), false));
-					} 
 					return new CommitQuery(Lists.newArrayList(new RevisionCriteria(revisions)));
 				}
 
@@ -683,7 +737,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 				
 			};
 			
-			if (!mergeBase.equals(leftCommitId) && !state.compareWithMergeBase) 
+			if (includeLeft)
 				tabPanel.add(AttributeAppender.append("class", "with-merge-base"));
 			
 			break;
@@ -702,7 +756,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		CharSequence url = RequestCycle.get().urlFor(RevisionComparePage.class, params);
 		pushState(target, url.toString(), state);
 	}
-	
+
 	@Override
 	protected void onPopState(AjaxRequestTarget target, Serializable data) {
 		super.onPopState(target, data);
@@ -722,11 +776,14 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 
 	@Override
 	protected boolean isPermitted() {
-		return SecurityUtils.canReadCode(getProject());
+		return SecurityUtils.canReadCode(getProject())
+				&& SecurityUtils.canReadCode(state.leftSide.getProject())
+				&& SecurityUtils.canReadCode(state.rightSide.getProject());
 	}
 	
 	public static class State implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 		
 		public ProjectAndRevision leftSide;
@@ -734,8 +791,11 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		public ProjectAndRevision rightSide;
 		
 		public boolean compareWithMergeBase = true;
-		
-		public WhitespaceOption whitespaceOption = WhitespaceOption.IGNORE_TRAILING;
+
+		public boolean sourceUpdatePreview;
+
+		@Nullable
+		public WhitespaceOption whitespaceOption;
 		
 		@Nullable
 		public TabPanel tabPanel;
@@ -744,16 +804,18 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		public String commitQuery;
 
 		@Nullable
-		public String pathFilter;
-		
+		public String blobPath;
+
+		public boolean blame;
+
 		@Nullable
-		public String blameFile;
+		public String pathFilter;
 		
 		@Nullable
 		public Long commentId;
 		
 		@Nullable
-		public Mark mark;
+		public DiffPlanarRange mark;
 		
 		public State() {
 		}
@@ -762,9 +824,11 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 			leftSide = state.leftSide;
 			rightSide = state.rightSide;
 			compareWithMergeBase = state.compareWithMergeBase;
+			sourceUpdatePreview = state.sourceUpdatePreview;
 			whitespaceOption = state.whitespaceOption;
+			blobPath = state.blobPath;
+			blame = state.blame;
 			pathFilter = state.pathFilter;
-			blameFile = state.blameFile;
 			commentId = state.commentId;
 			mark = state.mark;
 			tabPanel = state.tabPanel;
@@ -772,11 +836,6 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		
 	}
 
-	@Override
-	public Mark getMark() {
-		return state.mark;
-	}
-	
 	@Override
 	public CodeComment getOpenComment() {
 		if (state.commentId != null)
@@ -787,15 +846,16 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 
 	@Override
 	public void onCommentOpened(AjaxRequestTarget target, CodeComment comment) {
-		state.mark = comment.getMark();
 		state.commentId = comment.getId();
+		state.blobPath = null;
+		state.mark = null;
 		pushState(target);
 	}
 
 	@Override
-	public void onCommentClosed(AjaxRequestTarget target) {
+	public void onCommentClosed(AjaxRequestTarget target, String blobPath) {
+		state.blobPath = blobPath;
 		state.commentId = null;
-		state.mark = null;
 		pushState(target);
 	}
 	
@@ -805,57 +865,10 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	}
 	
 	@Override
-	public void onMark(AjaxRequestTarget target, Mark mark) {
-		state.mark = mark;
-		pushState(target);
-	}
-
-	@Override
-	public void onUnmark(AjaxRequestTarget target) {
+	public void onAddComment(AjaxRequestTarget target) {
+		state.commentId = null;
 		state.mark = null;
 		pushState(target);
-	}
-	
-	@Override
-	public void onAddComment(AjaxRequestTarget target, Mark mark) {
-		state.commentId = null;
-		state.mark = mark;
-		pushState(target);
-	}
-
-	@Override
-	public void onSaveComment(CodeComment comment) {
-		if (comment.isNew())
-			codeCommentService.create(comment);
-		else
-			codeCommentService.update(comment);
-	}
-	
-	@Override
-	public void onSaveCommentReply(CodeCommentReply reply) {
-		if (reply.isNew())
-			codeCommentReplyService.create(reply);
-		else
-			codeCommentReplyService.update(reply);
-	}
-
-	@Override
-	public void onSaveCommentStatusChange(CodeCommentStatusChange change, String note) {
-		codeCommentStatusChangeService.create(change, note);
-	}
-	
-	@Override
-	public String getMarkUrl(Mark mark) {
-		State markState = new State();
-		markState.leftSide = new ProjectAndRevision(state.rightSide.getProject(), 
-				state.compareWithMergeBase?mergeBase.name():leftCommitId.name());
-		markState.rightSide = new ProjectAndRevision(state.rightSide.getProject(), rightCommitId.name());
-		markState.mark = mark;
-		markState.pathFilter = state.pathFilter;
-		markState.tabPanel = TabPanel.FILE_CHANGES;
-		markState.whitespaceOption = state.whitespaceOption;
-		markState.compareWithMergeBase = false;
-		return urlFor(RevisionComparePage.class, paramsOf(markState.rightSide.getProject(), markState)).toString();
 	}
 
 	@Override
@@ -865,7 +878,10 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 
 	@Override
 	public PageParameters getParamsAfterEdit() {
-		return paramsOf(getProject(), state);
+		// A branch may advance when the edit is committed, so keep the comparison and file without the old range.
+		PageParameters params = getParamsBeforeEdit();
+		params.remove(PARAM_MARK);
+		return params;
 	}
 
 	@Override
@@ -878,7 +894,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 		Map<CodeComment, PlanarRange> oldComments = new HashMap<>();
 		for (CodeComment comment: commentsModel.getObject()) {
 			ObjectId oldCommitId = state.compareWithMergeBase?mergeBase:leftCommitId;
-			if (comment.getMark().getCommitHash().equals(oldCommitId.name()) 
+			if (comment.getMark().getCommitId().equals(oldCommitId)
 					&& comment.getMark().getPath().equals(blobPath)) {
 				oldComments.put(comment, comment.getMark().getRange());
 			}
@@ -890,7 +906,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	public Map<CodeComment, PlanarRange> getNewComments(String blobPath) {
 		Map<CodeComment, PlanarRange> newComments = new HashMap<>();
 		for (CodeComment comment: commentsModel.getObject()) {
-			if (comment.getMark().getCommitHash().equals(rightCommitId.name())
+			if (comment.getMark().getCommitId().equals(rightCommitId)
 					&& comment.getMark().getPath().equals(blobPath)) {
 				newComments.put(comment, comment.getMark().getRange());
 			}
@@ -956,7 +972,7 @@ public class RevisionComparePage extends ProjectPage implements RevisionAnnotati
 	@Override
 	public List<ChatTool> getChatTools() {
 		var tools = super.getChatTools();
-		if (mergeBase != null) {
+		if (canCompare()) {
 			var projectId = getProject().getId();
 			var oldCommitId = state.compareWithMergeBase?mergeBase:state.leftSide.getCommit().copy();
 			var newCommitId = state.rightSide.getCommit().copy();

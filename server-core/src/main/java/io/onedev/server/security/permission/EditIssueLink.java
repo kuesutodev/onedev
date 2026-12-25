@@ -1,12 +1,11 @@
 package io.onedev.server.security.permission;
 
 import io.onedev.server.model.LinkSpec;
-import io.onedev.server.util.facade.UserFacade;
 import org.apache.shiro.authz.Permission;
 
 import org.jspecify.annotations.Nullable;
 
-public class EditIssueLink implements BasePermission {
+public class EditIssueLink implements WritePermission {
 
 	private final LinkSpec link;
 	
@@ -22,10 +21,5 @@ public class EditIssueLink implements BasePermission {
 		} else {
 			return new AccessProject().implies(p);
 		}
-	}
-
-	@Override
-	public boolean isApplicable(@Nullable UserFacade user) {
-		return user != null;
 	}
 }

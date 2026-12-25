@@ -29,6 +29,7 @@ import static org.eclipse.jgit.lib.Constants.R_HEADS;
 import java.io.File;
 import java.io.IOException;
 import java.io.ObjectStreamException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.nio.file.Files;
 import java.text.MessageFormat;
@@ -102,6 +103,7 @@ import io.onedev.server.event.project.DefaultBranchChanged;
 import io.onedev.server.event.project.ProjectCreated;
 import io.onedev.server.event.project.ProjectDeleted;
 import io.onedev.server.event.project.RefUpdated;
+import io.onedev.server.event.project.TrunkBranchesChanged;
 import io.onedev.server.event.system.SystemStarted;
 import io.onedev.server.event.system.SystemStarting;
 import io.onedev.server.event.system.SystemStopped;
@@ -112,6 +114,7 @@ import io.onedev.server.git.GitUtils;
 import io.onedev.server.git.command.CloneCommand;
 import io.onedev.server.git.command.LfsFetchAllCommand;
 import io.onedev.server.git.command.LfsFetchCommand;
+import io.onedev.server.git.hook.GitPreReceiveChecker;
 import io.onedev.server.git.hook.HookUtils;
 import io.onedev.server.git.service.GitService;
 import io.onedev.server.model.Build;
@@ -255,6 +258,9 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	private GitService gitService;
 
 	@Inject
+	private Set<GitPreReceiveChecker> preReceiveCheckers;
+
+	@Inject
 	private TaskScheduler taskScheduler;
 
 	@Inject
@@ -320,7 +326,6 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	@Override
 	public void update(Project project) {
 		Preconditions.checkState(!project.isNew());
-		checkProjectParent(project);
 		String oldPath = project.getPath();
 		String newPath = project.calcPath();
 		if (!newPath.equals(oldPath)) {
@@ -353,7 +358,6 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	@Override
 	public void create(User user, Project project) {
 		Preconditions.checkState(project.isNew());
-		checkProjectParent(project);
 		Project parent = project.getParent();
 		if (parent != null && parent.isNew()) {
 			create(user, parent);
@@ -403,8 +407,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	public void on(EntityPersisted event) {
 		if (event.getEntity() instanceof Project) {
 			ProjectFacade facade = ((Project) event.getEntity()).getFacade();
-			if (facade.getId() > 0)
-				transactionService.runAfterCommit(() -> cache.put(facade.getId(), facade));
+			transactionService.runAfterCommit(() -> cache.put(facade.getId(), facade));
 		}
 	}
 	
@@ -466,14 +469,15 @@ public class DefaultProjectService extends BaseEntityService<Project>
 				query.setParameter("descendant", forkChild);
 				query.executeUpdate();
 
-				query = getSession().createMutationQuery(String.format("update Build set %s=:fork where %s=:descendant",
-						Build.PROP_NUMBER_SCOPE, Build.PROP_PROJECT));
+				// Pull request deletion also locks the request before its builds.
+				query = getSession().createMutationQuery(String.format("update PullRequest set %s=:fork where %s=:descendant",
+						PullRequest.PROP_NUMBER_SCOPE, PullRequest.PROP_TARGET_PROJECT));
 				query.setParameter("fork", fork);
 				query.setParameter("descendant", forkChild);
 				query.executeUpdate();
 
-				query = getSession().createMutationQuery(String.format("update PullRequest set %s=:fork where %s=:descendant",
-						PullRequest.PROP_NUMBER_SCOPE, PullRequest.PROP_TARGET_PROJECT));
+				query = getSession().createMutationQuery(String.format("update Build set %s=:fork where %s=:descendant",
+						Build.PROP_NUMBER_SCOPE, Build.PROP_PROJECT));
 				query.setParameter("fork", fork);
 				query.setParameter("descendant", forkChild);
 				query.executeUpdate();
@@ -488,7 +492,8 @@ public class DefaultProjectService extends BaseEntityService<Project>
 		}
 
 		var user = userService.getSystem();
-		for (PullRequest request: project.getOutgoingRequests()) {
+		// Match the lock order used by bulk pull request deletion.
+		for (PullRequest request: project.getOutgoingRequests().stream().sorted().toList()) {
 			if (!request.getTargetProject().equals(project) && request.isOpen())
 				pullRequestService.discard(user, request, "Source project is deleted.");
 			// Bulk updates leave managed requests referencing the project when Hibernate flushes.
@@ -547,13 +552,6 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			return null;
 	}
 
-	private void checkProjectParent(Project project) {
-		for (var parent = project.getParent(); parent != null; parent = parent.getParent()) {
-			if (Project.DEFAULT_ID.equals(parent.getId()))
-				throw new ExplicitException("Project defaults cannot be used as a parent project");
-		}
-	}
-
 	@Sessional
 	@Override
 	public Project setup(Subject subject, String path) {
@@ -571,8 +569,6 @@ public class DefaultProjectService extends BaseEntityService<Project>
 					criteria.add(Restrictions.isNull(Project.PROP_PARENT));
 				criteria.add(Restrictions.eq(Project.PROP_NAME, name));
 				child = find(criteria);
-				if (child != null && Project.DEFAULT_ID.equals(child.getId()))
-					throw new ExplicitException("Project defaults cannot be used as an import target or parent project");
 				if (child == null) {
 					if (project == null && !SecurityUtils.canCreateRootProjects(subject))
 						throw new UnauthorizedException(_T("Not authorized to create root project"));
@@ -638,7 +634,15 @@ public class DefaultProjectService extends BaseEntityService<Project>
 				if (withLfs)
 					// Use origin instead of real url as otherwise the command will 
 					// report EOF error when fetch from a local path
-					new LfsFetchAllCommand(toGitDir, "origin").run();
+					new LfsFetchAllCommand(toGitDir, "origin") {
+						@Override
+						protected Commandline newGit() {
+							var git = super.newGit();
+							// Ignore HEAD:.lfsconfig while retaining the local origin URL.
+							git.envs().put("GIT_CONFIG", new File(toGitDir, "config").getAbsolutePath());
+							return git;
+						}
+					}.run();
 			} else {
 				var remoteUrl = clusterService.getServerUrl(fromActiveServer) + "/" + fromPath;
 				callWithClusterCredential(git -> {
@@ -775,6 +779,10 @@ public class DefaultProjectService extends BaseEntityService<Project>
 			}
 			if (!storedConfig.getBoolean("uploadpack", "allowAnySHA1InWant", false)) {
 				storedConfig.setBoolean("uploadpack", null, "allowAnySHA1InWant", true);
+				changed = true;
+			}
+			if (!storedConfig.getBoolean("uploadpack", "allowFilter", false)) {
+				storedConfig.setBoolean("uploadpack", null, "allowFilter", true);
 				changed = true;
 			}
 
@@ -966,6 +974,93 @@ public class DefaultProjectService extends BaseEntityService<Project>
 
 	@Transactional
 	@Override
+	public void updatePullRequestTrunkBranch(Subject subject, Project project, String branch, boolean trunk) {
+		if (!SecurityUtils.canManagePullRequests(subject, project))
+			throw new UnauthorizedException();
+		if (branch.equals(project.getDefaultBranch()))
+			throw new NotAcceptableException(_T("The default branch is always a trunk branch"));
+		if (project.getObjectId(GitUtils.branch2ref(branch), false) == null)
+			throw new NotAcceptableException(MessageFormat.format(_T("Branch \"{0}\" no longer exists"), branch));
+		updatePullRequestTrunkBranch(SecurityUtils.getUser(subject), project, branch, trunk);
+	}
+
+	private void updatePullRequestTrunkBranch(@Nullable User user, Project project, String branch, boolean trunk) {
+		var setting = project.getPullRequestSetting();
+		var branches = new HashSet<>(setting.getTrunkBranches());
+		if (trunk ? branches.add(branch) : branches.remove(branch)) {
+			var event = new TrunkBranchesChanged(user, project, project.getPullRequestTrunkBranches());
+			setting.setTrunkBranches(branches);
+			dao.persist(project);
+			listenerRegistry.post(event);
+		}
+	}
+
+	@Sessional
+	@Override
+	public List<String> checkBranchUpdate(Subject subject, Project project, String refName, ObjectId oldObjectId,
+			ObjectId newObjectId, Map<String, String> gitEnvs) {
+		List<String> errorMessages = new ArrayList<>();
+		if (!SecurityUtils.canWriteCode(subject, project)) {
+			errorMessages.add("You do not have permission to write to this branch");
+			return errorMessages;
+		}
+		var branchName = Preconditions.checkNotNull(GitUtils.ref2branch(refName));
+		var user = SecurityUtils.getUser(subject);
+		BranchProtection protection = project.getBranchProtection(branchName, user);
+		if (oldObjectId.equals(ObjectId.zeroId())) {
+			if (protection.isPreventCreation()) {
+				errorMessages.add("Cannot create this branch according to branch protection setting");
+			} else if (protection.isCommitSignatureRequired()
+					&& !project.hasValidCommitSignature(newObjectId, gitEnvs)) {
+				errorMessages.add("Cannot create this branch as branch protection setting "
+						+ "requires valid signature on head commit");
+			}
+		} else if (newObjectId.equals(ObjectId.zeroId())) {
+			if (protection.isPreventDeletion())
+				errorMessages.add("Cannot delete this branch according to branch protection setting");
+		} else if (protection.isPreventForcedPush()
+				&& !gitService.isMergedInto(project, gitEnvs, oldObjectId, newObjectId)) {
+			errorMessages.add("Cannot force-push to this branch according to branch protection setting");
+		} else if (protection.isCommitSignatureRequired()
+				&& !project.hasValidCommitSignature(newObjectId, gitEnvs)) {
+			errorMessages.add("Cannot push to this branch as branch protection rule requires "
+					+ "valid signature for head commit");
+		} else if (protection.isReviewRequiredForPush(project, oldObjectId, newObjectId, gitEnvs)) {
+			errorMessages.add("Review required for your change. Please submit pull request instead");
+		}
+		if (errorMessages.isEmpty() && !newObjectId.equals(ObjectId.zeroId())) {
+			var commitMessageError = gitService.checkCommitMessages(protection, project, oldObjectId, newObjectId, gitEnvs);
+			if (commitMessageError != null)
+				errorMessages.add(commitMessageError.toString());
+		}
+		if (errorMessages.isEmpty()) {
+			var violatedFileTypes = protection.getViolatedFileTypes(project, oldObjectId, newObjectId, gitEnvs);
+			if (!violatedFileTypes.isEmpty()) {
+				errorMessages.add("Your push contains disallowed file type(s): " + StringUtils.join(violatedFileTypes, ", "));
+			}
+		}
+		if (errorMessages.isEmpty()
+				&& !oldObjectId.equals(ObjectId.zeroId())
+				&& !newObjectId.equals(ObjectId.zeroId())
+				&& protection.isBuildRequiredForPush(project, oldObjectId, newObjectId, gitEnvs)) {
+			errorMessages.add("Build required for your change. Please submit pull request instead");
+		}
+		if (errorMessages.isEmpty()) {
+			for (var preReceiveChecker : preReceiveCheckers) {
+				var errorMessage = preReceiveChecker.check(project, user, refName, oldObjectId, newObjectId);
+				if (errorMessage != null)
+					errorMessages.add(errorMessage);
+			}
+		}
+		if (errorMessages.isEmpty() && newObjectId.equals(ObjectId.zeroId())) {
+			if (workspaceService.count(project, branchName) > 0)
+				errorMessages.add("There are workspaces on this branch. Please delete them first");
+		}
+		return errorMessages;
+	}
+
+	@Transactional
+	@Override
 	public void onDeleteBranch(Project project, String branchName) {
 		for (Iterator<BranchProtection> it = project.getBranchProtections().iterator(); it.hasNext(); ) {
 			BranchProtection protection = it.next();
@@ -1010,15 +1105,12 @@ public class DefaultProjectService extends BaseEntityService<Project>
 
 	@Override
 	public List<Project> query() {
-		EntityCriteria<Project> criteria = newCriteria();
-		criteria.add(Restrictions.gt(Project.PROP_ID, 0L));
-		criteria.setCacheable(true);
-		return query(criteria);
+		return query(true);
 	}
 
 	@Override
 	public int count() {
-		return cache.size();
+		return count(true);
 	}
 
 	private Order getOrder(EntitySort sort, CriteriaBuilder builder, From<Project, Project> root) {
@@ -1071,7 +1163,6 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	private Predicate[] getPredicates(Subject subject, @Nullable Criteria<Project> criteria, CriteriaQuery<?> query,
 									  From<Project, Project> from, CriteriaBuilder builder) {
 		List<Predicate> predicates = new ArrayList<>();
-		predicates.add(builder.gt(from.get(Project.PROP_ID), 0));
 		if (!SecurityUtils.isAdministrator(subject)) {
 			Collection<Project> projects = SecurityUtils.getAuthorizedProjects(subject, new AccessProject());
 			if (!projects.isEmpty()) {
@@ -1323,6 +1414,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	public ArtifactInfo getSiteArtifactInfo(Long projectId, String siteArtifactPath) {
 		return runOnActiveServer(projectId, new ClusterTask<>() {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -1442,10 +1534,18 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	
 	@Listen
 	public void on(RefUpdated event) {
-		Long projectId = event.getProject().getId();
+		var project = event.getProject();
+		Long projectId = project.getId();
 		directoryModified(projectId, getGitDir(projectId));
-		if (!event.getNewCommitId().equals(ObjectId.zeroId()))
+		if (!event.getNewCommitId().equals(ObjectId.zeroId())) {
 			writeLfsSinceCommits(projectId, Sets.newHashSet(event.getNewCommitId()));
+		} else {
+			var branch = GitUtils.ref2branch(event.getRefName());
+			if (branch != null && project.getPullRequestSetting().getTrunkBranches().contains(branch)
+					&& gitService.resolve(project, event.getRefName(), false) == null) {
+				transactionService.run(() -> updatePullRequestTrunkBranch(event.getUser(), project, branch, false));
+			}
+		}
 	}
 
 	@Listen
@@ -1655,6 +1755,7 @@ public class DefaultProjectService extends BaseEntityService<Project>
 	private BatchWorker getSyncWorker(Long projectId) {
 		return new BatchWorker("project-" + projectId + "-sync") {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override

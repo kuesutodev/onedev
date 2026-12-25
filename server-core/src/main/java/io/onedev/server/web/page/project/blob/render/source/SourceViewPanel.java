@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import io.onedev.server.model.support.CompareContext;
 import jakarta.inject.Inject;
 import jakarta.servlet.http.Cookie;
 
@@ -96,7 +97,6 @@ import io.onedev.server.model.CodeCommentReply;
 import io.onedev.server.model.CodeCommentStatusChange;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.User;
-import io.onedev.server.model.support.CompareContext;
 import io.onedev.server.model.support.Mark;
 import io.onedev.server.search.code.CodeSearchService;
 import io.onedev.server.search.code.hit.QueryHit;
@@ -157,8 +157,6 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 	
 	private static final String COOKIE_OUTLINE_WIDTH = "sourceView.outline.width";
 	
-	private static final String COOKIE_COMMENT_WIDTH = "sourceView.comment.width";
-
 	@Inject
 	private ObjectMapper objectMapper;
 
@@ -324,21 +322,12 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 		commentContainer = new WebMarkupContainer("comment", Model.of((PlanarRange)null)) {
 			
 			@Override
-			protected void onBeforeRender() {
-				WebRequest request = (WebRequest) RequestCycle.get().getRequest();
-				Cookie cookie = request.getCookie(COOKIE_COMMENT_WIDTH);
-				if (cookie != null) 
-					add(AttributeAppender.replace("style", "width:" + cookie.getValue() + "px"));
-				else 
-					add(AttributeAppender.replace("style", "width:360px"));
-
-				super.onBeforeRender();
-			}
-
-			@Override
 			public void renderHead(IHeaderResponse response) {
 				super.renderHead(response);
-				response.render(OnDomReadyHeaderItem.forScript("onedev.server.sourceView.initComment();"));
+				PlanarRange range = (PlanarRange) getDefaultModelObject();
+				String script = String.format("onedev.server.sourceView.initComment('%s', %s);",
+						getMarkupId(), range != null ? range.getToRow() : "null");
+				response.render(OnDomReadyHeaderItem.forScript(script));
 			}
 
 		};
@@ -367,25 +356,6 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 			}
 			
 		});
-		
-		head.add(new AjaxLink<Void>("locate") {
-
-			@Override
-			public void onClick(AjaxRequestTarget target) {
-				PlanarRange range = (PlanarRange) commentContainer.getDefaultModelObject();
-				String position = BlobRenderer.getSourcePosition(range);
-				position(target, position);
-				context.onPosition(target, position);
-				target.appendJavaScript(String.format("$('#%s').blur();", getMarkupId()));
-			}
-
-			@Override
-			protected void onConfigure() {
-				super.onConfigure();
-				setVisible(commentContainer.getDefaultModelObject() != null);
-			}
-			
-		}.setOutputMarkupId(true));
 		
 		head.add(new Label("status", new LoadableDetachableModel<String>() {
 
@@ -472,21 +442,6 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 				}
 
 				@Override
-				protected void onSaveCommentReply(AjaxRequestTarget target, CodeCommentReply reply) {
-					SourceViewPanel.this.onSaveCommentReply(target, reply);
-				}
-
-				@Override
-				protected void onSaveCommentStatusChange(AjaxRequestTarget target, CodeCommentStatusChange change, String note) {
-					SourceViewPanel.this.onSaveCommentStatusChange(target, change, note);
-				}
-				
-				@Override
-				protected boolean isContextDifferent(CompareContext compareContext) {
-					return SourceViewPanel.this.isContextDifferent(compareContext);
-				}
-
-				@Override
 				protected SuggestionSupport getSuggestionSupport() {
 					return SourceViewPanel.this.getSuggestionSupport(context.getOpenComment().getMark());
 				}
@@ -511,7 +466,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 							
 					String position = BlobRenderer.getSourcePosition(range);
 					String script = String.format("onedev.server.sourceView.openSelectionPopover(%s, '%s', %s);", 
-							convertToJson(range), context.getPositionUrl(position), SecurityUtils.getAuthUser()!=null);
+							convertToJson(range), context.getPositionUrl(position), SecurityUtils.getAuthUser()!=null && SecurityUtils.canWorkOnProject(context.getProject()));
 					target.appendJavaScript(script);
 					break;
 				case "explainSelection":
@@ -525,6 +480,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 					break;
 				case "addComment":
 					Preconditions.checkNotNull(SecurityUtils.getAuthUser());
+					SecurityUtils.checkWorkOnProject(context.getProject());
 					range = getRange(params, "param1", "param2", "param3", "param4");
 					var lines = context.getProject().getBlob(context.getBlobIdent(), true).getText().getLines();
 					var containTooLongLines = false;
@@ -602,10 +558,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 						
 						@Override
 						public void onClick(AjaxRequestTarget target) {
-							clearComment(target);
-							target.appendJavaScript("onedev.server.sourceView.clearMark();");
-							target.appendJavaScript("$(window).resize();");
-							context.onPosition(target, null);
+							closeComment(target);
 						}
 						
 					});
@@ -623,6 +576,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 							super.onSubmit(target);
 							
 							String content = contentInput.getModelObject();
+							SecurityUtils.checkWorkOnProject(context.getProject());
 							if (content.length() > CodeComment.MAX_CONTENT_LEN) {
 								error("Comment too long");
 								target.add(feedback);
@@ -634,8 +588,12 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 								comment.setContent(content);
 								comment.setUser(SecurityUtils.getAuthUser());
 								comment.setProject(context.getProject());
-								comment.setCompareContext(getCompareContext());
-								
+
+								CompareContext compareContext = new CompareContext();
+								compareContext.setOldCommitHash(context.getCommit().name());
+								compareContext.setNewCommitHash(context.getCommit().name());
+								comment.setCompareContext(compareContext);
+
 								codeCommentService.create(comment);
 								
 								CodeCommentPanel commentPanel = new CodeCommentPanel(fragment.getId(), comment.getId()) {
@@ -652,21 +610,6 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 									}
 
 									@Override
-									protected void onSaveCommentReply(AjaxRequestTarget target, CodeCommentReply reply) {
-										SourceViewPanel.this.onSaveCommentReply(target, reply);
-									}
-
-									@Override
-									protected void onSaveCommentStatusChange(AjaxRequestTarget target, CodeCommentStatusChange change, String note) {
-										SourceViewPanel.this.onSaveCommentStatusChange(target, change, note);
-									}
-									
-									@Override
-									protected boolean isContextDifferent(CompareContext compareContext) {
-										return SourceViewPanel.this.isContextDifferent(compareContext);
-									}
-
-									@Override
 									protected SuggestionSupport getSuggestionSupport() {
 										return SourceViewPanel.this.getSuggestionSupport(mark);
 									}
@@ -679,7 +622,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 										convertToJson(new CodeCommentInfo(comment, range)));
 								target.appendJavaScript(script);
 								
-								context.onCommentOpened(target, comment, range);
+								context.onCommentOpened(target, comment);
 							}
 						}
 
@@ -688,7 +631,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 					commentContainer.replace(fragment);
 					commentContainer.setVisible(true);
 					target.add(commentContainer);
-					context.onAddComment(target, range);
+					context.onAddComment(target);
 					target.appendJavaScript(String.format("onedev.server.sourceView.onAddComment(%s);", convertToJson(range)));
 					break;
 				case "openComment":
@@ -710,21 +653,6 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 						}
 
 						@Override
-						protected void onSaveCommentReply(AjaxRequestTarget target, CodeCommentReply reply) {
-							SourceViewPanel.this.onSaveCommentReply(target, reply);
-						}
-
-						@Override
-						protected void onSaveCommentStatusChange(AjaxRequestTarget target, CodeCommentStatusChange change, String note) {
-							SourceViewPanel.this.onSaveCommentStatusChange(target, change, note);
-						}
-						
-						@Override
-						protected boolean isContextDifferent(CompareContext compareContext) {
-							return SourceViewPanel.this.isContextDifferent(compareContext);
-						}
-
-						@Override
 						protected SuggestionSupport getSuggestionSupport() {
 							return SourceViewPanel.this.getSuggestionSupport(getComment().getMark());
 						}
@@ -738,7 +666,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 					script = String.format("onedev.server.sourceView.onCommentOpened(%s);", 
 							convertToJson(new CodeCommentInfo(comment, range)));
 					target.appendJavaScript(script);
-					context.onCommentOpened(target, comment, range);
+					context.onCommentOpened(target, comment);
 					break;
 				case "outlineSearch":
 					new ModalPanel(target) {
@@ -950,16 +878,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 		int toCh = scope.getToColumn();
 		return (fromLine < line || fromLine == line && fromCh<=ch) && (toLine > line || toLine == line && toCh >= ch);
 	}
-	
-	private CompareContext getCompareContext() {
-		CompareContext compareContext = new CompareContext();
-		compareContext.setOldCommitHash(context.getCommit().name());
-		compareContext.setNewCommitHash(context.getCommit().name());
-		if (context.getBlobIdent().path != null)
-			compareContext.setPathFilter(PatternSet.quoteIfNecessary(context.getBlobIdent().path));
-		return compareContext;
-	}
-	
+
 	private PlanarRange getRange(IRequestParameters params, String beginLineParam, String beginCharParam, 
 			String endLineParam, String endCharParam) {
 		int beginLine = params.getParameterValue(beginLineParam).toInt();
@@ -1079,7 +998,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 		translations.put("add-problem-comment", _T("Add comment"));
 
 		String script = String.format("onedev.server.sourceView.onDomReady("
-				+ "'%s', '%s', %s, %s, '%s', '%s', %s, %s, %s, %s, '%s', %s, %s);", 
+				+ "'%s', '%s', %s, %s, '%s', '%s', %s, %s, %s, %s, '%s', %s, %s, %s);",
 				JavaScriptEscape.escapeJavaScript(context.getBlobIdent().path),
 				JavaScriptEscape.escapeJavaScript(blob.getText().getContent()),
 				convertToJson(openCommentInfo),
@@ -1092,10 +1011,10 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 				sourceFormat.getTabSize(),
 				sourceFormat.getLineWrapMode(), 
 				convertToJson(annotationInfoModel.getObject()), 
-				convertToJson(translations));
+				convertToJson(translations), SecurityUtils.getAuthUser() != null && SecurityUtils.canWorkOnProject(context.getProject()));
 		response.render(OnDomReadyHeaderItem.forScript(script));
 		
-		if (markRange != null) {
+		if (markRange != null || context.getOpenComment() != null) {
 			script = String.format("onedev.server.sourceView.onWindowLoad(%s);", convertToJson(markRange));
 			response.render(OnLoadHeaderItem.forScript(script));
 		}
@@ -1345,30 +1264,11 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 		return menuItems;
 	}
 
-	private boolean isContextDifferent(CompareContext compareContext) {
-		String commitHash = context.getCommit().name();
-		return !compareContext.getOldCommitHash().equals(commitHash) 
-				|| !compareContext.getNewCommitHash().equals(commitHash);
-	}
-	
 	@Override
 	protected String getPlainName() {
 		return plainName;
 	}
-	
-	private void onSaveCommentReply(AjaxRequestTarget target, CodeCommentReply reply) {
-		reply.setCompareContext(getCompareContext());
-		if (reply.isNew())
-			codeCommentReplyService.create(reply);
-		else
-			codeCommentReplyService.update(reply);
-	}
-	
-	private void onSaveCommentStatusChange(AjaxRequestTarget target, CodeCommentStatusChange change, String note) {
-		change.setCompareContext(getCompareContext());
-		codeCommentStatusChangeService.create(change, note);
-	}
-	
+
 	private SuggestionSupport getSuggestionSupport(Mark mark) {
 		return new SuggestionSupport() {
 			
@@ -1392,7 +1292,7 @@ public class SourceViewPanel extends BlobViewPanel implements Positionable, Sear
 								if (branch != null)
 									bean.setBranch(branch);
 							}
-							new SuggestionApplyModalPanel(target, bean) {
+							new SuggestionApplyModalPanel(target, bean, context.getCommit().name()) {
 
 								@Override
 								protected CodeComment getComment() {

@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.shiro.authz.UnauthorizedException;
 import org.apache.wicket.Component;
 import org.apache.wicket.RestartResponseAtInterceptPageException;
 import org.apache.wicket.RestartResponseException;
@@ -31,6 +30,7 @@ import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.eclipse.jgit.lib.ObjectId;
+import org.jspecify.annotations.Nullable;
 
 import com.google.common.collect.Lists;
 
@@ -38,6 +38,8 @@ import io.onedev.server.OneDev;
 import io.onedev.server.ai.ChatTool;
 import io.onedev.server.ai.ChatToolAware;
 import io.onedev.server.ai.tools.issue.CreateIssue;
+import io.onedev.server.buildspec.BuildSpec;
+import io.onedev.server.git.BlobIdent;
 import io.onedev.server.model.Project;
 import io.onedev.server.search.entity.project.ProjectQuery;
 import io.onedev.server.security.SecurityUtils;
@@ -52,15 +54,19 @@ import io.onedev.server.web.behavior.infinitescroll.InfiniteScrollBehavior;
 import io.onedev.server.web.component.RepeatingView;
 import io.onedev.server.web.component.floating.FloatingPanel;
 import io.onedev.server.web.component.link.DropdownLink;
+import io.onedev.server.web.component.link.ViewStateAwareAjaxLink;
 import io.onedev.server.web.component.project.ProjectAvatar;
 import io.onedev.server.web.component.project.childrentree.ProjectChildrenTree;
+import io.onedev.server.web.component.svg.SpriteImage;
 import io.onedev.server.web.mapper.ProjectMapperUtils;
 import io.onedev.server.web.opengraph.OpenGraphHeaderMeta;
 import io.onedev.server.web.opengraph.OpenGraphHeaderMetaType;
 import io.onedev.server.web.page.layout.LayoutPage;
 import io.onedev.server.web.page.layout.SidebarMenu;
+import io.onedev.server.web.component.MaintenanceBadge;
 import io.onedev.server.web.page.layout.SidebarMenuItem;
 import io.onedev.server.web.page.project.blob.ProjectBlobPage;
+import io.onedev.server.web.page.project.blob.render.BlobRenderContext.Mode;
 import io.onedev.server.web.page.project.branches.ProjectBranchesPage;
 import io.onedev.server.web.page.project.builds.ProjectBuildsPage;
 import io.onedev.server.web.page.project.builds.detail.BuildDetailPage;
@@ -112,16 +118,7 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 		
 		projectPath = StringUtils.strip(projectPath, "/");
 		
-		Project project;
-		if (Project.DEFAULT_NAME.equals(projectPath)) {
-			if (!(this instanceof ProjectSettingPage))
-				throw new IllegalStateException();
-			if (!SecurityUtils.isAdministrator())
-				throw new UnauthorizedException();
-			project = getProjectService().load(Project.DEFAULT_ID);
-		} else {
-			project = getProjectService().findByPath(projectPath);
-		}
+		Project project = getProjectService().findByPath(projectPath);
 		if (project == null || !SecurityUtils.canAccessProject(project)) {
 			if (getLoginUser() != null)
 				throw new EntityNotFoundException("Project not found or inaccessible");
@@ -169,8 +166,6 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 	
 	@Override
 	protected List<SidebarMenu> getSidebarMenus() {
-		if (Project.DEFAULT_ID.equals(getProject().getId()))
-			return super.getSidebarMenus();
 		List<SidebarMenuItem> menuItems = new ArrayList<>();
 
 		menuItems.add(new SidebarMenuItem.Page("dashboard", _T("Overview"),
@@ -219,7 +214,24 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 		if (getProject().isCodeManagement()) {
 			menuItems.add(new SidebarMenuItem.Page("play-circle", _T("Builds"),
 					ProjectBuildsPage.class, ProjectBuildsPage.paramsOf(getProject(), 0),
-					Lists.newArrayList(BuildDetailPage.class, InvalidBuildPage.class)));
+					Lists.newArrayList(BuildDetailPage.class, InvalidBuildPage.class)) {
+				@Override
+				protected Component newActionLink(String componentId) {
+					if (!canOpenBuildSpec())
+						return super.newActionLink(componentId);
+
+					var link = new ViewStateAwareAjaxLink<Void>(componentId) {
+						@Override
+						public void onClick(AjaxRequestTarget target) {
+							openBuildSpec();
+						}
+					};
+					link.add(new SpriteImage("icon", "gear"));
+					link.add(AttributeAppender.replace("data-tippy-content", _T("Build Spec")));
+					link.add(AttributeAppender.replace("aria-label", _T("Build Spec")));
+					return link;
+				}
+			});
 		}
 		
 		if (getProject().isPackManagement() && SecurityUtils.canReadPack(getProject())) {
@@ -258,7 +270,12 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 		}
 
 		String avatarUrl = OneDev.getInstance(AvatarService.class).getProjectAvatarUrl(getProject().getId());
-		var menu = new SidebarMenu(new SidebarMenu.Header(avatarUrl, getProject().getName()), menuItems);
+		var menu = new SidebarMenu(new SidebarMenu.Header(avatarUrl, getProject().getName()) {
+			@Override
+			protected Component newBadge(String componentId) {
+				return new MaintenanceBadge(componentId, () -> getProject().isMaintenance() && isSubscriptionActive());
+			}
+		}, menuItems);
 
 		var contributions = new ArrayList<>(OneDev.getExtensions(ProjectMenuContribution.class));
 		contributions.sort(Comparator.comparing(ProjectMenuContribution::getOrder));
@@ -271,6 +288,59 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 		List<SidebarMenu> menus = super.getSidebarMenus();	
 		menus.add(menu);
 		return menus;
+	}
+
+	private boolean canOpenBuildSpec() {
+		var project = getProject();
+		return SecurityUtils.canReadCode(project)
+				&& project.getActiveServer(false) != null
+				&& (getAddBuildSpecDisabledReason(project.getDefaultBranch()) == null || isDefaultBuildSpecExists());
+	}
+
+	private boolean isDefaultBuildSpecExists() {
+		var project = getProject();
+		var branch = project.getBranchRef(project.getDefaultBranch());
+		if (branch != null) {
+			var commitId = branch.getObjectId();
+			if (project.findBlobIdent(commitId, BuildSpec.BLOB_PATH) != null)
+				return true;
+		}
+		return false;
+	}
+
+	@Nullable
+	protected String getAddBuildSpecDisabledReason(@Nullable String branch) {
+		var user = SecurityUtils.getAuthUser();
+		if (user == null)
+			return _T("Please login to perform this operation");
+		if (!SecurityUtils.canWriteCode(getProject()))
+			return _T("Code write permission is required for this operation");
+		var protection = getProject().getBranchProtection(branch, user);
+		if (protection.isReviewRequiredForModification(BuildSpec.BLOB_PATH)
+				|| protection.isBuildRequiredForModification(BuildSpec.BLOB_PATH)
+				|| protection.isCommitSignatureRequiredButNoSigningKey()) {
+			return _T("This operation is disallowed by branch protection rule");
+		}
+		return null;
+	}
+
+	private void openBuildSpec() {
+		var project = getProject();
+		var root = new BlobIdent(project, List.of());
+		if (isDefaultBuildSpecExists()) {
+			var spec = new BlobIdent(root.revision, BuildSpec.BLOB_PATH);
+			setResponsePage(ProjectBlobPage.class, ProjectBlobPage.paramsOf(project, spec));
+		} else {
+			var disabledReason = getAddBuildSpecDisabledReason(project.getDefaultBranch());
+			if (disabledReason != null) {
+				getSession().warn(disabledReason);
+				return;
+			}
+			var state = new ProjectBlobPage.State(root);
+			state.mode = Mode.ADD;
+			state.initialNewPath = BuildSpec.BLOB_PATH;
+			setResponsePage(ProjectBlobPage.class, ProjectBlobPage.paramsOf(project, state));
+		}
 	}
 
 	private SettingService getSettingService() {
@@ -416,9 +486,6 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
 		
-		if (Project.DEFAULT_ID.equals(getProject().getId()))
-			return;
-
 		String description = getProject().getDescription();
 		if(StringUtils.isBlank(description))
 			description = getProject().getName();
@@ -452,8 +519,6 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 
 	@Override
 	public List<ChatTool> getChatTools() {
-		if (Project.DEFAULT_ID.equals(getProject().getId()))
-			return Collections.emptyList();
 		var tools = new ArrayList<ChatTool>();
 		if (getProject().isIssueManagement()) 
 			tools.add(wrapForChat(new CreateIssue(getProject().getId())));
@@ -461,8 +526,6 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 	}
 
 	public static PageParameters paramsOf(Long projectId) {
-		if (Project.DEFAULT_ID.equals(projectId))
-			return paramsOf(Project.DEFAULT_NAME);
 		ProjectFacade project = getProjectService().findFacadeById(projectId);
 		return paramsOf(project.getPath());
 	}
@@ -474,7 +537,7 @@ public abstract class ProjectPage extends LayoutPage implements ProjectAware, Ch
 	}
 	
 	public static PageParameters paramsOf(Project project) {
-		return Project.DEFAULT_ID.equals(project.getId()) ? paramsOf(Project.DEFAULT_NAME) : paramsOf(project.getPath());
+		return paramsOf(project.getPath());
 	}
 	
 }

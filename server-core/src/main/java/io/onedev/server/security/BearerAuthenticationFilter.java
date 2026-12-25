@@ -4,7 +4,6 @@ import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.event.project.ProjectEvent;
 import io.onedev.server.service.AccessTokenService;
 import io.onedev.server.service.AgentTokenService;
-import io.onedev.server.service.UserService;
 import io.onedev.server.workspace.WorkspaceService;
 import io.onedev.server.job.JobService;
 import io.onedev.server.persistence.annotation.Sessional;
@@ -23,9 +22,6 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @Singleton
 public class BearerAuthenticationFilter extends ExceptionHandleFilter {
-	
-	@Inject
-	private UserService userService;
 	
 	@Inject
 	private AccessTokenService accessTokenService;
@@ -47,14 +43,15 @@ public class BearerAuthenticationFilter extends ExceptionHandleFilter {
 	protected boolean onPreHandle(ServletRequest request, ServletResponse response, Object mappedValue) {
     	Subject subject = SecurityUtils.getSubject();
 		if (!subject.isAuthenticated()) {
-			String bearerToken = SecurityUtils.getBearerToken((HttpServletRequest)request);
+			var httpRequest = (HttpServletRequest) request;
+			String bearerToken = SecurityUtils.getBearerToken(httpRequest);
 			if (bearerToken != null) {
 				if (clusterService.getCredential().equals(bearerToken)) {
-					ThreadContext.bind(userService.getSystem().asSubject());
+					SecurityUtils.bindAsSystem();
 				} else {
 					var accessToken = accessTokenService.findByValue(bearerToken);
 					if (accessToken != null) {
-						ThreadContext.bind(accessToken.asSubject());
+						SecurityUtils.bindAccessToken(httpRequest, accessToken, bearerToken);
 					} else {
 						var workspaceContext = workspaceService.getWorkspaceContext(bearerToken, false);
 						if (workspaceContext != null) {

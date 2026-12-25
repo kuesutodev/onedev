@@ -1,5 +1,6 @@
 package io.onedev.server.buildspec;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -66,6 +67,7 @@ import jakarta.validation.Validator;
 @ClassValidating
 public class BuildSpec implements Serializable, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private static final LoadingCache<String, byte[]> parseCache =  
@@ -177,7 +179,7 @@ public class BuildSpec implements Serializable, Validatable {
 						Collection<String> newCommitChain = new HashSet<>(commitChain);
 						newCommitChain.add(importCommit.name());
 						BuildSpec importedBuildSpec = aImport.getBuildSpec();
-						JobAuthorizationContext.push(new JobAuthorizationContext(aImport.getProject(), importCommit, null));
+						JobAuthorizationContext.push(new JobAuthorizationContext(aImport.getProject(), importCommit));
 						try {
 							importedBuildSpecs.addAll(importedBuildSpec.getImportedBuildSpecs(newCommitChain));
 						} finally {
@@ -2479,6 +2481,10 @@ public class BuildSpec implements Serializable, Validatable {
 
 	@SuppressWarnings("unused")
 	private void migrate47(VersionedYamlDoc doc, Stack<Integer> versions) {
+		// Legacy tags were still accepted after version 42. Normalize them before
+		// subsequent migrations look up implementations via the type property.
+		migrate42_processNode(doc);
+
 		for (NodeTuple specTuple: doc.getValue()) {
 			String specObjectKey = ((ScalarNode) specTuple.getKeyNode()).getValue();
 			if (specObjectKey.equals("services")) {
@@ -2930,6 +2936,90 @@ public class BuildSpec implements Serializable, Validatable {
 						var keyNode = (ScalarNode) tuple.getKeyNode();
 						if (keyNode.getValue().equals("artifacts"))
 							keyNode.setValue("siteFiles");
+					}
+				}
+			}
+		});
+	}
+
+	@SuppressWarnings("unused")
+	private void migrate57(VersionedYamlDoc doc, Stack<Integer> versions) {
+		for (var specTuple : doc.getValue()) {
+			if (((ScalarNode) specTuple.getKeyNode()).getValue().equals("jobs")) {
+				for (var jobNodeItem : ((SequenceNode) specTuple.getValueNode()).getValue()) {
+					var jobNode = (MappingNode) jobNodeItem;
+					if (getScalarProperty(jobNode, "executeInSandbox") == null) {
+						jobNode.getValue().add(new NodeTuple(
+								new ScalarNode(Tag.STR, "executeInSandbox"),
+								new ScalarNode(Tag.BOOL, "false")));
+					}
+				}
+			}
+		}
+	}
+
+	@SuppressWarnings("unused")
+	private void migrate58(VersionedYamlDoc doc, Stack<Integer> versions) {
+		migrateSteps(doc, versions, stepsNode -> {
+			for (var stepNodeItem : stepsNode.getValue()) {
+				var stepNode = (MappingNode) stepNodeItem;
+				if ("PullRepository".equals(getStepType(stepNode))
+						&& getScalarProperty(stepNode, "withCredential") == null) {
+					var userNameNode = getScalarProperty(stepNode, "userName");
+					var passwordSecretNode = getScalarProperty(stepNode, "passwordSecret");
+					var withCredential = userNameNode != null && !userNameNode.getTag().equals(Tag.NULL) && !userNameNode.getValue().isEmpty()
+							|| passwordSecretNode != null && !passwordSecretNode.getTag().equals(Tag.NULL) && !passwordSecretNode.getValue().isEmpty();
+					stepNode.getValue().add(new NodeTuple(
+							new ScalarNode(Tag.STR, "withCredential"),
+							new ScalarNode(Tag.BOOL, String.valueOf(withCredential))));
+				} else if ("PushRepository".equals(getStepType(stepNode))) {
+					stepNode.getValue().add(new NodeTuple(
+							new ScalarNode(Tag.STR, "withCredential"),
+							new ScalarNode(Tag.BOOL, String.valueOf(true))));
+				}
+			}
+		});
+	}
+
+	@SuppressWarnings("unused")
+	private void migrate59(VersionedYamlDoc doc, Stack<Integer> versions) {
+		migrateSteps(doc, versions, stepsNode -> {
+			for (var stepNodeItem : stepsNode.getValue()) {
+				var stepNode = (MappingNode) stepNodeItem;
+				if (!"RunContainerStep".equals(getStepType(stepNode)))
+					continue;
+				for (var stepTuple : stepNode.getValue()) {
+					if (((ScalarNode) stepTuple.getKeyNode()).getValue().equals("volumeMounts")
+							&& stepTuple.getValueNode() instanceof SequenceNode mountsNode) {
+						for (var mountNodeItem : mountsNode.getValue()) {
+							var mountNode = (MappingNode) mountNodeItem;
+							if (getScalarProperty(mountNode, "readOnly") == null) {
+								mountNode.getValue().add(new NodeTuple(
+										new ScalarNode(Tag.STR, "readOnly"),
+										new ScalarNode(Tag.BOOL, "false")));
+							}
+						}
+					}
+				}
+			}
+		});
+	}
+
+	@SuppressWarnings("unused")
+	private void migrate60(VersionedYamlDoc doc, Stack<Integer> versions) {
+		migrateSteps(doc, versions, stepsNode -> {
+			for (var stepNodeItem : stepsNode.getValue()) {
+				var stepNode = (MappingNode) stepNodeItem;
+				if (!"BuildImageStep".equals(getStepType(stepNode)))
+					continue;
+				for (var stepTuple : stepNode.getValue()) {
+					if (((ScalarNode) stepTuple.getKeyNode()).getValue().equals("output")) {
+						var outputNode = (MappingNode) stepTuple.getValueNode();
+						if (getScalarProperty(outputNode, "type").getValue().equals("RegistryOutput")) {
+							outputNode.getValue().add(new NodeTuple(
+									new ScalarNode(Tag.STR, "insecureRegistry"),
+									new ScalarNode(Tag.BOOL, "false")));
+						}
 					}
 				}
 			}

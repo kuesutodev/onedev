@@ -1,7 +1,19 @@
+.LayoutPage>body>.main:has(.revision-diff) {
+	container-type: size;
+}
+.revision-diff {
+	/* Leave room for the card's bottom padding and the surrounding page spacing. */
+	--revision-diff-bottom-spacing: 4rem;
+}
+@media (max-width: 575.98px) {
+	:is(.m-2.m-sm-5, .p-2.p-sm-5) .revision-diff {
+		--revision-diff-bottom-spacing: 2.5rem;
+	}
+}
 .revision-diff>.head {
 	position: sticky;
-	top: 0; 
-	background: white; 
+	top: 0;
+	background: white;
 	z-index: 10;
 	padding-bottom: 1.6rem;
 	height: 64px;
@@ -15,7 +27,7 @@
 }
 .revision-diff>.body>.title {
 	font-size: 1.2rem;
-	margin-bottom: 1.2rem;	
+	margin-bottom: 1.2rem;
 }
 .revision-diff>.body>.alert {
 	margin-bottom: 1.2rem;
@@ -27,7 +39,7 @@
 	transform: rotate(-90deg);
 }
 
-.revision-diff>.body>.diff-stats>.diff-stat .dot-square, 
+.revision-diff>.body>.diff-stats>.diff-stat .dot-square,
 .revision-diff>.body>.diff-stats>.diff-stat .arrow-square {
 	fill: #D0B44C;
 }
@@ -43,56 +55,47 @@
 .revision-diff>.body>.diff-stats>.diff-stat>span>.deletions {
 	color: #C33535;
 }
-.revision-diff>.body>.diff-stats>.diff-stat>span>.additions, 
+.revision-diff>.body>.diff-stats>.diff-stat>span>.additions,
 .revision-diff>.body>.diff-stats>.diff-stat>span>.deletions {
 	font-size: 1rem;
 	font-weight: bold;
 	margin-right: 0.3rem;
 }
 
-.revision-diff>.body>.detail>.comment,
-.revision-diff>.body>.detail>.navigation {
+.revision-diff>.body>.detail>.change-tree {
+	--change-tree-height: calc(100cqh - 64px - var(--revision-diff-bottom-spacing));
 	top: 64px;
-	max-height: calc(100vh - 64px - var(--topbar-height));
+	min-height: var(--change-tree-height);
+	max-height: var(--change-tree-height);
 }
 
-.revision-diff>.body>.detail>.comment>.ui-resizable-handle,
-.revision-diff>.body>.detail>.navigation>.ui-resizable-handle {
-	border-right: 1px solid var(--light-gray);
+.revision-diff>.body>.detail>.change-tree>.ui-resizable-handle {
+	border-left: 1px solid var(--light-gray);
 	background: var(--light) url(/~icon/grip3.svg) no-repeat scroll center center;
 	background-size: 18px 18px;
-    cursor: e-resize;
-    width: 4px;
+	cursor: e-resize;
+	width: 4px;
 	position: relative;
 	right: 0;
 }
-.dark-mode .revision-diff>.body>.detail>.comment>.ui-resizable-handle,
-.dark-mode .revision-diff>.body>.detail>.navigation>.ui-resizable-handle {
-	border-right-color: var(--dark-mode-lighter-dark);
+.dark-mode .revision-diff>.body>.detail>.change-tree>.ui-resizable-handle {
+	border-left-color: var(--dark-mode-lighter-dark);
 	background: var(--dark-mode-light-dark) url(/~icon/dark-grip3.svg) no-repeat scroll center center;
 	background-size: 18px 18px;
 }
-.revision-diff>.body>.detail>.comment>.ui-resizable-handle {
-	right: 0;
+.revision-diff>.body>.detail>.file-diff {
+	min-width: 0;
+	scroll-margin-top: 64px;
 }
-.revision-diff>.body>.detail>.navigation>.ui-resizable-handle {
-	left: 0;
-}
-.revision-diff>.body>.detail>.diffs:empty {
-	display: none;
-}
-.revision-diff>.body>.detail>.diffs>.diff:last-child {
-	margin-bottom: 0 !important;
-}
-.revision-diff>.body>.detail>.navigation>.content .tree-content>a {
+.revision-diff>.body>.detail>.change-tree>.content .tree-content>a {
 	display: inline-block;
 	border-radius: 4px;
 	padding: 1px 4px 1px 3px;
 }
-.revision-diff>.body>.detail>.navigation>.content .tree-content>a.active {
+.revision-diff>.body>.detail>.change-tree>.content .tree-content>a.active {
 	background: #FCF5DA;
 }
-.dark-mode .revision-diff>.body>.detail>.navigation>.content .tree-content>a.active {
+.dark-mode .revision-diff>.body>.detail>.change-tree>.content .tree-content>a.active {
 	background: var(--dark-mode-light-warning);
 }
 .revision-diff>.head>.review-progress {
@@ -114,4 +117,17 @@
 }
 .dark-mode .revision-diff>.head>.review-progress>:first-child {
 	background: var(--dark-mode-light-primary);
+}
+.revision-diff>.body>.comment-home>.comment {
+	margin-bottom: 1rem;
+}
+.blob-text-diff>.text-diff>tbody>tr.inline-comment-row>td.inline-comment-cell {
+	padding: 0.75rem;
+	vertical-align: top;
+	background: var(--light);
+	border-bottom: 1px solid var(--light-gray);
+}
+.dark-mode .blob-text-diff>.text-diff>tbody>tr.inline-comment-row>td.inline-comment-cell {
+	background: var(--dark-mode-light-dark);
+	border-bottom-color: var(--dark-mode-lighter-dark);
 }

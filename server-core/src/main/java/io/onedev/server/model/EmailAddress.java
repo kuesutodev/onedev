@@ -1,5 +1,7 @@
 package io.onedev.server.model;
 
+import java.io.Serial;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,6 +12,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
 
+import org.apache.commons.lang3.RandomStringUtils;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
@@ -18,7 +21,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.rest.annotation.Immutable;
-import io.onedev.server.util.CryptoUtils;
 import io.onedev.server.util.facade.EmailAddressFacade;
 
 @Editable
@@ -27,6 +29,7 @@ import io.onedev.server.util.facade.EmailAddressFacade;
 @Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
 public class EmailAddress extends AbstractEntity {
     
+    @Serial
     private static final long serialVersionUID = 1L;
     
     public static final String PROP_OWNER = "owner";
@@ -37,7 +40,7 @@ public class EmailAddress extends AbstractEntity {
     private String value;
     
     @JsonIgnore
-    private String verificationCode = CryptoUtils.generateSecret();
+    private String verificationCode = RandomStringUtils.secure().nextAlphanumeric(40);
     
 	@JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private boolean primary;

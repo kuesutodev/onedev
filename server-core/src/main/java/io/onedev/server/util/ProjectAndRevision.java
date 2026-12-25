@@ -1,5 +1,6 @@
 package io.onedev.server.util;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 import org.jspecify.annotations.Nullable;
@@ -18,6 +19,7 @@ import io.onedev.server.model.Project;
 
 public class ProjectAndRevision implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	public static final String SEPARATOR = ":";
@@ -77,9 +79,14 @@ public class ProjectAndRevision implements Serializable {
 	public ObjectId getObjectId() {
 		return getObjectId(true);
 	}
-	
+
+	@Nullable
 	public RevCommit getCommit(boolean mustExist) {
-		return getProject().getRevCommit(getObjectId(mustExist), mustExist);
+		var objectId = getObjectId(mustExist);
+		if (objectId == null)
+			return null;
+		else
+			return getProject().getRevCommit(objectId, mustExist);
 	}
 	
 	public RevCommit getCommit() {

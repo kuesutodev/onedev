@@ -2,6 +2,7 @@ package io.onedev.server.web.component.diff.blob;
 
 import static io.onedev.server.util.diff.DiffUtils.MAX_LINE_LEN;
 import static io.onedev.server.web.translation.Translation._T;
+import static java.util.Objects.requireNonNull;
 
 import java.text.MessageFormat;
 import java.util.Set;
@@ -35,7 +36,6 @@ import io.onedev.server.model.CodeComment;
 import io.onedev.server.model.PullRequest;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.util.diff.DiffUtils;
-import io.onedev.server.web.WebConstants;
 import io.onedev.server.web.component.diff.blob.text.BlobTextDiffPanel;
 import io.onedev.server.web.component.diff.blob.title.BlobDiffTitle;
 import io.onedev.server.web.component.diff.revision.DiffViewMode;
@@ -47,36 +47,31 @@ import io.onedev.server.web.page.project.blob.render.BlobRenderContext;
 import io.onedev.server.web.util.DiffPlanarRange;
 import io.onedev.server.web.util.EditParamsAware;
 
-public class BlobDiffPanel extends Panel {
+public abstract class BlobDiffPanel extends Panel {
 
 	private static final String BODY_ID = "body";
 
 	private final BlobChange change;
 
-	private final IModel<Boolean> blameModel;
+	private final DiffPlanarRange mark;
+
+	private final boolean blame;
 
 	private final DiffViewMode diffMode;
 
 	private boolean reviewed;
 
-	private boolean collapsed;
-
 	@Inject
 	private Set<DiffRenderer> diffRenderers;
 
-	public BlobDiffPanel(String id, BlobChange change, DiffViewMode diffMode, @Nullable IModel<Boolean> blameModel) {
+	public BlobDiffPanel(String id, BlobChange change, @Nullable DiffPlanarRange mark,
+						 DiffViewMode diffMode, boolean blame) {
 		super(id);
 
 		this.change = change;
-		this.blameModel = blameModel;
+		this.mark = mark;
+		this.blame = blame;
 		this.diffMode = diffMode;
-
-		var reviewSupport = getReviewSupport();
-		if (reviewSupport != null)
-			reviewed = reviewSupport.isReviewed();
-		var annotationSupport = getAnnotationSupport();
-		if (annotationSupport == null || annotationSupport.getMarkRange() == null)
-			collapsed = reviewed;
 	}
 
 	private Fragment newMessageFragment(String message, boolean warning) {
@@ -89,6 +84,30 @@ public class BlobDiffPanel extends Panel {
 		fragment.add(AttributeAppender.append("class",
 				"message p-3 d-flex align-items-center border border-top-0 rounded-bottom"));
 		return fragment;
+	}
+
+	private Fragment newEmptyTextDiffMessage(Blob oldBlob, Blob newBlob, Blob.Text oldText, Blob.Text newText) {
+		if (oldBlob.getBlobId().equals(newBlob.getBlobId()))
+			return newMessageFragment(_T("Content is identical"), false);
+		if (oldBlob.isPartial() || newBlob.isPartial())
+			return newMessageFragment(_T("Unable to diff as the file is too large."), true);
+		if (oldText.getContent().equals(newText.getContent())) {
+			if (!oldText.getCharset().equals(newText.getCharset())) {
+				return newMessageFragment(MessageFormat.format(
+						_T("Detected encoding changed from {0} to {1}. The decoded text is identical."),
+						oldText.getCharset().name(), newText.getCharset().name()), false);
+			}
+			return newMessageFragment(_T("File bytes changed. The decoded text is identical."), false);
+		}
+
+		var message = switch (change.getWhitespaceOption()) {
+			case IGNORE_TRAILING -> _T("Content is identical with trailing whitespaces ignored");
+			case IGNORE_LEADING -> _T("Content is identical with leading whitespaces ignored");
+			case IGNORE_CHANGE -> _T("Content is identical with whitespace changes ignored");
+			case IGNORE_ALL -> _T("Content is identical with all whitespaces ignored");
+			case DO_NOT_IGNORE -> _T("Content is identical");
+		};
+		return newMessageFragment(message, false);
 	}
 
 	@Nullable
@@ -115,15 +134,13 @@ public class BlobDiffPanel extends Panel {
 		} else if (blob.getText() != null) {
 			if (blob.getText().getLines().size() > DiffUtils.MAX_DIFF_SIZE) {
 				add(newMessageFragment(_T("Unable to diff as the file is too large."), true));
-			} else if (change.getAdditions() + change.getDeletions() > WebConstants.MAX_SINGLE_DIFF_LINES) {
-				add(newMessageFragment(_T("Diff is too large to be displayed."), true));
 			} else if (change.getDiffBlocks().isEmpty()) {
 				if (change.getNewBlobIdent().path != null)
 					add(newMessageFragment(_T("Empty file added."), false));
 				else
 					add(newMessageFragment(_T("Empty file removed."), false));
 			} else {
-				add(new BlobTextDiffPanel(BODY_ID, change, diffMode, blameModel) {
+				add(new BlobTextDiffPanel(BODY_ID, change, mark, diffMode, blame) {
 
 					@Override
 					protected PullRequest getPullRequest() {
@@ -131,13 +148,18 @@ public class BlobDiffPanel extends Panel {
 					}
 
 					@Override
-					public BlobAnnotationSupport getAnnotationSupport() {
-						return BlobDiffPanel.this.getAnnotationSupport();
+					protected void onMark(AjaxRequestTarget target, DiffPlanarRange mark) {
+						BlobDiffPanel.this.onMark(target, mark);
 					}
 
 					@Override
-					protected void onActive(AjaxRequestTarget target) {
-						BlobDiffPanel.this.onActive(target);
+					protected String getMarkUrl(DiffPlanarRange mark) {
+						return BlobDiffPanel.this.getMarkUrl(mark);
+					}
+
+					@Override
+					public BlobAnnotationSupport getAnnotationSupport() {
+						return BlobDiffPanel.this.getAnnotationSupport();
 					}
 				});
 			}
@@ -150,15 +172,6 @@ public class BlobDiffPanel extends Panel {
 	protected void onInitialize() {
 		super.onInitialize();
 
-		add(new AjaxLink<Void>("toggleBody") {
-
-			@Override
-			public void onClick(AjaxRequestTarget target) {
-				toggleBody(target);
-			}
-
-		});
-
 		add(new DiffStatBar("diffStat", change.getAdditions(), change.getDeletions()) {
 			@Override
 			protected void onConfigure() {
@@ -170,35 +183,19 @@ public class BlobDiffPanel extends Panel {
 
 		var reviewSupport = getReviewSupport();
 		if (reviewSupport != null) {
+			reviewed = reviewSupport.isReviewed();
 			var toggleReviewedLink = new AjaxLink<Void>("toggleReviewed") {
 				@Override
 				public void onClick(AjaxRequestTarget target) {
 					reviewed = !reviewed;
 					reviewSupport.setReviewed(target, reviewed);
-					if (reviewed && !collapsed)
-						toggleBody(target);
 					target.add(this);
 				}
 
 			};
-			toggleReviewedLink.add(new SpriteImage("icon", new IModel<>() {
-				@Override
-				public String getObject() {
-					return reviewed ? "tick-box" : "square";
-				}
-			}));
-			toggleReviewedLink.add(AttributeAppender.append("data-tippy-content", new IModel<String>() {
-				@Override
-				public String getObject() {
-					return reviewed ? _T("Set unreviewed") : _T("Set reviewed");
-				}
-			}));
-			toggleReviewedLink.add(AttributeAppender.append("class", new IModel<String>() {
-				@Override
-				public String getObject() {
-					return reviewed ? "link-primary" : "";
-				}
-			}));
+			toggleReviewedLink.add(new SpriteImage("icon", (IModel<String>) () -> reviewed ? "tick-box" : "square"));
+			toggleReviewedLink.add(AttributeAppender.append("data-tippy-content", (IModel<String>) () -> reviewed ? _T("Set unreviewed") : _T("Set reviewed")));
+			toggleReviewedLink.add(AttributeAppender.append("class", (IModel<String>) () -> reviewed ? "link-primary" : ""));
 			add(toggleReviewedLink);
 		} else {
 			var toggleReviewedLink = new WebMarkupContainer("toggleReviewed");
@@ -206,32 +203,6 @@ public class BlobDiffPanel extends Panel {
 			toggleReviewedLink.setVisible(false);
 			add(toggleReviewedLink);
 		}
-		add(new AjaxLink<Void>("blameFile") {
-
-			@Override
-			protected void onConfigure() {
-				super.onConfigure();
-				setVisible(blameModel != null
-						&& !change.getOldBlobIdent().isGitLink()
-						&& !change.getNewBlobIdent().isGitLink()
-						&& getDiffBody() instanceof BlobTextDiffPanel);
-			}
-
-			@Override
-			public void onClick(AjaxRequestTarget target) {
-				((BlobTextDiffPanel) getDiffBody()).toggleBlame(target);
-				target.add(this);
-			}
-
-		}.add(AttributeAppender.append("class", new IModel<String>() {
-
-			@Override
-			public String getObject() {
-				return ((BlobTextDiffPanel) getDiffBody()).isBlame() ? "link-primary" : "";
-			}
-
-		})).setOutputMarkupId(true));
-
 		ProjectBlobPage.State viewState = new ProjectBlobPage.State(change.getBlobIdent());
 
 		viewState.requestId = PullRequest.idOf(getPullRequest());
@@ -239,48 +210,48 @@ public class BlobDiffPanel extends Panel {
 		add(new ViewStateAwarePageLink<Void>("viewFile", ProjectBlobPage.class, params));
 
 		if (change.getType() != ChangeType.DELETE && change.getNewBlob().getLfsPointer() == null) {
-			if (getPullRequest() != null
-					&& getPullRequest().getSource() != null
-					&& getPullRequest().getSource().getObjectName(false) != null
-					&& SecurityUtils.canModifyFile(getPullRequest().getSourceProject(),
-							getPullRequest().getSourceBranch(), change.getPath())) {
+			var pullRequest = getPullRequest();
+			if (pullRequest != null
+					&& pullRequest.getSource() != null
+					&& pullRequest.getSource().getObjectName(false) != null
+					&& SecurityUtils.canModifyFile(pullRequest.getSourceProject(), pullRequest.getSourceBranch(), change.getPath())) {
 				// we are in context of a pull request and pull request source branch exists, so
 				// we edit in source branch instead
-				Link<Void> editLink = new Link<Void>("editFile") {
+				Link<Void> editLink = new Link<>("editFile") {
 
-					@Override
-					public void onClick() {
-						BlobIdent blobIdent = new BlobIdent(getPullRequest().getSourceBranch(), change.getPath(),
-								FileMode.REGULAR_FILE.getBits());
-						ProjectBlobPage.State editState = new ProjectBlobPage.State(blobIdent);
-						editState.requestId = getPullRequest().getId();
-						editState.mode = BlobRenderContext.Mode.EDIT;
-						editState.urlBeforeEdit = EditParamsAware.getUrlBeforeEdit(getPage());
-						editState.urlAfterEdit = EditParamsAware.getUrlAfterEdit(getPage());
-						PageParameters params = ProjectBlobPage.paramsOf(getPullRequest().getSourceProject(),
-								editState);
-						setResponsePage(ProjectBlobPage.class, params);
-					}
+                    @Override
+                    public void onClick() {
+						var pullRequest = requireNonNull(getPullRequest());
+                        BlobIdent blobIdent = new BlobIdent(pullRequest.getSourceBranch(), change.getPath(),
+                                FileMode.REGULAR_FILE.getBits());
+                        ProjectBlobPage.State editState = new ProjectBlobPage.State(blobIdent);
+                        editState.requestId = pullRequest.getId();
+                        editState.mode = BlobRenderContext.Mode.EDIT;
+                        editState.urlBeforeEdit = EditParamsAware.getUrlBeforeEdit(getPage());
+                        editState.urlAfterEdit = EditParamsAware.getUrlAfterEdit(getPage());
+                        PageParameters params = ProjectBlobPage.paramsOf(pullRequest.getSourceProject(), editState);
+                        setResponsePage(ProjectBlobPage.class, params);
+                    }
 
-				};
+                };
 				add(editLink);
 			} else if (SecurityUtils.canModifyFile(change.getProject(), change.getBlobIdent().revision,
 					change.getPath())
 					&& change.getProject().getBranchRef(change.getBlobIdent().revision) != null) {
 				// we are on a branch
-				Link<Void> editLink = new Link<Void>("editFile") {
+				Link<Void> editLink = new Link<>("editFile") {
 
-					@Override
-					public void onClick() {
-						ProjectBlobPage.State editState = new ProjectBlobPage.State(change.getBlobIdent());
-						editState.mode = BlobRenderContext.Mode.EDIT;
-						editState.urlBeforeEdit = EditParamsAware.getUrlBeforeEdit(getPage());
-						editState.urlAfterEdit = EditParamsAware.getUrlAfterEdit(getPage());
-						PageParameters params = ProjectBlobPage.paramsOf(change.getProject(), editState);
-						setResponsePage(ProjectBlobPage.class, params);
-					}
+                    @Override
+                    public void onClick() {
+                        ProjectBlobPage.State editState = new ProjectBlobPage.State(change.getBlobIdent());
+                        editState.mode = BlobRenderContext.Mode.EDIT;
+                        editState.urlBeforeEdit = EditParamsAware.getUrlBeforeEdit(getPage());
+                        editState.urlAfterEdit = EditParamsAware.getUrlAfterEdit(getPage());
+                        PageParameters params = ProjectBlobPage.paramsOf(change.getProject(), editState);
+                        setResponsePage(ProjectBlobPage.class, params);
+                    }
 
-				};
+                };
 				editLink.add(AttributeAppender.replace("data-tippy-content",
 						MessageFormat.format(_T("Edit on branch {0}"), change.getBlobIdent().revision)));
 				add(editLink);
@@ -296,8 +267,10 @@ public class BlobDiffPanel extends Panel {
 		} else if (change.getType() == ChangeType.DELETE) {
 			showBlob(change.getOldBlob());
 		} else {
-			LfsPointer oldLfsPointer = change.getOldBlob().getLfsPointer();
-			LfsPointer newLfsPointer = change.getNewBlob().getLfsPointer();
+			var oldBlob = change.getOldBlob();
+			var newBlob = change.getNewBlob();
+			LfsPointer oldLfsPointer = oldBlob.getLfsPointer();
+			LfsPointer newLfsPointer = newBlob.getLfsPointer();
 			if (oldLfsPointer != null
 					&& !new LfsObject(change.getProject().getId(), oldLfsPointer.getObjectId()).exists()
 					|| newLfsPointer != null
@@ -317,21 +290,23 @@ public class BlobDiffPanel extends Panel {
 					}
 				}
 
+				var oldText = oldBlob.getText();
+				var newText = newBlob.getText();
 				if (diffPanel != null) {
 					add(diffPanel);
-				} else if (change.getOldText() != null && change.getNewText() != null) {
-					if (change.getOldText().getLines().size()
-							+ change.getNewText().getLines().size() > DiffUtils.MAX_DIFF_SIZE) {
+				} else if (oldBlob.getBlobId().equals(newBlob.getBlobId())
+						&& !change.getOldBlobIdent().mode.equals(change.getNewBlobIdent().mode)) {
+					add(newMessageFragment(_T("File mode changed. Content is identical."), false));
+				} else if (oldText != null && newText != null) {
+					if (oldText.getLines().size() + newText.getLines().size() > DiffUtils.MAX_DIFF_SIZE) {
 						add(newMessageFragment(_T("Unable to diff as the file is too large."), true));
-					} else if (change.getOldText().getLines().stream().anyMatch(it -> it.length() > MAX_LINE_LEN)
-							|| change.getOldText().getLines().stream().anyMatch(it -> it.length() > MAX_LINE_LEN)) {
+					} else if (oldText.getLines().stream().anyMatch(it -> it.length() > MAX_LINE_LEN)
+							|| newText.getLines().stream().anyMatch(it -> it.length() > MAX_LINE_LEN)) {
 						add(newMessageFragment(_T("Unable to diff as some line is too long."), true));
-					} else if (change.getAdditions() + change.getDeletions() > WebConstants.MAX_SINGLE_DIFF_LINES) {
-						add(newMessageFragment(_T("Diff is too large to be displayed."), true));
 					} else if (change.getAdditions() + change.getDeletions() == 0) {
-						add(newMessageFragment(_T("Content is identical"), false));
+						add(newEmptyTextDiffMessage(oldBlob, newBlob, oldText, newText));
 					} else {
-						add(new BlobTextDiffPanel(BODY_ID, change, diffMode, blameModel) {
+						add(new BlobTextDiffPanel(BODY_ID, change, mark, diffMode, blame) {
 
 							@Override
 							protected PullRequest getPullRequest() {
@@ -339,15 +314,19 @@ public class BlobDiffPanel extends Panel {
 							}
 
 							@Override
-							public BlobAnnotationSupport getAnnotationSupport() {
-								return BlobDiffPanel.this.getAnnotationSupport();
+							protected void onMark(AjaxRequestTarget target, DiffPlanarRange mark) {
+								BlobDiffPanel.this.onMark(target, mark);
 							}
 
 							@Override
-							protected void onActive(AjaxRequestTarget target) {
-								BlobDiffPanel.this.onActive(target);
+							protected String getMarkUrl(DiffPlanarRange mark) {
+								return BlobDiffPanel.this.getMarkUrl(mark);
 							}
 
+							@Override
+							public BlobAnnotationSupport getAnnotationSupport() {
+								return BlobDiffPanel.this.getAnnotationSupport();
+							}
 						});
 					}
 				} else {
@@ -355,12 +334,7 @@ public class BlobDiffPanel extends Panel {
 				}
 			}
 		}
-		add(AttributeAppender.append("class", new IModel<String>() {
-			@Override
-			public String getObject() {
-				return collapsed ? "blob-diff collapsed" : "blob-diff";
-			}
-		}));
+		add(AttributeAppender.append("class", "blob-diff"));
 
 		setOutputMarkupId(true);
 	}
@@ -371,12 +345,9 @@ public class BlobDiffPanel extends Panel {
 		response.render(CssHeaderItem.forReference(new BlobDiffCssResourceReference()));
 	}
 
-	@Override
-	protected void onDetach() {
-		if (blameModel != null)
-			blameModel.detach();
-
-		super.onDetach();
+	public void toggleBlame(AjaxRequestTarget target, boolean blame) {
+		if (getDiffBody() instanceof BlobTextDiffPanel textDiff)
+			textDiff.toggleBlame(target, blame);
 	}
 
 	public void onCommentDeleted(AjaxRequestTarget target) {
@@ -397,38 +368,14 @@ public class BlobDiffPanel extends Panel {
 			((BlobTextDiffPanel) body).onCommentAdded(target, comment, range);
 	}
 
-	public void mark(AjaxRequestTarget target, DiffPlanarRange markRange) {
-		if (collapsed)
-			toggleBody(target);
-		Component body = getDiffBody();
-		if (body instanceof BlobTextDiffPanel)
-			((BlobTextDiffPanel) body).mark(target, markRange);
-	}
-
 	public void unmark(AjaxRequestTarget target) {
 		Component body = getDiffBody();
 		if (body instanceof BlobTextDiffPanel)
 			((BlobTextDiffPanel) body).unmark(target);
 	}
 
-	public void onUnblame(AjaxRequestTarget target) {
-		Component body = getDiffBody();
-		if (body instanceof BlobTextDiffPanel)
-			((BlobTextDiffPanel) body).onUnblame(target);
-	}
-
 	private Component getDiffBody() {
 		return get(BODY_ID);
-	}
-
-	private void toggleBody(AjaxRequestTarget target) {
-		collapsed = !collapsed;
-		String script;
-		if (collapsed)
-			script = "$('#%s').addClass('collapsed');";
-		else
-			script = "$('#%s').removeClass('collapsed');";
-		target.appendJavaScript(String.format(script, getMarkupId()));
 	}
 
 	@Nullable
@@ -441,7 +388,8 @@ public class BlobDiffPanel extends Panel {
 		return null;
 	}
 
-	protected void onActive(AjaxRequestTarget target) {
-	}
+	@Nullable
+	protected abstract String getMarkUrl(DiffPlanarRange mark);
 
+	protected abstract void onMark(AjaxRequestTarget target, DiffPlanarRange mark);
 }

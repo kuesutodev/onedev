@@ -1,5 +1,6 @@
 package io.onedev.server.web.page.base;
 
+import static io.onedev.server.oem.OemUtils.interpolate;
 import static io.onedev.server.web.behavior.ChangeObserver.filterObservables;
 import static io.onedev.server.web.translation.Translation._T;
 import static org.apache.wicket.ajax.attributes.CallbackParameter.explicit;
@@ -69,6 +70,7 @@ import io.onedev.server.OneDev;
 import io.onedev.server.ai.ChatTool;
 import io.onedev.server.ai.ChatToolAware;
 import io.onedev.server.ai.ChatToolsContribution;
+import io.onedev.server.crypto.CryptoService;
 import io.onedev.server.ai.ToolExecutionResult;
 import io.onedev.server.commandhandler.Upgrade;
 import io.onedev.server.event.ListenerRegistry;
@@ -78,7 +80,6 @@ import io.onedev.server.model.User;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.AuditService;
 import io.onedev.server.service.SettingService;
-import io.onedev.server.util.CryptoUtils;
 import io.onedev.server.web.WebSession;
 import io.onedev.server.web.asset.icon.IconScope;
 import io.onedev.server.web.behavior.AbstractPostAjaxBehavior;
@@ -91,6 +92,7 @@ import io.onedev.server.web.page.help.IncompatibilitiesPage;
 import io.onedev.server.web.page.security.LoginPage;
 import io.onedev.server.web.page.serverinit.ServerInitPage;
 import io.onedev.server.web.page.simple.SimplePage;
+import io.onedev.server.web.util.BrandingUtils;
 import io.onedev.server.web.websocket.AiToolExecution;
 import io.onedev.server.web.websocket.ObservablesChanged;
 import io.onedev.server.web.websocket.WebSocketService;
@@ -121,6 +123,9 @@ public abstract class BasePage extends WebPage {
 
 	@Inject
 	private SettingService settingService;
+
+	@Inject
+	protected CryptoService cryptoService;
 
 	@Inject
 	protected ListenerRegistry listenerRegistry;
@@ -247,7 +252,7 @@ public abstract class BasePage extends WebPage {
 					throw new BadRequestException("Pop state data is missing");
 
 				byte[] bytes = Base64.decodeBase64(encodedData.getBytes());
-				Serializable data = (Serializable) SerializationUtils.deserialize(CryptoUtils.decrypt(bytes));
+				Serializable data = (Serializable) SerializationUtils.deserialize(cryptoService.decrypt(bytes));
 				onPopState(target, data);
 				resizeWindow(target);
 				target.appendJavaScript("onedev.server.viewState.getFromHistoryAndSetToView();");
@@ -319,25 +324,34 @@ public abstract class BasePage extends WebPage {
 
 		add(new WebMarkupContainer("siteIcon") {
 
-			private File getSiteIconFile() {
-				var assetsDir = new File(Bootstrap.getSiteDir(), "assets");
-				var svgFile = new File(assetsDir, "logo.svg");
-				if (svgFile.exists())
-					return svgFile;
-				return new File(assetsDir, "logo.png");
+			@Override
+			protected void onComponentTag(ComponentTag tag) {
+				super.onComponentTag(tag);
+				var svgFile = new File(OneDev.getAssetsDir(), "logo.svg");
+				if (svgFile.exists()) {
+					tag.put("href", "/logo.svg?v=" + svgFile.lastModified());
+					tag.put("type", "image/svg+xml");
+				} else {
+					tag.put("href", BrandingUtils.getLogoUrl(false));
+					tag.put("type", "image/png");
+				}
 			}
+
+		});
+
+		add(new WebMarkupContainer("darkSiteIcon") {
 
 			@Override
 			protected void onComponentTag(ComponentTag tag) {
 				super.onComponentTag(tag);
-
-				File logoFile = getSiteIconFile();
-				if (logoFile.exists())
-					tag.put("href", "/" + logoFile.getName() + "?v=" + logoFile.lastModified());
-				if (logoFile.getName().endsWith(".svg"))
+				var svgFile = new File(OneDev.getAssetsDir(), "logo-dark.svg");
+				if (svgFile.exists()) {
+					tag.put("href", "/logo-dark.svg?v=" + svgFile.lastModified());
 					tag.put("type", "image/svg+xml");
-				else
+				} else {
+					tag.put("href", BrandingUtils.getLogoUrl(true));
 					tag.put("type", "image/png");
+				}
 			}
 
 		});
@@ -448,17 +462,19 @@ public abstract class BasePage extends WebPage {
 		super.onBeforeRender();
 	}
 
+	private String encodeHistoryState(Serializable data) {
+		return Base64.encodeBase64String(cryptoService.encrypt(SerializationUtils.serialize(data)));
+	}
+
 	public void pushState(IPartialPageRequestHandler handler, String url, Serializable data) {
-		String encodedData = new String(Base64.encodeBase64(CryptoUtils.encrypt(SerializationUtils.serialize(data))));
 		String script = String.format("onedev.server.history.pushState('%s', '%s', '%s');",
-				url, encodedData, JavaScriptEscape.escapeJavaScript(getPageTitle()));
+				url, encodeHistoryState(data), JavaScriptEscape.escapeJavaScript(getPageTitle()));
 		handler.prependJavaScript(script);
 	}
 
 	public void replaceState(IPartialPageRequestHandler handler, String url, Serializable data) {
-		String encodedData = new String(Base64.encodeBase64(CryptoUtils.encrypt(SerializationUtils.serialize(data))));
 		String script = String.format("onedev.server.history.replaceState('%s', '%s', '%s');",
-				url, encodedData, JavaScriptEscape.escapeJavaScript(getPageTitle()));
+				url, encodeHistoryState(data), JavaScriptEscape.escapeJavaScript(getPageTitle()));
 		handler.prependJavaScript(script);
 	}
 
@@ -544,7 +560,7 @@ public abstract class BasePage extends WebPage {
 	}
 
 	protected String getPageTitle() {
-		return "OneDev - Git Server with CI/CD, Kanban, and Packages";
+		return interpolate("${productName} - Git Server with CI/CD, Kanban, and Packages");
 	}
 
 	protected int getPageRefreshInterval() {

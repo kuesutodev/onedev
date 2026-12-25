@@ -3,6 +3,18 @@
 	.markdown-editor.normal-mode .compact-mode {
 		display: none !important;
 	}
+	.code-comment-thread .markdown-editor>.head {
+		container: code-comment-toolbar / inline-size;
+	}
+	/* A split diff can leave the editor narrow even on a wide screen. */
+	@container code-comment-toolbar (min-width: 52rem) {
+		.markdown-editor>.head>.actions>.normal-mode {
+			display: flex !important;
+		}
+		.markdown-editor>.head>.actions>.compact-mode {
+			display: none;
+		}
+	}
 }
 .markdown-editor.fixed-width {
 	font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;	
@@ -90,10 +102,6 @@ body.markdown-editor-expanded {
 	color: var(--dark-mode-gray);
 	border-color: var(--dark-mode-dark);
 }
-.markdown-editor.compact-mode>.head .split>.icon {
-	transform: rotate(-90deg);
-}
-
 .markdown-editor>.head>.actions .separator {
 	display: block;
 	border-left: 1px solid var(--light-gray);
@@ -189,14 +197,8 @@ body.markdown-editor-expanded {
 	display: none;
 }
 
-.markdown-editor.normal-mode>.body>div {
+.markdown-editor>.body>.edit, .markdown-editor>.body>.preview {
 	flex: 1;
-}
-.markdown-editor.compact-mode>.body {
-	flex-direction: column;
-}
-.markdown-editor.compact-mode.split-mode>.body>.preview {
-	margin-top: 0.5rem;
 }
 
 .markdown-editor>.body>.edit>textarea {
@@ -216,11 +218,6 @@ body.markdown-editor-expanded {
 
 .compact-mode.dropdown a {
 	font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
-}
-
-.markdown-editor.compact-mode>.body>.ui-resizable-handle, 
-.markdown-editor.normal-mode>.body>div>.ui-resizable-handle {
-	display: none;
 }
 
 .atwho-view .emoji {
@@ -292,11 +289,36 @@ body.markdown-editor-expanded {
 .dark-mode .markdown-rendered table.table td {
 	border-color: var(--dark-mode-lighter-dark);
 }
-.markdown-rendered table.table tr:nth-child(odd) td {
+.markdown-rendered table.table tr:nth-child(odd) td,
+.markdown-rendered table.front-matter tr:nth-child(odd) > th {
 	background: var(--light);
 }
-.dark-mode .markdown-rendered table.table tr:nth-child(odd) td {
+.dark-mode .markdown-rendered table.table tr:nth-child(odd) td,
+.dark-mode .markdown-rendered table.front-matter tr:nth-child(odd) > th {
 	background: #1b1b29;
+}
+.markdown-rendered table.front-matter,
+.markdown-rendered table.front-matter table {
+	width: 100%;
+}
+.markdown-rendered table.front-matter table tr:nth-child(even) > * {
+	background: var(--white);
+}
+.dark-mode .markdown-rendered table.front-matter table tr:nth-child(even) > * {
+	background: var(--dark-mode-dark);
+}
+.markdown-rendered table.front-matter th {
+	font-size: 1.1em;
+}
+.markdown-rendered table.front-matter code {
+	font: inherit;
+	color: inherit;
+	background: none;
+	padding: 0;
+	white-space: pre-wrap;
+}
+.markdown-rendered table.front-matter li:last-child {
+	margin-bottom: 0;
 }
 .markdown-rendered h1, .markdown-rendered h2, .markdown-rendered h3, 
 .markdown-rendered h4, .markdown-rendered h5, .markdown-rendered h6 {
@@ -305,17 +327,6 @@ body.markdown-editor-expanded {
 .markdown-rendered code {
 	word-break: break-word !important;
 	overflow-wrap: break-word !important;	
-}
-.markdown-rendered code.code-span {
-	cursor: pointer;
-}
-.markdown-rendered code.code-span.copied {
-	background-color: var(--primary);
-	color: white;
-}
-.dark-mode .markdown-rendered code.code-span.copied {
-	background-color: var(--primary);
-	color: white;
 }
 .markdown-rendered pre.code.suggestion {
 	white-space: normal;
@@ -507,20 +518,6 @@ body.markdown-editor-expanded {
 	color: var(--primary);
 }
 
-#reference-tooltip {
-	z-index: 1000;
-	background-color: var(--light-info); 
-	border-radius: 0.42rem; 
-	color: var(--info);
-	font-size: 12px; 
-	padding: 1rem; 
-	box-shadow: 0px 10px 30px 0px rgba(82, 63, 105, 0.08);
-}
-.dark-mode #reference-tooltip {
-	background-color: var(--dark-mode-light-info); 
-	color: var(--info);
-}
-
 .markdown-image-loading {
 	position: absolute;
 	left: 0;
@@ -609,4 +606,11 @@ body.markdown-editor-expanded {
 .markdown-rendered .plantuml-error {
 	color: var(--danger);
 	white-space: pre-wrap;
+}
+.markdown-rendered .mermaid-error-summary {
+	margin-bottom: 1.2rem;
+}
+.markdown-rendered .mermaid-error {
+	color: var(--danger);
+	white-space: pre;
 }

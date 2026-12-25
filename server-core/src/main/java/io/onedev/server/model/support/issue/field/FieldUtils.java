@@ -1,6 +1,7 @@
 package io.onedev.server.model.support.issue.field;
 
 import java.io.IOException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,11 +32,11 @@ import io.onedev.server.buildspecmodel.inputspec.SecretInput;
 import io.onedev.server.exception.NotAcceptableException;
 import io.onedev.server.model.Issue;
 import io.onedev.server.model.Project;
-import io.onedev.server.model.support.JevSetting;
-import io.onedev.server.model.support.JevSetting.ChoiceQuestion;
+import io.onedev.server.model.support.DecisionModelSetting;
+import io.onedev.server.model.support.DecisionModelSetting.ChoiceQuestion;
 import io.onedev.server.model.support.administration.GlobalIssueSetting;
 import io.onedev.server.model.support.issue.field.instance.FieldInstance;
-import io.onedev.server.model.support.issue.field.instance.JevDecideValue;
+import io.onedev.server.model.support.issue.field.instance.DecisionModelValue;
 import io.onedev.server.model.support.issue.field.instance.ScriptingValue;
 import io.onedev.server.model.support.issue.field.instance.SpecifiedValue;
 import io.onedev.server.model.support.issue.field.spec.FieldSpec;
@@ -59,6 +60,7 @@ public class FieldUtils {
 	private static final MetaDataKey<Class<? extends Serializable>> FIELD_BEAN_CLASS_KEY =
 			new MetaDataKey<>() {
 
+				@Serial
 				private static final long serialVersionUID = 1L;
 
 			};
@@ -66,6 +68,7 @@ public class FieldUtils {
 	private static final MetaDataKey<Class<? extends Serializable>> FIELD_BEAN_CLASS_WITH_DEFAULT_VALUE_KEY =
 			new MetaDataKey<>() {
 
+				@Serial
 				private static final long serialVersionUID = 1L;
 
 			};
@@ -190,18 +193,18 @@ public class FieldUtils {
 	}
 
 	public static void populateFields(Issue issue, List<FieldInstance> fieldInstances) {
-		var jevFields = fieldInstances.stream()
-				.filter(it -> it.getValueProvider() instanceof JevDecideValue)
+		var decisionModelFields = fieldInstances.stream()
+				.filter(it -> it.getValueProvider() instanceof DecisionModelValue)
 				.map(FieldInstance::getName).toList();
-		if (jevFields.isEmpty()) {
+		if (decisionModelFields.isEmpty()) {
 			issue.setFieldValues(getFieldValues(issue.getProject(), fieldInstances));
 		} else {
-			// Resolve Jev before evaluating scripts so they see the final values, not the fallbacks.
+			// Resolve model suggestions before evaluating scripts so they see the final values, not the fallbacks.
 			var specifiedFields = fieldInstances.stream()
 					.filter(it -> !(it.getValueProvider() instanceof ScriptingValue)).toList();
 			var resolvedValues = getFieldValues(issue.getProject(), specifiedFields);
 			issue.setFieldValues(resolvedValues);
-			resolvedValues.putAll(suggestFieldValues(issue, jevFields));
+			resolvedValues.putAll(suggestFieldValues(issue, decisionModelFields));
 			issue.setFieldValues(getFieldValues(issue.getProject(), fieldInstances, resolvedValues));
 		}
 	}
@@ -220,13 +223,13 @@ public class FieldUtils {
 		return new ChoiceQuestion(instructions, criteria);
 	}
 
-	public static Map<String, String> suggestFieldValues(JevSetting jevSetting, String title,
+	public static Map<String, String> suggestFieldValues(DecisionModelSetting decisionModelSetting, String title,
 			@Nullable String description, Map<String, ChoiceQuestion> questions) throws IOException {
 		var suggestions = new LinkedHashMap<String, String>();
 		if (!questions.isEmpty()) {
 			var state = Map.of("title", title,
 					"description", description != null ? description : "");
-			var selections = jevSetting.choose(new ObjectMapper().writeValueAsString(state), questions,
+			var selections = decisionModelSetting.choose(new ObjectMapper().writeValueAsString(state), questions,
 					SUGGESTION_MINIMUM_CONFIDENCE);
 			selections.forEach((id, choice) -> {
 				if (!choice.equals("unknown"))
@@ -241,9 +244,9 @@ public class FieldUtils {
 		if (fieldNames.isEmpty())
 			return suggestions;
 		var settingService = OneDev.getInstance(SettingService.class);
-		var jevSetting = settingService.getAiSetting().getJevSetting();
-		if (jevSetting == null) {
-			logger.warn("Jev is not configured; using default values for service desk issue fields (project: {}, fields: {})",
+		var decisionModelSetting = settingService.getAiSetting().getDecisionModelSetting();
+		if (decisionModelSetting == null) {
+			logger.warn("Using default values for service desk issue fields because no decision model is configured (project: {}, fields: {})",
 					issue.getProject().getPath(), fieldNames);
 			return suggestions;
 		}
@@ -266,7 +269,7 @@ public class FieldUtils {
 						}
 					}
 				}
-				suggestFieldValues(jevSetting, issue.getTitle(), issue.getDescription(), questions)
+				suggestFieldValues(decisionModelSetting, issue.getTitle(), issue.getDescription(), questions)
 						.forEach((id, value) -> {
 							var field = fields.get(id);
 							suggestions.put(field.getName(), field.convertToObject(List.of(value)));
@@ -275,7 +278,7 @@ public class FieldUtils {
 				HierarchicalContext.pop();
 			}
 		} catch (Exception e) {
-			logger.warn("Unable to suggest issue field values with Jev", e);
+			logger.warn("Unable to suggest issue field values with the decision model", e);
 		} finally {
 			Issue.pop();
 			Project.pop();
@@ -427,6 +430,7 @@ public class FieldUtils {
 	public static HierarchicalContext newHierarchicalContext(Project project, BeanDescriptor beanDescriptor, Serializable fieldBean) {
 		return new HierarchicalContext(newContextHierarchical(project, beanDescriptor, fieldBean)) {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override

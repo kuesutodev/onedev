@@ -1,5 +1,6 @@
 package io.onedev.server.ai;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -7,7 +8,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import io.onedev.server.model.*;
+import io.onedev.server.model.support.CompareContext;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.eclipse.jgit.diff.DiffEntry.ChangeType;
@@ -24,23 +28,14 @@ import io.onedev.server.exception.NotFoundException;
 import io.onedev.server.git.BlobChange;
 import io.onedev.server.git.BlobIdent;
 import io.onedev.server.git.GitUtils;
-import io.onedev.server.git.service.DiffEntryFacade;
 import io.onedev.server.git.service.GitService;
-import io.onedev.server.model.CodeComment;
-import io.onedev.server.model.CodeCommentReply;
-import io.onedev.server.model.Project;
-import io.onedev.server.model.PullRequest;
-import io.onedev.server.model.PullRequestComment;
-import io.onedev.server.model.PullRequestReview;
-import io.onedev.server.model.User;
-import io.onedev.server.model.support.CompareContext;
 import io.onedev.server.model.support.Mark;
 import io.onedev.server.service.CodeCommentService;
-import io.onedev.server.service.PullRequestService;
 import io.onedev.server.service.UrlService;
 import io.onedev.server.util.diff.DiffUtils;
 import io.onedev.server.util.diff.WhitespaceOption;
 import io.onedev.server.web.util.DiffPlanarRange;
+import org.jspecify.annotations.Nullable;
 
 public class PullRequestHelper {
     
@@ -52,23 +47,24 @@ public class PullRequestHelper {
         return OneDev.getInstance(UrlService.class);
     }
 
-    public static Map<String, Object> getSummary(Project currentProject, 
-            PullRequest pullRequest, boolean checkMergeConditionIfOpen) {        
+    public static Map<String, Object> getIdentity(@Nullable Project currentProject, PullRequest pullRequest) {
+        return Map.of(
+            "id", pullRequest.getId(),
+            "number", pullRequest.getNumber(),
+            "reference", pullRequest.getReference().toString(currentProject),
+            "link", getUrlService().urlFor(pullRequest, true));
+    }
+
+    public static Map<String, Object> getSummary(@Nullable Project currentProject, PullRequest pullRequest) {
         var typeReference = new TypeReference<LinkedHashMap<String, Object>>() {};
         var summary = getObjectMapper().convertValue(pullRequest, typeReference);
         summary.remove("id");
-        if (pullRequest.isOpen() && checkMergeConditionIfOpen) {
-            var errorMessage = pullRequest.checkMergeCondition();
-            if (errorMessage != null) 
-                summary.put("status", PullRequest.Status.OPEN.name() + " (" + errorMessage + ")");
-            else
-                summary.put("status", PullRequest.Status.OPEN.name() + " (ready to merge)");
-        } 
         summary.remove("uuid");
         summary.remove("buildCommitHash");
+        summary.remove("buildCommitContributingBranches");
         summary.remove("submitTimeGroups");
         summary.remove("closeTimeGroups");
-        summary.remove("checkError");
+        summary.remove("reconciliationError");
         summary.remove("numberScopeId");
         summary.put("reference", pullRequest.getReference().toString(currentProject));
         summary.remove("submitterId");
@@ -79,18 +75,23 @@ public class PullRequestHelper {
         summary.remove("codeCommentsUpdateDate");
         summary.remove("lastActivity");
         summary.put("lastActivityDate", pullRequest.getLastActivity().getDate());
-        for (var it = summary.entrySet().iterator(); it.hasNext();) {
-            var entry = it.next();
-            if (entry.getKey().endsWith("Count"))
-                it.remove();
-        }
+        summary.entrySet().removeIf(entry -> entry.getKey().endsWith("Count"));
         return summary;
     }
 
-    public static Map<String, Object> getDetail(Project currentProject, PullRequest pullRequest) {
-        var data = getSummary(currentProject, pullRequest, true);        
+    public static Map<String, Object> getDetail(@Nullable Project currentProject, PullRequest pullRequest) {
+        var data = getSummary(currentProject, pullRequest);
+        var open = pullRequest.isOpen();
+        if (open) {
+            var mergeError = pullRequest.checkMergeCondition();
+            var mergeStatus = mergeError != null ? mergeError : "ready to merge";
+            data.put("status", PullRequest.Status.OPEN.name() + " (" + mergeStatus + ")");
+        }
+        var preview = open ? pullRequest.getCurrentMergePreview() : null;
+        data.put("hasMergeConflicts", preview != null && preview.getMergeCommitHash() == null);
+        data.put("latestUpdateId", pullRequest.getLatestUpdate().getId());
         data.put("headCommitHash", pullRequest.getLatestUpdate().getHeadCommitHash());
-        data.put("assignees", pullRequest.getAssignees().stream().map(it->it.getName()).collect(Collectors.toList()));
+        data.put("assignees", pullRequest.getAssignees().stream().map(User::getName).collect(Collectors.toList()));
         var reviews = new ArrayList<Map<String, Object>>();
         for (var review : pullRequest.getReviews()) {
             if (review.getStatus() == PullRequestReview.Status.EXCLUDED)
@@ -102,7 +103,7 @@ public class PullRequestHelper {
         }        
         data.put("reviews", reviews);
         var builds = new ArrayList<String>();
-        for (var build : pullRequest.getBuilds()) {
+        for (var build : pullRequest.getCurrentBuilds()) {
             builds.add(build.getReference().toString(currentProject) + " (job: " + build.getJobName() + ", status: " + build.getStatus() + ")");
         }
         data.put("builds", builds);
@@ -112,14 +113,13 @@ public class PullRequestHelper {
         return data;
     }
 
-    public static List<Map<String, Object>> getBuilds(Project currentProject, PullRequest pullRequest) {
+    public static List<Map<String, Object>> getBuilds(@Nullable Project currentProject, PullRequest pullRequest) {
         var builds = new ArrayList<Map<String, Object>>();
-        pullRequest.getCurrentBuilds().stream()
-            .forEach(it -> {
-                var summary = BuildHelper.getSummary(currentProject, it);
-                summary.put("link", getUrlService().urlFor(it, true));
-                builds.add(summary);
-        });
+        for (Build build : pullRequest.getCurrentBuilds()) {
+            var summary = BuildHelper.getSummary(currentProject, build);
+            summary.put("link", getUrlService().urlFor(build, true));
+            builds.add(summary);
+        }
         return builds;
     }
 
@@ -127,6 +127,7 @@ public class PullRequestHelper {
         var comments = new ArrayList<Map<String, Object>>();
         pullRequest.getComments().stream().sorted(Comparator.comparing(PullRequestComment::getId)).forEach(comment -> {
             var commentMap = new HashMap<String, Object>();
+            commentMap.put("id", comment.getId());
             commentMap.put("user", comment.getUser().getName());
             commentMap.put("date", comment.getDate());
             commentMap.put("content", comment.getContent());
@@ -135,54 +136,28 @@ public class PullRequestHelper {
         return comments;
     }
 
-    public static CodeComment addCodeComment(PullRequest pullRequest, User user, String filePath,
-            int fromLineNumber, int toLineNumber, String commentContent) {
+    static CodeComment addCodeComment(PullRequest pullRequest, User user, String filePath,
+            int fromLineNumber, int toLineNumber, TodPost post) {
         if (fromLineNumber <= 0)
             throw new NotAcceptableException("'fromLineNumber' must be greater than 0");
         if (fromLineNumber > toLineNumber)
             throw new NotAcceptableException("'fromLineNumber' must be less than or equal to 'toLineNumber'");
 
         var project = pullRequest.getProject();
-        var pullRequestService = OneDev.getInstance(PullRequestService.class);
-        var gitService = OneDev.getInstance(GitService.class);
-        var codeCommentService = OneDev.getInstance(CodeCommentService.class);
 
-        var oldCommitId = ObjectId.fromString(pullRequest.getBaseCommitHash());
-        var newCommitId = ObjectId.fromString(pullRequest.getLatestUpdate().getHeadCommitHash());
-        var comparisonBase = pullRequestService.getComparisonBase(pullRequest, oldCommitId, newCommitId);
+        var oldCommitId = pullRequest.getComparisonBase().commit();
+        var newCommitId = pullRequest.getLatestUpdate().getHeadCommitId();
 
         var newBlobIdent = new BlobIdent(newCommitId.name(), filePath, FileMode.REGULAR_FILE.getBits());
-        var lines = project.readLines(newBlobIdent, WhitespaceOption.IGNORE_TRAILING, false);
+        var lines = project.readLines(newBlobIdent, WhitespaceOption.DO_NOT_IGNORE, false);
         if (lines == null)
             throw new NotFoundException("File not found or not a text file in head commit: " + filePath);
         if (toLineNumber > lines.size())
             throw new NotAcceptableException("'toLineNumber' must not exceed number of lines in the file");
 
-        DiffEntryFacade matchingEntry = null;
-        for (var entry : gitService.diff(project, comparisonBase, newCommitId)) {
-            if (filePath.equals(entry.getNewPath()) && entry.getChangeType() != ChangeType.DELETE) {
-                matchingEntry = entry;
-                break;
-            }
-        }
-        if (matchingEntry == null)
-            throw new NotAcceptableException("Cannot add code comment outside of diff: '" + filePath + "' is not changed");
-
-        var changeType = matchingEntry.getChangeType();
-        if (changeType == ChangeType.RENAME && matchingEntry.getOldPath().equals(matchingEntry.getNewPath()))
-            changeType = ChangeType.MODIFY;
-        var oldDiffBlobIdent = GitUtils.getOldBlobIdent(matchingEntry, comparisonBase.name());
-        var newDiffBlobIdent = GitUtils.getNewBlobIdent(matchingEntry, newCommitId.name());
-        var blobChange = new BlobChange(changeType, oldDiffBlobIdent, newDiffBlobIdent, WhitespaceOption.IGNORE_TRAILING) {
-
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public Project getProject() {
-                return project;
-            }
-
-        };
+        var blobChange = findDiffChanges(project, oldCommitId, newCommitId, filePath, false,
+                WhitespaceOption.DO_NOT_IGNORE).findFirst().orElseThrow(() ->
+                new NotAcceptableException("Cannot add code comment outside of diff: '" + filePath + "' is not changed"));
 
         var range = new PlanarRange(fromLineNumber - 1, 0, toLineNumber - 1, lines.get(toLineNumber - 1).length());
         if (!blobChange.isVisible(new DiffPlanarRange(false, range)))
@@ -191,7 +166,6 @@ public class PullRequestHelper {
         var comment = new CodeComment();
         comment.setProject(project);
         comment.setUser(user);
-        comment.setContent(commentContent);
 
         var mark = new Mark();
         mark.setCommitHash(newCommitId.name());
@@ -203,11 +177,38 @@ public class PullRequestHelper {
         compareContext.setPullRequest(pullRequest);
         compareContext.setOldCommitHash(oldCommitId.name());
         compareContext.setNewCommitHash(newCommitId.name());
-        compareContext.setPathFilter(filePath);
         comment.setCompareContext(compareContext);
 
-        codeCommentService.create(comment);
+        comment.setContent(post.comment(comment, null, CodeComment.MAX_CONTENT_LEN));
+        OneDev.getInstance(CodeCommentService.class).create(comment);
         return comment;
+    }
+
+    public static Stream<BlobChange> findDiffChanges(Project project, ObjectId oldCommitId, ObjectId newCommitId,
+            String filePath, boolean leftSide, WhitespaceOption whitespaceOption) {
+        var gitService = OneDev.getInstance(GitService.class);
+        var excludedType = leftSide ? ChangeType.ADD : ChangeType.DELETE;
+        return gitService.diff(project, oldCommitId, newCommitId).stream()
+                .filter(it -> it.getChangeType() != excludedType
+                        && filePath.equals(leftSide ? it.getOldPath() : it.getNewPath()))
+                .map(it -> {
+                    var changeType = it.getChangeType();
+                    if (changeType == ChangeType.RENAME && it.getOldPath().equals(it.getNewPath()))
+                        changeType = ChangeType.MODIFY;
+                    var oldBlobIdent = GitUtils.getOldBlobIdent(it, oldCommitId.name());
+                    var newBlobIdent = GitUtils.getNewBlobIdent(it, newCommitId.name());
+                    return new BlobChange(changeType, oldBlobIdent, newBlobIdent, whitespaceOption) {
+
+                        @Serial
+                        private static final long serialVersionUID = 1L;
+
+                        @Override
+                        public Project getProject() {
+                            return project;
+                        }
+
+                    };
+                });
     }
 
     public static List<Map<String, Object>> getCodeComments(PullRequest pullRequest) {
@@ -230,10 +231,10 @@ public class PullRequestHelper {
                         var key = new ImmutablePair<>(commentCommitHash, path);
                         var lineMapping = lineMappingCache.computeIfAbsent(key, k -> {
                             BlobIdent newBlobIdent = new BlobIdent(headCommitId.name(), path, FileMode.REGULAR_FILE.getBits());
-                            List<String> newLines = project.readLines(newBlobIdent, WhitespaceOption.IGNORE_TRAILING, false);
+                            List<String> newLines = project.readLines(newBlobIdent, WhitespaceOption.DO_NOT_IGNORE, false);
                             if (newLines != null) {
                                 BlobIdent oldBlobIdent = new BlobIdent(commentCommitHash, path, FileMode.REGULAR_FILE.getBits());
-                                List<String> oldLines = project.readLines(oldBlobIdent, WhitespaceOption.IGNORE_TRAILING, false);
+                                List<String> oldLines = project.readLines(oldBlobIdent, WhitespaceOption.DO_NOT_IGNORE, false);
                                 if (oldLines != null)
                                     return DiffUtils.mapLines(oldLines, newLines);
                             }

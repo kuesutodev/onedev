@@ -18,6 +18,7 @@ import static org.unbescape.html.HtmlEscape.escapeHtml5;
 import java.io.File;
 import java.io.IOException;
 import java.io.ObjectStreamException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.nio.charset.Charset;
@@ -46,6 +47,7 @@ import jakarta.persistence.criteria.Root;
 import jakarta.validation.Validator;
 
 import org.apache.shiro.authc.credential.PasswordService;
+import org.bouncycastle.openpgp.PGPException;
 import org.dom4j.DocumentHelper;
 import org.dom4j.Element;
 import org.hibernate.Session;
@@ -71,6 +73,9 @@ import org.slf4j.LoggerFactory;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 
 import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.commons.loader.ManagedSerializedForm;
@@ -96,7 +101,6 @@ import io.onedev.server.model.EntityIdCounter;
 import io.onedev.server.model.LinkSpec;
 import io.onedev.server.model.ModelVersion;
 import io.onedev.server.model.Project;
-import io.onedev.server.model.ProjectLastActivityDate;
 import io.onedev.server.model.ProjectNumberCounter;
 import io.onedev.server.model.Role;
 import io.onedev.server.model.Setting;
@@ -140,6 +144,7 @@ import io.onedev.server.ssh.SshKeyUtils;
 import io.onedev.server.taskschedule.SchedulableTask;
 import io.onedev.server.taskschedule.TaskScheduler;
 import io.onedev.server.util.BeanUtils;
+import io.onedev.server.util.GpgUtils;
 import io.onedev.server.util.init.ManualConfig;
 import io.onedev.server.web.util.editbean.NewUserBean;
 
@@ -319,8 +324,7 @@ public class DefaultDataService implements DataService, Serializable {
 
 	@Override
 	public Connection openConnection() {
-		return PersistenceUtils.openConnection(hibernateConfig, 
-				Thread.currentThread().getContextClassLoader());
+		return PersistenceUtils.openConnection(hibernateConfig);
 	}
 	
 	@Override
@@ -711,20 +715,6 @@ public class DefaultDataService implements DataService, Serializable {
     		userService.replicate(unknown);
 		}		
 		
-		if (dao.get(Project.class, Project.DEFAULT_ID) == null) {
-			var lastActivityDate = new ProjectLastActivityDate();
-			dao.getSession().persist(lastActivityDate);
-			var defaultProject = new Project();
-			defaultProject.setId(Project.DEFAULT_ID);
-			defaultProject.setName("~default"); // Use an impossible name to avoid conflicts with actual projects
-			defaultProject.setPath("~default");
-			defaultProject.setLastActivityDate(lastActivityDate);
-			defaultProject = dao.getSession().merge(defaultProject);
-			var numberCounter = new ProjectNumberCounter();
-			numberCounter.setProject(defaultProject);
-			dao.getSession().persist(numberCounter);
-		}
-
 		// Initialize security setting first as initial password validation below relies on password policy
 		var setting = settingService.findSetting(Key.SECURITY);
 		if (setting == null) {
@@ -751,6 +741,7 @@ public class DefaultDataService implements DataService, Serializable {
 				createRoot(bean);
 			} else {
 				manualConfigs.add(new ManualConfig("Create Administrator Account", null, bean, Sets.newHashSet(PROP_TYPE, PROP_NOTIFY_OWN_EVENTS)) {
+					@Serial
 					private static final long serialVersionUID = 1L;
 	
 					@Override
@@ -803,6 +794,7 @@ public class DefaultDataService implements DataService, Serializable {
 
 			manualConfigs.add(new ManualConfig("Specify System Settings", null, 
 					systemSetting, excludedProps) {
+				@Serial
 				private static final long serialVersionUID = 1L;
 	
 				@Override
@@ -828,8 +820,28 @@ public class DefaultDataService implements DataService, Serializable {
 		setting = settingService.findSetting(Key.GPG);
 		if (setting == null || setting.getValue() == null) {
 			GpgSetting gpgSetting = new GpgSetting();
-            settingService.saveGpgSetting(gpgSetting);
-        }
+			var noreplyEmailDomain = systemSetting != null ? systemSetting.getNoreplyEmailDomain()
+					: settingService.getSystemSetting().getNoreplyEmailDomain();
+			try {
+				var generator = GpgUtils.generateKeyRingGenerator(User.SYSTEM_NAME + "<"
+						+ User.SYSTEM_NAME.toLowerCase() + "@" + noreplyEmailDomain + ">");
+				gpgSetting.setEncodedSigningKey(generator.generateSecretKeyRing().getEncoded());
+			} catch (PGPException | IOException e) {
+				throw new RuntimeException("Unable to generate GPG signing key", e);
+			}
+			settingService.saveGpgSetting(gpgSetting);
+		}
+
+		setting = settingService.findSetting(Key.OAUTH_SIGNING_KEY);
+		// Also restore keys deleted before the signing key became mandatory.
+		if (setting == null || setting.getValue() == null) {
+			try {
+				var key = new RSAKeyGenerator(2048).keyUse(KeyUse.SIGNATURE).keyIDFromThumbprint(true).generate();
+				settingService.saveOAuthSigningKey(key.toJSONString());
+			} catch (JOSEException e) {
+				throw new RuntimeException("Unable to generate OAuth signing key", e);
+			}
+		}
 		
 		setting = settingService.findSetting(Key.ISSUE);
 		if (setting == null) {
@@ -860,6 +872,9 @@ public class DefaultDataService implements DataService, Serializable {
 		setting = settingService.findSetting(Key.JOB_EXECUTORS);
 		if (setting == null) 
 			settingService.saveJobExecutors(new ArrayList<>());
+		setting = settingService.findSetting(Key.JOB_SECRETS);
+		if (setting == null)
+			settingService.saveJobSecrets(new ArrayList<>());
 		setting = settingService.findSetting(Key.WORKSPACE_PROVISIONERS);
 		if (setting == null) 
 			settingService.saveWorkspaceProvisioners(new ArrayList<>());
@@ -905,6 +920,7 @@ public class DefaultDataService implements DataService, Serializable {
 		} else if (setting.getValue() != null && !validator.validate(setting.getValue()).isEmpty()) {
 			manualConfigs.add(new ManualConfig("Specify Service Desk Setting", null, 
 					setting.getValue(), new HashSet<>(), true) {
+				@Serial
 				private static final long serialVersionUID = 1L;
 	
 				@Override
@@ -940,6 +956,7 @@ public class DefaultDataService implements DataService, Serializable {
 		} else if (setting.getValue() != null && !validator.validate(setting.getValue()).isEmpty()) {
 			Serializable backupSetting = setting.getValue();
 			manualConfigs.add(new ManualConfig("Specify Backup Setting", null, backupSetting) {
+				@Serial
 				private static final long serialVersionUID = 1L;
 
 				@Override
@@ -1031,12 +1048,14 @@ public class DefaultDataService implements DataService, Serializable {
 				BackupSetting backupSetting = (BackupSetting) setting.getValue();
 				transactionService.runAfterCommit(new ClusterRunnable() {
 
+					@Serial
 					private static final long serialVersionUID = 1L;
 
 					@Override
 					public void run() {
 						clusterService.submitToAllServers(new ClusterTask<Void>() {
 
+							@Serial
 							private static final long serialVersionUID = 1L;
 
 							@Override

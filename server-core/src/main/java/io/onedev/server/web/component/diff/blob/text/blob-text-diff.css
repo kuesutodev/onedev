@@ -9,6 +9,13 @@
 .blob-text-diff>.text-diff {
 	border-spacing: 0;
 }
+.blob-text-diff>.selection-popover>.content>.invalid {
+	box-sizing: border-box;
+	width: max-content;
+	max-width: calc(100vw - 2rem);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
 .blob-text-diff>.text-diff>tbody>tr>td.number>.coverage {
 	display: block;
 	position: absolute;
@@ -115,9 +122,6 @@
 .dark-mode .blob-text-diff>.text-diff>tbody>tr>td.old.new.number {
 	background: rgb(66, 44, 0);
 	border-left-color: rgb(103, 68, 0);
-}
-.blob-text-diff>.text-diff td.content.active, .dark-mode .blob-text-diff>.text-diff td.content.active {
-	border: 1px dotted var(--primary) !important;
 }
 .blob-text-diff>.text-diff>tbody>tr>td.content>span.content-mark {
 	background: #8950FC;

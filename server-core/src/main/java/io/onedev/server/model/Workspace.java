@@ -3,6 +3,7 @@ package io.onedev.server.model;
 import static io.onedev.server.search.entity.EntitySort.Direction.ASCENDING;
 import static io.onedev.server.search.entity.EntitySort.Direction.DESCENDING;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -26,11 +27,13 @@ import jakarta.persistence.UniqueConstraint;
 import org.eclipse.jgit.lib.ObjectId;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
+import org.hibernate.annotations.DynamicUpdate;
 import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.google.common.collect.Lists;
 
+import io.onedev.commons.utils.ExplicitException;
 import io.onedev.server.OneDev;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.entityreference.WorkspaceReference;
@@ -58,13 +61,17 @@ import io.onedev.server.web.util.TextUtils;
 		uniqueConstraints={@UniqueConstraint(columnNames={"numberScope_id", AbstractEntity.PROP_NUMBER})}
 )
 @Cache(usage=CacheConcurrencyStrategy.READ_WRITE)
+@DynamicUpdate
 public class Workspace extends AbstractEntity {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private static ThreadLocal<Stack<Workspace>> stack = ThreadLocal.withInitial(Stack::new);
 
 	public static final int MAX_ERROR_MESSAGE_LEN = 2048;
+
+	public static final int MAX_TASK_USER_PROMPT_LEN = 10000;
 
 	public static final String PROP_USER = "user";
 
@@ -190,9 +197,9 @@ public class Workspace extends AbstractEntity {
 	@Column(length=255)
 	private String serverAddress;
 
-	private boolean forTaskAutomation;
-
-	private boolean mergeIfAcceptable;
+	@JsonIgnore
+	@Column(length= MAX_TASK_USER_PROMPT_LEN)
+	private String taskUserPrompt;
 
 	@JsonIgnore
 	@Lob
@@ -432,20 +439,17 @@ public class Workspace extends AbstractEntity {
 			return null;
 	}
 
-	public boolean isForTaskAutomation() {
-		return forTaskAutomation;
+	@Nullable
+	public String getTaskUserPrompt() {
+		return taskUserPrompt;
 	}
 
-	public void setForTaskAutomation(boolean forTaskAutomation) {
-		this.forTaskAutomation = forTaskAutomation;
-	}
-
-	public boolean isMergeIfAcceptable() {
-		return mergeIfAcceptable;
-	}
-
-	public void setMergeIfAcceptable(boolean mergeIfAcceptable) {
-		this.mergeIfAcceptable = mergeIfAcceptable;
+	public void setTaskUserPrompt(@Nullable String taskUserPrompt) {
+		if (taskUserPrompt != null && taskUserPrompt.length() > MAX_TASK_USER_PROMPT_LEN) {
+			throw new ExplicitException("Workspace task user prompt exceeds the maximum length of %d characters"
+					.formatted(MAX_TASK_USER_PROMPT_LEN));
+		}
+		this.taskUserPrompt = taskUserPrompt;
 	}
 
 	public ArrayList<Long> getParticipatingUserIds() {
@@ -462,6 +466,14 @@ public class Workspace extends AbstractEntity {
 
 	public static String getLogChangeObservable(Long workspaceId) {
 		return "workspace-log:" + workspaceId;
+	}
+
+	public static String getIssueWorkspacesChangeObservable(Long issueId) {
+		return "issue-workspaces:" + issueId;
+	}
+
+	public static String getPullRequestWorkspacesChangeObservable(Long requestId) {
+		return "pull-request-workspaces:" + requestId;
 	}
 
 	public String getStatusChangeObservable() {

@@ -1,5 +1,6 @@
 package io.onedev.server.rest.resource;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 
@@ -30,7 +31,6 @@ import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
 import io.onedev.server.model.Workspace;
 import io.onedev.server.model.Workspace.Status;
-import io.onedev.server.rest.RestProjectUtils;
 import io.onedev.server.rest.annotation.Api;
 import io.onedev.server.rest.annotation.EntityCreate;
 import io.onedev.server.rest.resource.support.RestConstants;
@@ -104,7 +104,7 @@ public class WorkspaceResource {
 		if (user == null)
 			throw new UnauthorizedException();
 
-		Project project = RestProjectUtils.loadProject(projectService, data.getProjectId());
+		Project project = projectService.load(data.getProjectId());
 		if (!SecurityUtils.canCreateWorkspaces(subject, project))
 			throw new UnauthorizedException();
 
@@ -137,7 +137,7 @@ public class WorkspaceResource {
 		}
 
 		Workspace workspace = workspaceService.create(user, project, issue, request, commitId,
-				data.getBranch(), data.getSpecName(), false);
+				data.getBranch(), data.getSpecName());
 		return workspace.getId();
 	}
 
@@ -172,6 +172,7 @@ public class WorkspaceResource {
 	@EntityCreate(Workspace.class)
 	public static class WorkspaceCreateData implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 
 		@Api(order=100)

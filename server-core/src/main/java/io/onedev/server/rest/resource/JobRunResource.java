@@ -8,8 +8,6 @@ import io.onedev.server.job.JobService;
 import io.onedev.server.model.Build;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.PullRequest;
-import io.onedev.server.model.support.pullrequest.MergePreview;
-import io.onedev.server.rest.RestProjectUtils;
 import io.onedev.server.rest.annotation.Api;
 import io.onedev.server.rest.resource.support.JobRun;
 import io.onedev.server.rest.resource.support.JobRunOnCommit;
@@ -29,6 +27,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.io.Serial;
 import java.io.Serializable;
 
 @Path("/job-runs")
@@ -71,7 +70,7 @@ public class JobRunResource {
 		if (jobRun instanceof JobRunOnCommit) {
 			JobRunOnCommit jobRunOnCommit = (JobRunOnCommit) jobRun;
 			
-			project = RestProjectUtils.loadProject(projectService, jobRunOnCommit.getProjectId());
+			project = projectService.load(jobRunOnCommit.getProjectId());
 			if (!SecurityUtils.canRunJob(subject, project, jobRun.getJobName()))		
 				throw new UnauthorizedException();
 
@@ -90,19 +89,15 @@ public class JobRunResource {
 		} else {
 			JobRunOnPullRequest jobRunOnPullRequest = (JobRunOnPullRequest) jobRun;
 			request = pullRequestService.load(jobRunOnPullRequest.getPullRequestId());
-			refName = request.getMergeRef();
+			refName = request.getBuildRef();
 			project = request.getProject();
 			
 			if (!SecurityUtils.canRunJob(subject, request.getProject(), jobRun.getJobName()))		
 				throw new UnauthorizedException();
 
-			MergePreview preview = request.checkMergePreview();
-			if (preview == null)
-				throw new ValidationException("Pull request merge preview not calculated yet");
-			if (preview.getMergeCommitHash() == null)
-				throw new ValidationException("Pull request has merge conflicts");
-			
-			commitId = ObjectId.fromString(preview.getMergeCommitHash());
+			if (request.getBuildCommitHash() == null)
+				throw new ValidationException("No build commit is available for this pull request");
+			commitId = ObjectId.fromString(request.getBuildCommitHash());
 		}
 		
 		Build build = jobService.submit(user, project, commitId, jobRun.getJobName(), 
@@ -139,6 +134,7 @@ public class JobRunResource {
 	
 	public static class JobRerun implements Serializable {
 		
+		@Serial
 		private static final long serialVersionUID = 1L;
 
 		@Api(order=100)

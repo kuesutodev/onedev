@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.executor.serverdocker;
 
+import static io.onedev.server.oem.OemUtils.interpolate;
 import static io.onedev.agent.AgentUtils.callWithRegistryLogins;
 import static io.onedev.agent.AgentUtils.changeOwner;
 import static io.onedev.agent.AgentUtils.getOsIds;
@@ -14,23 +15,23 @@ import static io.onedev.k8shelper.RegistryLoginFacade.merge;
 import static java.util.stream.Collectors.toList;
 
 import java.io.File;
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.jspecify.annotations.Nullable;
 
 import io.onedev.agent.AgentUtils;
 import io.onedev.agent.DockerSettings;
+import io.onedev.agent.RuntimeTestUtils;
 import io.onedev.agent.job.JobUtils;
 import io.onedev.commons.bootstrap.Bootstrap;
 import io.onedev.commons.bootstrap.SecretMasker;
@@ -55,6 +56,7 @@ import io.onedev.k8shelper.RunImagetoolsFacade;
 import io.onedev.k8shelper.ServerSideFacade;
 import io.onedev.k8shelper.ServerStepResult;
 import io.onedev.k8shelper.SetupCacheFacade;
+import io.onedev.k8shelper.VolumeMountFacade;
 import io.onedev.server.OneDev;
 import io.onedev.server.annotation.ClassValidating;
 import io.onedev.server.annotation.Editable;
@@ -85,10 +87,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 
 @Editable(order=ServerDockerExecutor.ORDER, name="Server Docker Executor", 
-		description="This executor runs build jobs as docker containers on OneDev server")
+		description="This executor runs build jobs as Docker containers on ${productName} server. "
+		+ "<b class='text-warning'>WARNING:</b> For better security, use a Remote Docker Executor "
+		+ "on a dedicated agent host, especially for untrusted jobs.")
 @ClassValidating
 public class ServerDockerExecutor extends JobExecutor implements DockerAware, Testable<TestData>, Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	static final int ORDER = 50;
@@ -102,6 +107,8 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 	private String dockerExecutable;
 	
 	private boolean mountDockerSock;
+
+	private List<VolumeMount> volumeMounts = new ArrayList<>();
 
 	private boolean buildxImageBuildEnabled;
 
@@ -134,6 +141,19 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 
 	public void setRegistryLogins(List<RegistryLogin> registryLogins) {
 		this.registryLogins = registryLogins;
+	}
+
+	@Editable(order=410, group="More Settings")
+	public List<@Valid VolumeMount> getVolumeMounts() {
+		return volumeMounts;
+	}
+
+	public void setVolumeMounts(List<VolumeMount> volumeMounts) {
+		this.volumeMounts = volumeMounts;
+	}
+
+	protected List<VolumeMountFacade> getVolumeMountFacades() {
+		return getVolumeMounts().stream().map(VolumeMount::getFacade).collect(toList());
 	}
 
 	@Editable(order=450, placeholder = "Number of CPU Cores", description = "" +
@@ -179,8 +199,8 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 	}
 
 	@Editable(order=515, group="More Settings", name="Buildx Builder", description = "Specify Buildx builder used to " +
-			"build docker image. OneDev will create the builder automatically if it does not exist. Check " +
-			"<a href='https://docs.onedev.io/tutorials/cicd/insecure-docker-registry' target='_blank'>this tutorial</a> " +
+			"build docker image. ${productName} will create the builder automatically if it does not exist. Check " +
+			"<a href='${docsite}/tutorials/cicd/insecure-docker-registry' target='_blank'>this tutorial</a> " +
 			"on how to customize the builder for instance to allow publishing to insecure registries")
 	@NotEmpty
 	public String getDockerBuilder() {
@@ -204,7 +224,7 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 	
 	@Editable(order=520, group="Security Settings", description="""
 			Whether or not to mount docker sock into job container to 
-			support docker operations in job commands. To avoid malicious jobs taking control of whole OneDev 
+			support docker operations in job commands. To avoid malicious jobs taking control of whole ${productName}
 			by operating the mounted docker sock, make sure executor with this option enabled can only be used 
 			by trusted jobs""")
 	public boolean isMountDockerSock() {
@@ -338,9 +358,9 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 	
 	private void checkApplicable() {
 		if (OneDev.getK8sService() != null) {
-			throw new ExplicitException(""
-					+ "OneDev running inside kubernetes cluster does not support server docker executor. "
-					+ "Please use kubernetes executor instead");
+			throw new ExplicitException(interpolate(""
+					+ "${productName} running inside kubernetes cluster does not support server docker executor. "
+					+ "Please use kubernetes executor instead"));
 		}
 	}
 	
@@ -348,6 +368,7 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 	public boolean execute(JobContext jobContext, TaskLogger jobLogger) {
 		ClusterTask<Boolean> runnable = () -> getJobService().runJob(jobContext, new JobRunnable() {
 
+			@Serial
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -399,9 +420,9 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 					var osIds = getOsIds(jobLogger);
 					getJobService().reportJobWorkDir(jobContext, containerWorkDirPath);
 					CompositeFacade entryFacade = new CompositeFacade(jobContext.getActions());
-					var cacheConfigIndex = new AtomicInteger(1);
+
 					var dockerSettings = new DockerSettings(isMountDockerSock(), getDockerSockPath(), getCpuLimit(),
-							getMemoryLimit(), getRunOptions(), List.of(), isAlwaysPullImage());
+							getMemoryLimit(), getRunOptions(), List.of(), isAlwaysPullImage(), getVolumeMountFacades());
 					var stepContainerContext = new JobUtils.StepContainerContext(dockerSettings, network, buildDir,
 							cacheProvisioners, new HashSet<>(), ServerDockerExecutor.this::getHostPath,
 							ServerDockerExecutor.this::newDocker, jobLogger);
@@ -411,7 +432,7 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 						private int runStepContainer(Commandline docker, String image, String runAs,
 														@Nullable String entrypoint, List<String> arguments,
 														Map<String, String> environments, @Nullable String workingDir,
-														Map<String, String> volumeMounts, List<Integer> position, boolean useTTY) {
+														List<VolumeMountFacade> volumeMounts, List<Integer> position, boolean useTTY) {
 							containerName = network + "-step-" + stringifyStepPosition(position);
 							try {
 								return JobUtils.runStepContainer(stepContainerContext, docker, containerName, image, runAs,
@@ -438,8 +459,8 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 								CommandFacade commandFacade = ((CommandFacade) facade).replacePlaceholders(buildDir);
 
 								if (commandFacade.getImage() == null) {
-									throw new ExplicitException("This step can only be executed by server shell "
-											+ "executor or remote shell executor");
+									throw new ExplicitException("This step can only be executed by server host "
+											+ "executor or remote host executor");
 								}
 								var entrypointArgs = JobUtils.getEntrypointArgs(buildDir, commandFacade, position);
 
@@ -455,7 +476,7 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 									int exitCode = callWithRegistryLogins(docker, registryLogins, () -> {
 										return runStepContainer(docker, commandFacade.getImage(), runAs,
 												"sh", entrypointArgs, commandFacade.getEnvMap(),
-												null, new HashMap<>(), position, commandFacade.isUseTTY());
+												null, List.of(), position, commandFacade.isUseTTY());
 									});
 
 									if (exitCode != 0) {
@@ -553,7 +574,7 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 										checkoutFacade.isWithSubmodules(), cloneDepth, infoLogger, warningLogger);
 							} else if (facade instanceof SetupCacheFacade) {
 								SetupCacheFacade setupCacheFacade = (SetupCacheFacade) facade;
-								var cacheProvisioner = new ServerJobCacheProvisioner(setupCacheFacade.getCacheConfig(), cacheConfigIndex.getAndIncrement(), jobContext);
+								var cacheProvisioner = new ServerJobCacheProvisioner(setupCacheFacade.getCacheConfig(), jobContext);
 								cacheProvisioner.download(buildDir, jobLogger);
 								cacheProvisioners.add(cacheProvisioner);
 							} else if (facade instanceof ServerSideFacade) {
@@ -677,19 +698,20 @@ public class ServerDockerExecutor extends JobExecutor implements DockerAware, Te
 	public void test(TestData testData, TaskLogger jobLogger) {
 		checkApplicable();
 		var docker = newDocker();
-		AgentUtils.testDocker(docker, getRegistryLogins(UUID.randomUUID().toString()), 
+		RuntimeTestUtils.testDocker(docker, getRegistryLogins(UUID.randomUUID().toString()),
 				testData.getDockerImage(), getCpuLimit(), getMemoryLimit(), getRunOptions(), 
-				this::getHostPath, jobLogger);
+				false, this::getHostPath, getVolumeMountFacades(), jobLogger);
 	}
 	
 	@Editable(name="Specify a Docker Image to Test Against")
 	public static class TestData implements Serializable {
 
+		@Serial
 		private static final long serialVersionUID = 1L;
 
 		private String dockerImage;
 
-		@Editable
+		@Editable(description = "Specify a Docker image to test against. The image must have shell installed")
 		@OmitName
 		@NotEmpty
 		public String getDockerImage() {

@@ -22,6 +22,7 @@ import static io.onedev.server.model.support.TimeGroups.PROP_WEEK;
 import static io.onedev.server.search.entity.EntitySort.Direction.DESCENDING;
 
 import java.io.File;
+import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Paths;
@@ -102,6 +103,7 @@ import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.AccessTokenService;
 import io.onedev.server.service.BuildService;
 import io.onedev.server.util.HierarchicalContext;
+import io.onedev.server.util.ProjectScopedBranch;
 import io.onedev.server.util.artifact.ArtifactInfo;
 import io.onedev.server.util.artifact.DirectoryInfo;
 import io.onedev.server.util.criteria.Criteria;
@@ -129,6 +131,7 @@ import io.onedev.server.web.util.TextUtils;
 public class Build extends ProjectBelonging 
 		implements AttachmentStorageSupport, LabelSupport<BuildLabel> {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	public static final String ARTIFACTS_DIR = "artifacts";
@@ -445,6 +448,9 @@ public class Build extends ProjectBelonging
 	
 	@ManyToOne(fetch=FetchType.LAZY)
 	private PullRequest request;
+
+	@Lob
+	private HashSet<ProjectScopedBranch> contributingBranches;
 
 	@ManyToOne(fetch=FetchType.LAZY)
 	private Issue issue;
@@ -818,6 +824,14 @@ public class Build extends ProjectBelonging
 		this.issue = issue;
 	}
 
+	public @Nullable Set<ProjectScopedBranch> getContributingBranches() {
+		return contributingBranches != null ? Collections.unmodifiableSet(contributingBranches) : null;
+	}
+
+	public void setContributingBranches(@Nullable Set<ProjectScopedBranch> contributingBranches) {
+		this.contributingBranches = contributingBranches != null ? new HashSet<>(contributingBranches) : null;
+	}
+
 	public boolean isFinalization() {
 		return finalization;
 	}
@@ -881,15 +895,9 @@ public class Build extends ProjectBelonging
 	public Map<String, List<String>> getParamMap() {
 		if (paramMap == null) {
 			paramMap = new HashMap<>();
-			for (BuildParam param: getParams()) {
-				List<String> values = paramMap.get(param.getName());
-				if (values == null) {
-					values = new ArrayList<>();
-					paramMap.put(param.getName(), values);
-				}
-				values.add(param.getValue());
-			}
-			for (Map.Entry<String, List<String>> entry: paramMap.entrySet()) { 
+			for (BuildParam param: getParams())
+                paramMap.computeIfAbsent(param.getName(), k -> new ArrayList<>()).add(param.getValue());
+			for (Map.Entry<String, List<String>> entry: paramMap.entrySet()) {
 				List<String> values = entry.getValue();
 				Collections.sort(values);
 				entry.setValue(values);
@@ -897,7 +905,7 @@ public class Build extends ProjectBelonging
 		}
 		return paramMap;
 	}
-	
+
 	public ParamCombination getParamCombination() {
 		if (paramCombination == null) {
 			if (getJob() != null)
@@ -955,7 +963,7 @@ public class Build extends ProjectBelonging
 	
 	public JobAuthorizationContext getJobAuthorizationContext() {
 		if (jobAuthorizationContext == null) 
-			jobAuthorizationContext = new JobAuthorizationContext(project, getCommitId(), request);
+			jobAuthorizationContext = new JobAuthorizationContext(project, getCommitId(), contributingBranches);
 		return jobAuthorizationContext;
 	}
 	
@@ -1125,8 +1133,8 @@ public class Build extends ProjectBelonging
 				|| accessTokenSecret != null && SecurityUtils.canManageIssues(getAccessToken(accessTokenSecret).asSubject(), project);
 	}
 	
-	public boolean isValid() {
-		return getGitService().hasObjects(getProject(), ObjectId.fromString(getCommitHash()));
+	public boolean isCommitMissing() {
+		return !getGitService().hasObjects(getProject(), ObjectId.fromString(getCommitHash()));
 	}
 	
 	@Nullable

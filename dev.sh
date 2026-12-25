@@ -77,13 +77,12 @@ ensure_artifact() {
 build_classpath() {
 	deps_classpath_file=server-product/target/deps-classpath.txt
 	if [ ! -s "$deps_classpath_file" ]; then
-		# Sibling modules are only resolvable from the reactor, so include them with
-		# -am and let the compile phase run. Compilation itself is skipped as classes
-		# are built separately, but Maven still needs the phase to map module
-		# dependencies to their target/classes directories instead of looking for
-		# jars in a repository.
-		run_maven -pl server-product -am compile dependency:build-classpath \
-			-Dmaven.main.skip=true -Dmdep.outputFile=target/deps-classpath.txt || return 1
+		# build-classpath resolves test dependencies too. Reach test-compile so
+		# Maven can resolve server-core's test JAR for server-ee from the reactor.
+		# Main classes are built separately and the server doesn't need test classes.
+		run_maven -pl server-product -am test-compile dependency:build-classpath \
+			-Dmaven.main.skip=true -Dmaven.test.skip=true \
+			-Dmdep.outputFile=target/deps-classpath.txt || return 1
 	fi
 
 	module_cp=$(find . -path '*/target/classes' -type d ! -path '*/bin/*' \
@@ -337,6 +336,12 @@ usage() {
 	echo "  install  Install project artifacts with Maven"
 	echo "  clean    Clean build outputs with Maven"
 	echo
+	echo "Run/prod options:"
+	echo "  --agent-token <token> Add an agent token at startup if missing (repeatable)"
+	echo "                       Also accepts --agent-token=<token>"
+	echo
+	echo "Example: ./dev.sh run --agent-token token1 --agent-token token2"
+	echo
 	echo "Commands may be combined, for example: ./dev.sh clean package"
 }
 
@@ -413,6 +418,43 @@ if [ "$run_requested" != true ]; then
 fi
 
 set -- "${run_arguments[@]}"
+agent_token_values=()
+bootstrap_arguments=()
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		--agent-token)
+			if [ "$#" -lt 2 ]; then
+				echo "Option --agent-token requires a value." >&2
+				exit 1
+			fi
+			value=$2
+			shift 2
+			;;
+		--agent-token=*)
+			value=${1#*=}
+			shift
+			;;
+		*)
+			bootstrap_arguments+=("$1")
+			shift
+			continue
+			;;
+	esac
+	if [ -z "$value" ] || [[ "$value" == --* ]]; then
+		echo "Option --agent-token requires a value." >&2
+		exit 1
+	fi
+	if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+		echo "Option --agent-token requires a single-line value." >&2
+		exit 1
+	fi
+	agent_token_values+=("$value")
+done
+if [ "${#agent_token_values[@]}" -gt 0 ]; then
+	# Preserve spaces and punctuation by passing one token per line.
+	export agent_tokens="$(printf '%s\n' "${agent_token_values[@]}")"
+fi
+set -- "${bootstrap_arguments[@]}"
 if running_server; then
 	echo "Development server is already running (PID $server_pid). Use ./dev.sh stop first." >&2
 	exit 1

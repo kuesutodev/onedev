@@ -339,7 +339,8 @@ public abstract class CommitListPanel extends Panel {
 			protected void onConfigure() {
 				super.onConfigure();
 				setEnabled(querySubmitted && queryModel.getObject() != null);
-				setVisible(SecurityUtils.getAuthUser() != null && getQuerySaveSupport() != null);
+				setVisible(SecurityUtils.getAuthUser() != null && getQuerySaveSupport() != null
+						&& SecurityUtils.canWorkOnProject(getProject()));
 			}
 
 			@Override
@@ -714,6 +715,7 @@ public abstract class CommitListPanel extends Panel {
 				WebMarkupContainer container = new WebMarkupContainer(labelsView.newChildId());
 				boolean isTag = GitUtils.ref2tag(label) != null;
 				WebMarkupContainer badge = new WebMarkupContainer("badge");
+				badge.add(AttributeAppender.append("class", isTag ? "badge-light-info" : "badge-info"));
 				badge.add(new SpriteImage("icon", isTag ? "tag" : "branch"));
 				badge.add(new Label("label", Repository.shortenRefName(label)));
 				container.add(badge);

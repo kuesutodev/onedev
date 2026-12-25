@@ -1,5 +1,6 @@
 package io.onedev.server.plugin.imports.gitea;
 
+import java.io.Serial;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,6 +25,7 @@ import io.onedev.server.web.editable.BeanEditor;
 @ClassValidating
 public class ImportRepositories extends ImportOrganization implements Validatable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
 	private String parentOneDevProject;
@@ -34,7 +36,7 @@ public class ImportRepositories extends ImportOrganization implements Validatabl
 	
 	private List<String> giteaRepositories;
 
-	@Editable(order=200, name="Parent OneDev Project", description = "Optionally specify a OneDev project " +
+	@Editable(order=200, name="Parent ${productName} Project", description = "Optionally specify a ${productName} project " +
 			"to be used as parent of imported repositories. Leave empty to import as root projects")
 	@ChoiceProvider("getParentOneDevProjectChoices")
 	public String getParentOneDevProject() {

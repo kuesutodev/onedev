@@ -1,5 +1,6 @@
 package io.onedev.server.buildspec.job;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,7 @@ import io.onedev.server.web.editable.BeanEditor;
 @Editable
 public class JobDependency implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String jobName;
@@ -111,7 +113,7 @@ public class JobDependency implements Serializable {
 	
 	@Editable(order=300, name="Artifacts to Retrieve", placeholder="Do not retrieve", description=""
 			+ "Optionally specify artifacts to retrieve from the dependency into "
-			+ "<a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>. "
+			+ "<a href='${docsite}/concepts#job-workdir'>job working directory</a>. "
 			+ "Only published artifacts (via artifact publish step) can be retrieved. Leave empty to not "
 			+ "retrieve any artifacts")
 	@Interpolative(variableSuggester="suggestVariables")
@@ -125,7 +127,7 @@ public class JobDependency implements Serializable {
 	}
 
 	@Editable(order=400, placeholder="Job workdir", description=""
-			+ "Optionally specify a path relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a> "
+			+ "Optionally specify a path relative to <a href='${docsite}/concepts#job-workdir'>job working directory</a> "
 			+ "to put retrieved artifacts. Leave empty to use job working directory itself")
 	@Interpolative(variableSuggester="suggestVariables")
 	@Path(Path.Type.RELATIVE)

@@ -39,7 +39,7 @@
 					<div wicket:id="lazyResourceLoader" class="d-none"></div>
 				</div>						
 			</div>			
-			<div class="warning alert alert-notice alert-light-warning">
+			<div class="warning alert alert-light-warning">
 				<a class="close" data-dismiss="alert"><span><wicket:svg href="times" class="icon"/></span></a>
 				<div class="message"><wicket:t>Below content is restored from an unsaved change. <a class="discard-unsaved-change">Discard</a></wicket:t></div>
 			</div>
@@ -48,7 +48,7 @@
 				<wicket:svg href="bulb" class="icon icon-sm"></wicket:svg> 
 				<wicket:t>
 				<a href="https://guides.github.com/features/mastering-markdown/" target="_blank">GitHub flavored markdown</a> is accepted, 
-				with <a href="https://docs.onedev.io/appendix/markdown-syntax" target="_blank">mermaid, plantuml and katex support</a>. 
+				with <a href="${docsite}/appendix/markdown-syntax" target="_blank">mermaid, plantuml and katex support</a>.
 				</wicket:t>
 				<span wicket:id="canAttachFile"><wicket:t>You may also drop file/image to the input box, or paste image from clipboard</wicket:t></span>
 			</div>
@@ -56,11 +56,9 @@
 		<div class="body d-flex flex-grow-1 overflow-hidden position-relative">
 			<div wicket:id="edit" class="edit d-flex flex-column overflow-hidden position-relative flex-grow-1">
 				<textarea wicket:id="input" class="form-control flex-grow-1 overflow-auto"></textarea>
-				<div class="ui-resizable-handle ui-resizable-s flex-shrink-0"></div>
 			</div>
 			<div wicket:id="preview" class="preview position-relative d-flex flex-column flex-grow-1 overflow-hidden">
 				<div wicket:id="rendered" class="markdown-rendered overflow-auto flex-grow-1"></div>
-				<div class="ui-resizable-handle ui-resizable-s flex-shrink-0"></div>
 			</div>
 			<div class="ui-resizable-handle ui-resizable-s flex-shrink-0"></div>
 		</div>

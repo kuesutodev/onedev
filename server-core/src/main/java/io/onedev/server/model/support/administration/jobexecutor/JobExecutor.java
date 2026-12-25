@@ -1,5 +1,6 @@
 package io.onedev.server.model.support.administration.jobexecutor;
 
+import java.io.Serial;
 import java.io.Serializable;
 
 import jakarta.validation.constraints.NotEmpty;
@@ -22,6 +23,7 @@ import io.onedev.server.util.usage.Usage;
 @Editable
 public abstract class JobExecutor implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private boolean enabled = true;
@@ -54,7 +56,7 @@ public abstract class JobExecutor implements Serializable {
 	}
 
 	@Editable(order=30, name="Enable Site Publish", group = "Security Settings", description="""
-			Enable this to allow to run site publish step. OneDev will serve project 
+			Enable this to allow to run site publish step. ${productName} will serve project
 			site files as is. To avoid XSS attack, make sure executor with this 
 			option enabled can only be used by trusted jobs""")
 	public boolean isSitePublishEnabled() {

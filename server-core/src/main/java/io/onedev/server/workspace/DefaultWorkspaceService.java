@@ -1,25 +1,16 @@
 package io.onedev.server.workspace;
 
+import static io.onedev.k8shelper.WorkspaceHelper.TASK_SCRIPT_NAME;
+import static io.onedev.server.model.support.AiSetting.PullRequestAssigneeResponsibility.*;
+import static io.onedev.server.oem.OemUtils.interpolate;
 import static io.onedev.server.search.entity.EntitySort.Direction.ASCENDING;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.File;
 import java.io.ObjectStreamException;
+import java.io.Serial;
 import java.io.Serializable;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,10 +18,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import com.google.common.collect.ImmutableList;
+import io.onedev.k8shelper.ShellFacility;
+import io.onedev.server.buildspecmodel.inputspec.InputSpec;
+import io.onedev.server.event.project.workspace.*;
+import io.onedev.server.model.support.AiSetting;
+import io.onedev.server.service.*;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.shiro.subject.Subject;
 import org.apache.wicket.protocol.ws.api.IWebSocketConnection;
 import org.eclipse.jgit.lib.ObjectId;
@@ -47,6 +43,7 @@ import com.hazelcast.map.IMap;
 import io.onedev.agent.AgentUtils;
 import io.onedev.agent.workspace.FileData;
 import io.onedev.agent.workspace.GitExecutionResult;
+import io.onedev.agent.workspace.ProvisionMode;
 import io.onedev.commons.loader.ManagedSerializedForm;
 import io.onedev.commons.utils.ExceptionUtils;
 import io.onedev.commons.utils.ExplicitException;
@@ -62,12 +59,6 @@ import io.onedev.server.event.Listen;
 import io.onedev.server.event.ListenerRegistry;
 import io.onedev.server.event.cluster.NodeStopping;
 import io.onedev.server.event.entity.EntityRemoved;
-import io.onedev.server.event.project.workspace.WorkspaceActive;
-import io.onedev.server.event.project.workspace.WorkspaceCreated;
-import io.onedev.server.event.project.workspace.WorkspaceEvent;
-import io.onedev.server.event.project.workspace.WorkspaceInactive;
-import io.onedev.server.event.project.workspace.WorkspacePending;
-import io.onedev.server.event.project.workspace.WorkspaceTerminalOpened;
 import io.onedev.server.event.system.SystemStarted;
 import io.onedev.server.event.system.SystemStarting;
 import io.onedev.server.event.system.SystemStopping;
@@ -83,7 +74,6 @@ import io.onedev.server.model.PullRequest;
 import io.onedev.server.model.User;
 import io.onedev.server.model.Workspace;
 import io.onedev.server.model.Workspace.Status;
-import io.onedev.server.model.support.administration.DockerAware;
 import io.onedev.server.model.support.administration.workspaceprovisioner.WorkspaceProvisioner;
 import io.onedev.server.model.support.workspace.spec.WorkspaceSpec;
 import io.onedev.server.persistence.SequenceGenerator;
@@ -98,9 +88,6 @@ import io.onedev.server.search.entity.EntitySort;
 import io.onedev.server.search.entity.workspace.WorkspaceQuery;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.security.permission.CreateWorkspaces;
-import io.onedev.server.service.ProjectService;
-import io.onedev.server.service.SettingService;
-import io.onedev.server.service.UrlService;
 import io.onedev.server.service.impl.BaseEntityService;
 import io.onedev.server.taskschedule.SchedulableTask;
 import io.onedev.server.taskschedule.TaskScheduler;
@@ -113,6 +100,7 @@ import io.onedev.server.web.component.terminal.ShellExit;
 import io.onedev.server.web.editable.EditableUtils;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.From;
@@ -125,6 +113,7 @@ import jakarta.persistence.criteria.Root;
 public class DefaultWorkspaceService extends BaseEntityService<Workspace> 
 		implements WorkspaceService, Runnable, SchedulableTask, Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private static final Logger logger = LoggerFactory.getLogger(DefaultWorkspaceService.class);
@@ -134,10 +123,6 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 	private static final String WORKSPACE_LOGS_DIR = "workspace-logs";
 
 	private static final String AUTO_DISCOVERED_PROVISIONER_NAME = "auto-discovered";
-
-	private static final String RUN_PROMPT_SUCCESS_MARKER = "__ONEDEV_RUN_PROMPT_SUCCESS__";
-
-	private static final String RUN_PROMPT_FAILURE_MARKER = "__ONEDEV_RUN_PROMPT_FAILURE__";
 
 	@Inject
 	private ProjectService projectService;
@@ -175,6 +160,18 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 	@Inject
 	private DataService dataService;
 
+	@Inject
+	private IssueCommentService issueCommentService;
+
+	@Inject
+	private PullRequestCommentService pullRequestCommentService;
+
+	@Inject
+	private UserService userService;
+
+	@Inject
+	private GroupService groupService;
+
 	private SequenceGenerator numberGenerator;
 
 	private final Map<String, WorkspaceContext> workspaceContexts = new ConcurrentHashMap<>();
@@ -182,6 +179,8 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 	private volatile IMap<Long, String> workspaceServers;
 
 	private final Map<Long, Future<Void>> workspaceFutures = new ConcurrentHashMap<>();
+
+	private volatile Set<Long> workspaceIdsWithLoggedWaitReason = Set.of();
 
 	private final Map<Long, WorkspaceRuntime> workspaceRuntimes = new ConcurrentHashMap<>();
 
@@ -223,8 +222,14 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 
 	@Transactional
 	@Override
-	public Workspace create(User user, Project project, Issue issue, PullRequest request,
-			ObjectId commitId, String branch, String specName, boolean forTaskAutomation) {
+	public Workspace create(User user, Project project, @Nullable Issue issue, @Nullable PullRequest request,
+							ObjectId commitId, @Nullable String branch, String specName) {
+		return create(user, project, issue, request, commitId, branch, specName, null, List.of());
+	}
+
+	private Workspace create(User user, Project project, @Nullable Issue issue, @Nullable PullRequest request,
+							 ObjectId commitId, @Nullable String branch, String specName,
+							 @Nullable String taskUserPrompt, List<Long> participatingUserIds) {
 		var workspace = new Workspace();
 		workspace.setUser(user);
 		workspace.setProject(project);
@@ -233,7 +238,8 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 		workspace.setCommitHash(commitId.name());
 		workspace.setBranch(branch);
 		workspace.setSpecName(specName);
-		workspace.setForTaskAutomation(forTaskAutomation);
+		workspace.setTaskUserPrompt(taskUserPrompt);
+		workspace.setParticipatingUserIds(new ArrayList<>(participatingUserIds));
 		workspace.setToken(UUID.randomUUID().toString());
 		workspace.setNumberScope(workspace.getProject().getForkRoot());
 		workspace.setNumber(getNumberGenerator().getNextSequence(workspace.getNumberScope()));
@@ -289,7 +295,7 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 							checkSignal.release();
 
 							// Delete workspace storage after workspace server is removed to
-							// give a chance for cache to be uploaded
+							// give a chance for cache and user data to be uploaded
 							while (workspaceServers.containsKey(workspaceId))
 								Thread.sleep(1000);
 
@@ -303,7 +309,8 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 								}	
 							} else if (AUTO_DISCOVERED_PROVISIONER_NAME.equals(provisionerName)) {
 								if (pinnedAgentId != null)
-									AgentProvisionerUtils.deleteWorkspace(projectId, workspaceNumber, pinnedAgentId);
+									AgentProvisionerUtils.deleteWorkspace(ProvisionMode.HOST,
+											projectId, workspaceNumber, pinnedAgentId);
 								else
 									ServerProvisionerUtils.deleteWorkspace(projectId, workspaceNumber, pinnedServerAddress);
 							} else if (provisionerName != null) {
@@ -450,9 +457,17 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 
 	@Transactional
 	@Override
-	public void delete(Collection<Workspace> workspaces) {
+	public void delete(Collection<Workspace> workspaces, Project project) {
 		for (var workspace : workspaces) 
-			delete(workspace);
+			dao.remove(workspace);
+		listenerRegistry.post(new WorkspacesDeleted(project, workspaces));
+	}
+
+	@Transactional
+	@Override
+	public void delete(Workspace workspace) {
+		dao.remove(workspace);
+		listenerRegistry.post(new WorkspaceDeleted(workspace));
 	}
 
 	@Transactional
@@ -514,8 +529,8 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 			taskFuture.cancel(true);
 
 		/*
-		 * Wait till all workspaces running on this server are stopped and finished uploading user data 
-		 * and caches. For workspaces initiated from current server, they will be cancelled above; for
+		 * Wait till all workspaces running on this server are stopped. For workspaces
+		 * initiated from current server, they will be cancelled above; for
 		 * workspaces initiated from other servers, they will be cancelled via NodeStopping event sent 
 		 * to other servers
 		 */
@@ -545,18 +560,68 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 				});
 	}
 
-	@SuppressWarnings("unchecked")
 	@Sessional
 	protected Map<Long, Long> queryPendingOrActive() {
-		Query<?> query = getSession().createQuery("select id, project.id from Workspace where "
-				+ "status=:pending or status=:active", Object[].class);
-		query.setParameter("pending", Workspace.Status.PENDING);
-		query.setParameter("active", Workspace.Status.ACTIVE);
-		
+		var query = getSession().createQuery("select id, project.id from Workspace where status in :statuses", Object[].class);
+		query.setParameterList("statuses", List.of(Status.PENDING, Status.ACTIVE));
+
 		Map<Long, Long> result = new HashMap<>();
-		for (Object[] fields: (List<Object[]>)query.list()) 
+		for (var fields : query.list())
 			result.put((Long)fields[0], (Long)fields[1]);
 		return result;
+	}
+
+	private void scheduleWorkspaces(Collection<Long> workspaceIds) {
+		var workspaces = getSession().createQuery("from Workspace where id in :ids order by id", Workspace.class)
+				.setParameterList("ids", workspaceIds)
+				.list();
+		var occupiedKeys = new HashSet<SerialKey>();
+		for (var workspace : workspaces) {
+			if (workspace.getStatus() == Status.ACTIVE || workspaceFutures.containsKey(workspace.getId())) {
+				var key = SerialKey.of(workspace);
+				if (key != null)
+					occupiedKeys.add(key);
+			}
+		}
+		var blockedWorkspaceIds = new HashSet<Long>();
+		for (var workspace : workspaces) {
+			var workspaceId = workspace.getId();
+			if (workspaceFutures.containsKey(workspaceId))
+				continue;
+			if (workspace.getStatus() == Status.PENDING && thread != null) {
+				var key = SerialKey.of(workspace);
+				if (key != null && !occupiedKeys.add(key)) {
+					blockedWorkspaceIds.add(workspaceId);
+					if (!workspaceIdsWithLoggedWaitReason.contains(workspaceId)) {
+						logService.newLogger(workspace.getLoggingSupport()).log(
+								"Waiting for another workspace to finish (same AI user, %s)"
+										.formatted(workspace.getOnDescription()));
+					}
+					continue;
+				}
+				try {
+					if (workspace.getTaskUserPrompt() != null) {
+						lockTaskTarget(workspace.getIssue(), workspace.getRequest());
+						// A submission may have updated the checkout after the scheduler loaded the row.
+						getSession().refresh(workspace);
+					}
+					workspaceFutures.put(workspaceId, run(workspace));
+				} catch (Throwable t) {
+					var workspaceLogger = logService.newLogger(workspace.getLoggingSupport());
+					var explicitException = ExceptionUtils.find(t, ExplicitException.class);
+					if (explicitException != null)
+						workspaceLogger.error("Error provisioning workspace: " + explicitException.getMessage());
+					else
+						workspaceLogger.error("Error provisioning workspace", t);
+					markWorkspaceInactive(workspace);
+				}
+			} else if (workspace.getStatus() == Status.ACTIVE) {
+				workspace.setActiveDate(null);
+				workspace.setStatus(Status.PENDING);
+				listenerRegistry.post(new WorkspacePending(workspace));
+			}
+		}
+		workspaceIdsWithLoggedWaitReason = blockedWorkspaceIds;
 	}
 
 	@Override
@@ -588,33 +653,7 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 										return null;
 									Thread.sleep(1000);	
 								}
-								transactionService.run(() -> {
-									for (var workspaceId : workspaceIdsOfServer) {
-										var workspace = load(workspaceId);
-										if (workspace.getStatus() == Status.PENDING) {
-											var future = workspaceFutures.get(workspace.getId());
-											if (future == null && thread != null) {
-												try {
-													workspaceFutures.put(workspace.getId(), run(workspace));
-												} catch (Throwable t) {
-													var workspaceLogger = logService.newLogger(workspace.getLoggingSupport());
-													var explicitException = ExceptionUtils.find(t, ExplicitException.class);
-													if (explicitException != null)
-														workspaceLogger.error("Error provisioning workspace: " + explicitException.getMessage());
-													else
-														workspaceLogger.error("Error provisioning workspace", t);
-													markWorkspaceInactive(workspace);
-												}
-											}
-										} else if (workspace.getStatus() == Status.ACTIVE) {
-											if (workspaceFutures.get(workspace.getId()) == null) {
-												workspace.setActiveDate(null);
-												workspace.setStatus(Status.PENDING);
-												listenerRegistry.post(new WorkspacePending(workspace));
-											}
-										}
-									}
-								});
+								transactionService.run(() -> scheduleWorkspaces(workspaceIdsOfServer));
 							} catch (Throwable t) {
 								logger.error("Error checking pending/active workspaces", t);
 							}
@@ -700,7 +739,7 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 	}
 
 	private boolean isApplicable(Workspace workspace, WorkspaceSpec spec, WorkspaceProvisioner provisioner) {
-		if (spec.isRunInContainer() != (provisioner instanceof DockerAware))
+		if (spec.getProvisionMode() != provisioner.getProvisionMode())
 			return false;
 		else		
 			return provisioner.isApplicable(workspace.getProject());
@@ -771,17 +810,40 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 				return provisioner;
 			}
 
-			if (spec.isRunInContainer()) {
-				throw new ExplicitException("""
+			if (spec.getProvisionMode() == ProvisionMode.DOCKER) {
+				throw new ExplicitException(interpolate("""
 					No applicable provisioner discovered for current workspace. \
-					Please check if docker is installed on OneDev server, or configure \
-					a kubernetes provisioner if you would like workspaces to run as pods""");
+					Please check if docker is installed on ${productName} server, or configure \
+					a kubernetes provisioner if you would like workspaces to run as pods"""));
+			} else if (spec.getProvisionMode() == ProvisionMode.SANDBOX) {
+				throw new ExplicitException(interpolate("""
+					No applicable provisioner discovered for current workspace. \
+					Please check if Docker Sandboxes (sbx) is installed on ${productName} server"""));
 			} else {
 				throw new ExplicitException("""
 					No applicable provisioner discovered for current workspace. \
-					Please add a shell provisioner in menu 'Administration / Workspace Provisioners'""");
+					Please add a host provisioner in menu 'Administration / Workspace Provisioners'""");
 			}
 		}
+	}
+
+	@Nullable
+	private String createTaskCommands(Workspace workspace, WorkspaceSpec spec) {
+		var userPrompt = workspace.getTaskUserPrompt();
+		if (userPrompt == null)
+			return null;
+
+		var taskAutomation = spec.getTaskAutomation();
+		if (taskAutomation == null)
+			throw new ExplicitException("Task automation is no longer configured for this workspace spec");
+
+		var systemPrompt = "You are talking to an AI user.\n"
+				+ "When you use sub-agents, do not pause or output 'waiting' messages after they complete. Immediately process their results, write any required changes, and continue the work in this session.";
+		var configuredSystemPrompt = workspace.getUser().getAiSetting().getSystemPrompt();
+		if (configuredSystemPrompt != null)
+			systemPrompt += "\n" + configuredSystemPrompt.trim();
+		return spec.getShell().createTaskCommands(taskAutomation.getRunTaskCmd(),
+				systemPrompt, userPrompt);
 	}
 
 	private Future<Void> run(Workspace workspace) {
@@ -824,7 +886,7 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 			var context = new WorkspaceContext(spec, provisioner, token, projectId, projectPath, projectGitDir, 
 					workspaceId, workspaceNumber, workspace.getUser().getId(), workspace.getUser().getDisplayName(), 
 					gitEmail.getValue(), cloneInfo, workspace.getCommitHash(), workspace.getBranch(), 
-					settingService.getSystemSetting().getServerUrl());
+					settingService.getSystemSetting().getServerUrl(), createTaskCommands(workspace, spec));
 
 			var pinnedServerAddress = workspace.getServerAddress();
 			var pinnedAgentId = workspace.getAgent() != null ? workspace.getAgent().getId() : null;
@@ -855,6 +917,9 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 		update(workspace);
 		logService.flush(workspace.getLoggingSupport());
 		listenerRegistry.post(new WorkspaceInactive(workspace));
+		if (workspace.getTaskUserPrompt() != null && workspace.getActiveDate() == null) {
+			postTaskFailureComment(workspace);
+		}
 	}
 
 	@Override
@@ -863,68 +928,46 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 		return new File(logDir, workspaceNumber.toString());
 	}
 
-	@Sessional
 	@Override
-	public String openShell(Workspace workspace, String label, @Nullable String command,
-							 @Nullable ShellOutputCallback outputCallback) {
+	public String openShell(Workspace workspace, String label, String command) {
 		var workspaceId = workspace.getId();
+		var workspaceToken = workspace.getToken();
 		var server = workspaceServers.get(workspaceId);
 		if (server == null)
 			throw new ExplicitException("Workspace server not found");
-		var shellId = clusterService.runOnServer(server, new ClusterTask<String>() {
-
-			@Override
-			public String call() throws Exception {
-				var runtime = workspaceRuntimes.get(workspaceId);
-				if (runtime == null)
-					throw new ExplicitException("Workspace runtime not found");
-				var shellIdRef = new AtomicReference<String>(null);
-				var shellReady = new CompletableFuture<String>();
-				var firstOutputSeen = new AtomicBoolean(false);
-				shellIdRef.set(runtime.openShell(new Terminal() {
-
-					@Override
-					public void onShellOutput(String base64Data) {
-						var shellId = shellIdRef.get();
-						if (shellId != null) {
-							// Use runOnAllServers instead of submitToAllServers to preserve output order
-							clusterService.runOnAllServers(newHandleShellOutputTask(workspaceId, shellId, base64Data));
-						}
-						if (outputCallback != null) {
-							try {
-								outputCallback.onOutput(base64Data);
-							} catch (Throwable e) {
-								logger.error("Error calling shell output callback", e);
-							}
-						}
-
-						if (command != null && firstOutputSeen.compareAndSet(false, true)) {
-							shellReady.thenAccept(it -> {
-								try {
-									Thread.sleep(1000);
-								} catch (InterruptedException e) {
-									throw new RuntimeException(e);
-								}
-								runtime.writeShellStdin(it, command + "\n");			
-							});
-						}
-					}
-		
-					@Override
-					public void onShellExit() {
-						var shellId = shellIdRef.get();
-						if (shellId != null)
-							clusterService.submitToAllServers(newHandleShellStopTask(workspaceId, shellId, false));
-					}
-		
-				}, label));
-				var shellId = shellIdRef.get();
-				shellReady.complete(shellId);
-				return shellId;
-			}
-
+		var shellId = clusterService.runOnServer(server, () -> {
+			var context = workspaceContexts.get(workspaceToken);
+			var runtime = workspaceRuntimes.get(workspaceId);
+			if (context == null || runtime == null)
+				throw new ExplicitException("Workspace runtime not found");
+			return openLocalShell(runtime, workspaceId, label,
+					command != null? getShellArgs(context.getSpec().getShell().getFacility(), command) : List.of(),
+					null);
 		});
 		listenerRegistry.post(new WorkspaceTerminalOpened(workspace));
+		return shellId;
+	}
+
+	private String openLocalShell(WorkspaceRuntime runtime, Long workspaceId, String label,
+			List<String> shellArgs, @Nullable CompletableFuture<Void> ready) {
+		var shellId = UUID.randomUUID().toString();
+		runtime.openShell(shellId, new Terminal() {
+			@Override
+			public void onShellOutput(String base64Data) {
+				// Use runOnAllServers instead of submitToAllServers to preserve output order.
+				clusterService.runOnAllServers(newHandleShellOutputTask(workspaceId, shellId, base64Data));
+				if (ready != null)
+					ready.complete(null);
+			}
+
+			@Override
+			public void onShellExit() {
+				if (ready != null)
+					ready.completeExceptionally(new ExplicitException("Workspace terminal closed during startup"));
+				clusterService.submitToAllServers(newHandleShellStopTask(workspaceId, shellId, false));
+			}
+		}, label, shellArgs);
+
 		return shellId;
 	}
 
@@ -1137,7 +1180,7 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 		return clusterService.runOnServer(server, () -> {
 			var runtime = workspaceRuntimes.get(workspaceId);
 			if (runtime != null)
-				return runtime.readFileData(path);
+				return runtime.readFile(path);
 			else
 				return null;
 		});
@@ -1151,100 +1194,197 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 		return activeWorkspaceIds;
 	}
 
+	private Set<String> getAssignedFields(User ai, Issue issue) {
+		var assignedFieldNames = new TreeSet<String>();
+		for (var field: issue.getFields()) {
+			if (field.getType().equals(InputSpec.USER) && ai.getName().equals(field.getValue()))
+				assignedFieldNames.add(field.getName());
+			if (field.getType().equals(InputSpec.GROUP) && field.getValue() != null) {
+				var group = groupService.find(field.getValue());
+				if (group != null && group.getMembers().contains(ai))
+					assignedFieldNames.add(field.getName());
+			}
+		}
+		return assignedFieldNames;
+	}
+
+	private String buildPrompt(User ai, Issue issue, Date eventDate) {
+		var roles = getAssignedFields(ai, issue);
+		return """
+					Work on issue %s as an AI user with assigned roles %s. \
+					Use the work-on-issue skill to inspect the current issue and its activity around and since %s, \
+					and decide what work is needed. \
+					Submit the work afterwards using the submit-issue-work skill without confirmation."""
+				.formatted(issue.getReference(), roles, eventDate.toInstant());
+	}
+
 	@Transactional
 	@Override
-	public void runPrompt(User ai, Project project, @Nullable Issue issue, @Nullable PullRequest request,
-			@Nullable ObjectId commitId, @Nullable String branch, String prompt,
-			boolean mergeIfReady, List<Long> participatingUserIds, TaskFailedCallback taskFailedCallback) {
-		WorkspaceSpec applicableSpec = null;
+	public void workOnIssue(User ai, Issue issue, ObjectId commitId, String branch,
+							Date eventDate, List<Long> participatingUserIds) {
+		if (!updatePendingTaskWorkspace(ai, issue, null, commitId, branch, participatingUserIds)) {
+			var project = issue.getProject();
+			create(ai, project, issue, null, commitId, branch, getTaskSpecName(ai, project),
+					buildPrompt(ai, issue, eventDate), participatingUserIds);
+		}
+	}
+
+	private String buildPrompt(User ai, PullRequest request, Date eventDate) {
+		var assigned = request.getAssignees().contains(ai);
+		var reviewForMerge = ai.equals(request.getMergeAssigneeAi())
+				&& request.checkMergeCondition() == null
+				&& SecurityUtils.canWriteCode(ai.asSubject(), request.getTargetProject());
+
+		var roles = new ArrayList<String>();
+		if (request.getSubmitter().equals(ai))
+			roles.add("submitter");
+		if (request.isReviewer(ai))
+			roles.add("reviewer");
+		if (assigned)
+			roles.add("assignee");
+
+		var responsibilities = new ArrayList<AiSetting.PullRequestAssigneeResponsibility>();
+		if (ai.equals(request.getResponsibilityAi(it->it.getAiSetting().shouldFixFailedBuilds())))
+			responsibilities.add(FIX_FAILED_BUILDS);
+		if (ai.equals(request.getResponsibilityAi(it -> ai.getAiSetting().shouldResolveMergeConflicts())))
+			responsibilities.add(RESOLVE_MERGE_CONFLICTS);
+		if (reviewForMerge)
+			responsibilities.add(MERGE_IF_ACCEPTABLE);
+
+		return """
+					Work on pull request %s as an AI user with roles %s and automated responsibilities %s. \
+					Use the work-on-pull-request skill to inspect the current pull request and its activity around and since %s, \
+					and decide what work is needed. \
+					Submit the work afterwards using the submit-pull-request-work skill without confirmation."""
+				.formatted(request.getReference(), roles, responsibilities, eventDate.toInstant());
+	}
+
+	@Transactional
+	@Override
+	public void workOnPullRequest(User ai, PullRequest request, ObjectId commitId, String branch,
+								  Date eventDate, List<Long> participatingUserIds) {
+		if (!updatePendingTaskWorkspace(ai, null, request, commitId, branch, participatingUserIds)) {
+			var project = request.getProject();
+			create(ai, project, null, request, commitId, branch, getTaskSpecName(ai, project),
+					buildPrompt(ai, request, eventDate), participatingUserIds);
+		}
+	}
+
+	private String getTaskSpecName(User ai, Project project) {
 		for (var spec : project.getHierarchyWorkspaceSpecs()) {
 			if (spec.getTaskAutomation() != null) {
 				var applicableUsers = spec.getTaskAutomation().getApplicableAis();
-				if (applicableUsers.isEmpty() || applicableUsers.contains(ai.getName())) {
-					applicableSpec = spec;
-					break;
-				}
+				if (applicableUsers.isEmpty() || applicableUsers.contains(ai.getName()))
+					return spec.getName();
 			}
 		}
-		if (applicableSpec != null) {
-			final WorkspaceSpec finalApplicableSpec = applicableSpec;
-			var createdWorkspace = create(ai, project, issue, request, commitId, branch, applicableSpec.getName(), true);
-			createdWorkspace.setParticipatingUserIds((ArrayList<Long>)participatingUserIds);
-			createdWorkspace.setMergeIfAcceptable(mergeIfReady);
-			var workspaceId = createdWorkspace.getId();
-			
-			transactionService.runAfterCommit(() -> {
-				executorService.execute(() -> {
-					while (true) {					
-						try {
-							Thread.sleep(1000);
-						} catch (InterruptedException e) {							
-						}
-						if (sessionService.call(() -> {
-							var workspace = get(workspaceId);
-							if (workspace == null) {								
-								logger.warn("AI task ignored as task workspace no longer exists");
-								return true;
-							}
+		throw new ExplicitException("I need to create workspace to do the job, but no applicable workspace spec found");
+	}
 
-							var workspaceReference = workspace.getReference().toString(project);
-							if (workspace.getStatus() == Workspace.Status.ACTIVE) {
-								String systemPrompt = "You are talking to an AI user.\n"
-										+ "When you use sub-agents, do not pause or output 'waiting' messages after they complete. Immediately process their results, write any required changes, and continue the work in this session.\n";
-								if (ai.getAiSetting().getSystemPrompt() != null)
-									systemPrompt += ai.getAiSetting().getSystemPrompt().trim() + "\n";
-								
-								var command = finalApplicableSpec.getShell().decorateRunPromptCommand(
-										finalApplicableSpec.getTaskAutomation().getRunTaskCmd(),
-										systemPrompt.trim(), prompt,
-										RUN_PROMPT_SUCCESS_MARKER, RUN_PROMPT_FAILURE_MARKER);
-								var buffer = new StringBuilder();
-								var commandCompleted = new AtomicBoolean(false);
-								openShell(workspace, "Terminal", command, base64Data -> {
-									if (!commandCompleted.get()) synchronized (buffer) {
-										try {
-											buffer.append(new String(Base64.getDecoder().decode(base64Data), UTF_8));
-										} catch (IllegalArgumentException e) {
-											logger.warn("Unable to decode shell output", e);
-											return;
-										}
-										if (buffer.indexOf(RUN_PROMPT_SUCCESS_MARKER) != -1) {											
-											commandCompleted.set(true);
-											if (finalApplicableSpec.getTaskAutomation().isDeleteWorkspaceIfSucceeded()) 
-												delete(load(workspaceId));
-										} else if (buffer.indexOf(RUN_PROMPT_FAILURE_MARKER) != -1) {
-											commandCompleted.set(true);
-											sessionService.run(() -> {
-												taskFailedCallback.onTaskFailed(workspaceReference);
-											});
-										} else if (buffer.length() > 1024) {
-											buffer.delete(0, buffer.length() - 1024);
-										}
-									}
-								});		
-								return true;
-							} else if (workspace.getStatus() == Workspace.Status.INACTIVE) {
-								sessionService.run(() -> {
-									taskFailedCallback.onTaskFailed(workspaceReference);
-								});
-								return true;
-							} else {
-								return false;
-							}
-						})) {
-							break;
+	private void lockTaskTarget(@Nullable Issue issue, @Nullable PullRequest request) {
+		getSession().lock(issue != null ? issue : request, LockModeType.PESSIMISTIC_WRITE);
+	}
+
+	private boolean updatePendingTaskWorkspace(User ai, @Nullable Issue issue, @Nullable PullRequest request,
+											   ObjectId commitId, @Nullable String branch, List<Long> participatingUserIds) {
+		// Submissions and scheduling both run on the project's active server.
+		lockTaskTarget(issue, request);
+		var workspace = getSession().createQuery("""
+				from Workspace where user = :ai and issue is not distinct from :issue
+				and request is not distinct from :request and status = :pending and taskUserPrompt is not null
+				order by id
+				""", Workspace.class)
+				.setParameter("ai", ai)
+				.setParameter("issue", issue)
+				.setParameter("request", request)
+				.setParameter("pending", Status.PENDING)
+				.list().stream()
+				// Provisioning captures the checkout before the workspace becomes active.
+				.filter(it -> !workspaceFutures.containsKey(it.getId()))
+				.findFirst().orElse(null);
+		if (workspace == null)
+			return false;
+
+		workspace.setCommitHash(commitId.name());
+		workspace.setBranch(branch);
+		// Keep the highest occurrence count of each user across the combined event chains.
+		workspace.setParticipatingUserIds(new ArrayList<>(
+				CollectionUtils.union(workspace.getParticipatingUserIds(), participatingUserIds)));
+		update(workspace);
+		return true;
+	}
+
+	private List<String> getShellArgs(ShellFacility shell, String command) {
+		// Pass the shortcut as one shell argument. The final newline keeps a trailing semicolon in the command.
+		return ImmutableList.<String>builder()
+				.addAll(shell.getCommandOptions(true))
+				.add(shell.normalizeCommands(command))
+				.build();
+	}
+
+	private Future<?> openTaskShell(Workspace workspace, WorkspaceSpec spec, WorkspaceRuntime runtime) {
+		var workspaceId = workspace.getId();
+		var activeTime = workspace.getActiveDate().getTime();
+		var deleteIfSucceeded = spec.getTaskAutomation().isDeleteWorkspaceIfSucceeded();
+		var facility = spec.getShell().getFacility();
+		var shellArgs = ImmutableList.<String>builder()
+				.add(facility.getScriptOptions())
+				.add("../" + TASK_SCRIPT_NAME + facility.getScriptExtension())
+				.build();
+
+		var ready = new CompletableFuture<Void>();
+		var shellId = openLocalShell(runtime, workspaceId, "Terminal", shellArgs, ready);
+		listenerRegistry.post(new WorkspaceTerminalOpened(workspace));
+		return executorService.submit(() -> {
+			boolean succeeded;
+			try {
+				ready.get();
+				succeeded = runtime.awaitTask(shellId) == 0;
+			} catch (Exception e) {
+				if (ExceptionUtils.find(e, InterruptedException.class) != null)
+					return;
+				logger.error("Error running task in workspace {}", workspaceId, e);
+				succeeded = false;
+			}
+			var finalSucceeded = succeeded;
+			if (!finalSucceeded || deleteIfSucceeded) {
+				try {
+					transactionService.run(() -> {
+						var reloadedWorkspace = getSession().find(Workspace.class, workspaceId, LockModeType.PESSIMISTIC_WRITE);
+						// A stopped workspace may already have been reset and activated again.
+						if (reloadedWorkspace != null
+								&& reloadedWorkspace.getStatus() == Status.ACTIVE
+								&& reloadedWorkspace.getActiveDate().getTime() == activeTime) {
+							if (finalSucceeded)
+								delete(reloadedWorkspace);
+							else
+								postTaskFailureComment(reloadedWorkspace);
 						}
-					}
-				});
-			});
-		} else {
-			throw new ExplicitException("I need to create workspace to do the job, but no applicable workspace spec found");
-		}
+					});
+				} catch (Exception e) {
+					logger.error("Error deleting workspace or posting task failure comment", e);
+				}
+			}
+		});
+	}
+
+	private void postTaskFailureComment(Workspace workspace) {
+		if (workspace.getIssue() == null && workspace.getRequest() == null)
+			return;
+
+		var workspaceReference = workspace.getReference().toString(workspace.getProject());
+		var comment = "On behalf of AI user \"%s\": Failed to do the job, please open workspace %s for details"
+				.formatted(workspace.getUser().getDisplayName(), workspaceReference);
+		var systemUser = userService.getSystem();
+		if (workspace.getIssue() != null)
+			issueCommentService.create(systemUser, workspace.getIssue(), comment);
+		else
+			pullRequestCommentService.create(systemUser, workspace.getRequest(), comment);
 	}
 
 	private ClusterTask<Void> newRunWorkspaceTask(WorkspaceContext context) {
 		return new ClusterTask<Void>() {
-		
+
 			private void run(WorkspaceContext context, TaskLogger workspaceLogger) {
 				var workspaceId = context.getWorkspaceId();
 				transactionService.run(() -> {
@@ -1258,23 +1398,40 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 				var runtime = context.getProvisioner().provision(context, workspaceLogger);
 				workspaceRuntimes.put(workspaceId, runtime);
 				try {
-					transactionService.run(() -> {
-						var workspace = load(workspaceId);
-						workspace.setStatus(Workspace.Status.ACTIVE);
-						workspace.setActiveDate(new Date());
-						if (!workspace.isForTaskAutomation()) {
-							var firstShortcut = context.getSpec().getShortcutConfigs().stream().findFirst().orElse(null);
-							if (firstShortcut != null) 
-								openShell(workspace, firstShortcut.getName(), firstShortcut.getCommand(), null);
-							else 
-								openShell(workspace, "Terminal", null, null);
+					var spec = context.getSpec();
+					var taskMonitor = sessionService.call(() -> {
+						var workspace = transactionService.call(() -> activateWorkspace(workspaceId));
+						if (workspace.getTaskUserPrompt() != null) {
+							try {
+								return openTaskShell(workspace, spec, runtime);
+							} catch (Exception e) {
+								logger.error("Error opening task terminal in workspace {}", workspaceId, e);
+								postTaskFailureComment(workspace);
+								return null;
+							}
+						} else {
+							var firstShortcut = spec.getShortcutConfigs().stream().findFirst().orElse(null);
+							String terminalLabel;
+							List<String> shellArgs;
+							if (firstShortcut != null) {
+								terminalLabel = firstShortcut.getName();
+								shellArgs = getShellArgs(spec.getShell().getFacility(), firstShortcut.getCommand());
+							} else {
+								terminalLabel = "Terminal";
+								shellArgs = List.of();
+							}
+							openLocalShell(runtime, workspaceId, terminalLabel, shellArgs, null);
+							listenerRegistry.post(new WorkspaceTerminalOpened(workspace));
+							return null;
 						}
-						update(workspace);
-						listenerRegistry.post(new WorkspaceActive(workspace));
 					});
-					workspaceLogger.success("Workspace provisioned and is active now");
-	
-					runtime.await();
+					try {
+						workspaceLogger.success("Workspace provisioned and is active now");
+						runtime.await();
+					} finally {
+						if (taskMonitor != null)
+							taskMonitor.cancel(true);
+					}
 				} finally {
 					workspaceRuntimes.remove(workspaceId);
 				}
@@ -1317,6 +1474,22 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 			}
 	
 		};
+	}
+
+	private Workspace activateWorkspace(Long workspaceId) {
+		var workspace = load(workspaceId);
+		if (workspace.getTaskUserPrompt() != null)
+			lockTaskTarget(workspace.getIssue(), workspace.getRequest());
+		workspace.setStatus(Status.ACTIVE);
+		workspace.setActiveDate(new Date());
+		update(workspace);
+		if (workspace.getTaskUserPrompt() != null) {
+			// Compare activation times at the precision stored by the database.
+			getSession().flush();
+			getSession().refresh(workspace);
+		}
+		listenerRegistry.post(new WorkspaceActive(workspace));
+		return workspace;
 	}
 
 	private ClusterTask<Void> newHandleShellOutputTask(Long workspaceId, String shellId, String base64Data) {
@@ -1424,6 +1597,19 @@ public class DefaultWorkspaceService extends BaseEntityService<Workspace>
 			return new ArrayList<>(chunks);
 		}
 
+	}
+
+	private record SerialKey(Long userId, @Nullable Long issueId, @Nullable Long requestId) {
+
+		@Nullable
+		static SerialKey of(Workspace workspace) {
+			if (workspace.getUser().getType() == User.Type.AI
+					&& (workspace.getIssue() != null || workspace.getRequest() != null)) {
+				return new SerialKey(workspace.getUser().getId(), Issue.idOf(workspace.getIssue()),
+						PullRequest.idOf(workspace.getRequest()));
+			}
+			return null;
+		}
 	}
 
 }

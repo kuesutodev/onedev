@@ -1,5 +1,6 @@
 package io.onedev.server.util;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.Stack;
 
@@ -13,6 +14,7 @@ import io.onedev.server.service.ProjectService;
 
 public class ProjectScopedBranch implements Serializable {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private static final ThreadLocal<Stack<ProjectScopedBranch>> stack = new ThreadLocal<Stack<ProjectScopedBranch>>() {
@@ -38,7 +40,13 @@ public class ProjectScopedBranch implements Serializable {
 	}
 
 	public Project getProject() {
-		return OneDev.getInstance(ProjectService.class).load(projectId);
+		return getProject(true);
+	}
+
+	@Nullable
+	public Project getProject(boolean mustExist) {
+		var projectService = OneDev.getInstance(ProjectService.class);
+		return mustExist ? projectService.load(projectId) : projectService.get(projectId);
 	}
 
 	public Long getProjectId() {

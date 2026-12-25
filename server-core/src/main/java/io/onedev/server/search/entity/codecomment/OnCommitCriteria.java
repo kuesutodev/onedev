@@ -1,5 +1,7 @@
 package io.onedev.server.search.entity.codecomment;
 
+import java.io.Serial;
+
 import org.jspecify.annotations.Nullable;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -18,6 +20,7 @@ import io.onedev.server.util.criteria.Criteria;
 
 public class OnCommitCriteria extends Criteria<CodeComment>  {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private final Project project;
@@ -41,7 +44,7 @@ public class OnCommitCriteria extends Criteria<CodeComment>  {
 	@Override
 	public boolean matches(CodeComment comment) {
 		return comment.getProject().equals(project) 
-				&& comment.getMark().getCommitHash().equals(commitId.name());
+				&& comment.getMark().getCommitId().equals(commitId);
 	}
 
 	@Override

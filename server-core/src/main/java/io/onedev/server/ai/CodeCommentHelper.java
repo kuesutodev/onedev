@@ -23,43 +23,53 @@ import io.onedev.server.model.CodeCommentStatusChange;
 import io.onedev.server.security.SecurityUtils;
 import io.onedev.server.service.CodeCommentReplyService;
 import io.onedev.server.service.CodeCommentStatusChangeService;
+import io.onedev.server.service.UrlService;
 
 public class CodeCommentHelper {
     
-    public static Map<String, Object> addReply(Subject subject, CodeComment comment, String content) {
+    static Map<String, Object> addReply(Subject subject, CodeComment comment, TodPost post) {
         var user = SecurityUtils.getUser(subject);
         if (user == null)
             throw new UnauthenticatedException();
 
         if (!SecurityUtils.canReadCode(subject, comment.getProject()))
             throw new UnauthorizedException();
+        SecurityUtils.checkWorkOnProject(subject, comment.getProject());
 
         var reply = new CodeCommentReply();
         reply.setComment(comment);
-        reply.setContent(content);
+        reply.setContent(post.comment(comment, null, CodeCommentReply.MAX_CONTENT_LEN));
         reply.setUser(user);
         reply.setDate(new Date());
-        reply.setCompareContext(comment.getCompareContext());
         getCodeCommentReplyService().create(reply);
 
-        return getDetail(reply);
+        return Map.of("id", reply.getId(), "link", getUrlService().urlFor(reply, true));
     }
 
-    public static Map<String, Object> changeStatus(Subject subject, CodeComment comment, 
-                boolean resolved, @Nullable String note) {
+    static Map<String, Object> changeStatus(Subject subject, CodeComment comment,
+                boolean resolved, @Nullable TodPost post) {
         if (!SecurityUtils.canChangeStatus(subject, comment))
             throw new UnauthorizedException();
             
         if (comment.isResolved() != resolved) {
+            var note = post != null ? post.commentMarkdown(comment, null, CodeCommentReply.MAX_CONTENT_LEN) : null;
             var statusChange = new CodeCommentStatusChange();
             statusChange.setComment(comment);
             statusChange.setUser(SecurityUtils.getUser(subject));
             statusChange.setResolved(resolved);
-            statusChange.setCompareContext(comment.getCompareContext());
-            getCodeCommentStatusChangeService().create(statusChange, note);    
+            getCodeCommentStatusChangeService().create(statusChange, note);
+        } else if (post != null && post.hasUploads()) {
+            var identity = new LinkedHashMap<>(getIdentity(comment));
+            identity.put("warning", "Code comment is already " + (resolved ? "resolved" : "unresolved")
+                    + ". Attachments were skipped.");
+            return identity;
         }
 
-        return getDetail(comment);
+        return getIdentity(comment);
+    }
+
+    public static Map<String, Object> getIdentity(CodeComment comment) {
+        return Map.of("id", comment.getId(), "link", getUrlService().urlFor(comment, true));
     }
 
     public static Map<String, Object> getDetail(CodeComment comment) {        
@@ -105,6 +115,10 @@ public class CodeCommentHelper {
 
     private static CodeCommentStatusChangeService getCodeCommentStatusChangeService() {
         return OneDev.getInstance(CodeCommentStatusChangeService.class);
+    }
+
+    private static UrlService getUrlService() {
+        return OneDev.getInstance(UrlService.class);
     }
     
 }

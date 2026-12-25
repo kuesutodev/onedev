@@ -1,5 +1,7 @@
 package io.onedev.server.model.support.workspace.spec.shell;
 
+import java.io.Serial;
+
 import jakarta.validation.constraints.NotEmpty;
 
 import io.onedev.k8shelper.PosixFacility;
@@ -11,6 +13,7 @@ import io.onedev.server.annotation.Interpolative;
 @Editable(order=100, name="POSIX Compatible Shell")
 public class PosixShell extends WorkspaceShell {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 
 	private String shell = "sh";
@@ -58,23 +61,15 @@ public class PosixShell extends WorkspaceShell {
 	}
 
 	@Override
-	public String decorateRunPromptCommand(String command, String systemPrompt, String userPrompt,
-										   String successMarker, String failureMarker) {
+	public String createTaskCommands(String command, String systemPrompt, String userPrompt) {
 		return "export TASK_SYSTEM_PROMPT=" + quote(systemPrompt) + "\n"
 				+ "export TASK_USER_PROMPT=" + quote(userPrompt) + "\n"
 				+ "export TASK_PROMPT=" + quote(getCombinedTaskPrompt(systemPrompt, userPrompt)) + "\n"
-				+ CHECK_TOD_VERSION_COMMAND + " && ( " + command + " )\n"
-				+ "if [ $? -eq 0 ]; then " + printMarker(successMarker)
-				+ "; else " + printMarker(failureMarker) + "; fi";
+				+ CHECK_TOD_VERSION_COMMAND + " && (\n" + command + "\n)";
 	}
 
 	private String quote(String value) {
 		return "'" + value.replace("'", "'\"'\"'") + "'";
-	}
-
-	private String printMarker(String marker) {
-		var splitIndex = marker.lastIndexOf('_', marker.length() - 3) + 1;
-		return "printf '%s\\n' " + quote(marker.substring(0, splitIndex)) + quote(marker.substring(splitIndex));
 	}
 
 }

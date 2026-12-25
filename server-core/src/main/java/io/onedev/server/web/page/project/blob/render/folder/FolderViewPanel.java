@@ -46,6 +46,7 @@ import io.onedev.server.web.component.blob.BlobIcon;
 import io.onedev.server.web.component.link.ViewStateAwareAjaxLink;
 import io.onedev.server.web.component.markdown.BlobMarkdownViewer;
 import io.onedev.server.web.component.markdown.MarkdownOutlineDropdownLink;
+import io.onedev.server.web.component.markdown.MarkdownWidthToggle;
 import io.onedev.server.web.component.markdown.MarkdownViewer;
 import io.onedev.server.web.component.user.card.PersonCardPanel;
 import io.onedev.server.web.page.project.blob.ProjectBlobPage;
@@ -68,14 +69,8 @@ public class FolderViewPanel extends Panel {
 			for (BlobIdent child : children)
 				child.revision = context.getBlobIdent().revision;
 
-			BlobIdent oldBuildSpecIdent = new BlobIdent(context.getBlobIdent().revision,
-					".onedev-buildspec", FileMode.REGULAR_FILE.getBits());
 			BlobIdent buildSpecIdent = new BlobIdent(context.getBlobIdent().revision,
 					BuildSpec.BLOB_PATH, FileMode.REGULAR_FILE.getBits());
-			if (children.contains(oldBuildSpecIdent)) {
-				children.remove(oldBuildSpecIdent);
-				children.add(0, oldBuildSpecIdent);
-			}
 			if (children.contains(buildSpecIdent)) {
 				children.remove(buildSpecIdent);
 				children.add(0, buildSpecIdent);
@@ -200,7 +195,7 @@ public class FolderViewPanel extends Panel {
 				
 				if (context.getBlobIdent().path != null) 
 					pathLink.add(new Label("label", blobIdent.path.substring(context.getBlobIdent().path.length()+1)));
-				else if (blobIdent.path.equals(BuildSpec.BLOB_PATH) || blobIdent.path.equals(".onedev-buildspec"))
+				else if (blobIdent.path.equals(BuildSpec.BLOB_PATH))
 					pathLink.add(new Label("label", "<b>" + HtmlEscape.escapeHtml5(blobIdent.path) + "</b>").setEscapeModelStrings(false));
 				else
 					pathLink.add(new Label("label", blobIdent.path));
@@ -274,6 +269,7 @@ public class FolderViewPanel extends Panel {
 
 		};
 		readmeContainer.add(markdown);
+		readmeContainer.add(new MarkdownWidthToggle("fullWidth"));
 		readmeContainer.add(new MarkdownOutlineDropdownLink("outline") {
 
 			@Override

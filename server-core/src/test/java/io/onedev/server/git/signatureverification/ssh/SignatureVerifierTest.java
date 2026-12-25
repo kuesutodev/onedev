@@ -20,21 +20,51 @@ import io.onedev.server.util.GpgUtils;
 import io.onedev.server.util.ReflectionUtils;
 import org.bouncycastle.openpgp.PGPPublicKey;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.CommitBuilder;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevObject;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collection;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 public class SignatureVerifierTest {
+
+	@ParameterizedTest
+	@ValueSource(strings = {"ecdsa-256", "ecdsa-384", "ecdsa-521", "sk-ecdsa", "sk-ed25519"})
+	void verifySshSignature(String keyType) throws IOException {
+		var owner = new User();
+		var key = new SshKey();
+		key.setOwner(owner);
+		var sshKeyService = mock(SshKeyService.class);
+		when(sshKeyService.findByFingerprint(any())).thenReturn(key);
+
+		var email = new EmailAddress();
+		email.setOwner(owner);
+		email.setVerificationCode(null);
+		var emailAddressService = mock(EmailAddressService.class);
+		when(emailAddressService.findByValue("foo@example.com")).thenReturn(email);
+
+		// The security key fixtures set both the user presence and user verification flags.
+		var signature = Resources.toByteArray(Resources.getResource(SignatureVerifierTest.class, keyType + ".sig"));
+		var verifier = new SshSignatureVerifier(sshKeyService, emailAddressService);
+		assertInstanceOf(SshVerificationSuccessful.class,
+				verifier.verify("OneDev".getBytes(US_ASCII), signature, "foo@example.com"));
+		assertInstanceOf(SshVerificationFailed.class,
+				verifier.verify("modified".getBytes(US_ASCII), signature, "foo@example.com"));
+	}
 
     @Test
     public void verify() {
@@ -98,10 +128,17 @@ public class SignatureVerifierTest {
 				var commitSignatureManager = new DefaultSignatureVerificationService();
 				ReflectionUtils.setFieldValue(commitSignatureManager, "signatureVerifiers", signatureVerifiers);
 				
-				RevObject revObject = git.getRepository().parseCommit(ObjectId.fromString("2c968a0c073b0d1887aae917abea3a56629b3e0a"));
-				assert(commitSignatureManager.verifySignature(revObject) instanceof VerificationSuccessful);
+				var signedCommit = git.getRepository().parseCommit(ObjectId.fromString("2c968a0c073b0d1887aae917abea3a56629b3e0a"));
+				assert(commitSignatureManager.verifySignature(signedCommit) instanceof VerificationSuccessful);
+
+				var unsignedCommit = new CommitBuilder();
+				unsignedCommit.setTreeId(signedCommit.getTree());
+				unsignedCommit.setAuthor(signedCommit.getAuthorIdent());
+				unsignedCommit.setCommitter(signedCommit.getCommitterIdent());
+				unsignedCommit.setMessage("Example Git signature header\ngpgsig -----BEGIN PGP SIGNATURE-----\n");
+				assertNull(commitSignatureManager.verifyCommitSignature(unsignedCommit.build()));
 				
-				revObject = git.getRepository().parseCommit(ObjectId.fromString("adb9fa57a4a139d2326075424322a866a7c7b115"));
+				RevObject revObject = git.getRepository().parseCommit(ObjectId.fromString("adb9fa57a4a139d2326075424322a866a7c7b115"));
 				assert(commitSignatureManager.verifySignature(revObject) instanceof VerificationSuccessful);
 				
 				revObject = git.getRepository().parseCommit(ObjectId.fromString("cd0af2811fc837f68d001b06cbce1e1101f73942"));

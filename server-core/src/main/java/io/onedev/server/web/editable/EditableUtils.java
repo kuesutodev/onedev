@@ -1,5 +1,8 @@
 package io.onedev.server.web.editable;
 
+import static io.onedev.server.oem.OemUtils.interpolate;
+import static io.onedev.server.oem.OemUtils.interpolateHtml;
+import static io.onedev.server.oem.OemUtils.translateHtml;
 import static io.onedev.server.web.translation.Translation._T;
 
 import java.lang.reflect.AnnotatedElement;
@@ -10,7 +13,6 @@ import org.apache.wicket.Session;
 import org.jspecify.annotations.Nullable;
 
 import io.onedev.server.OneDev;
-import io.onedev.server.SubscriptionService;
 import io.onedev.server.annotation.Editable;
 import io.onedev.server.annotation.Interpolative;
 import io.onedev.server.annotation.WorkingPeriod;
@@ -94,7 +96,7 @@ public class EditableUtils {
 		if (editable == null) {
 			return null;
 		} else if (element.getAnnotation(Interpolative.class) != null) {
-			return appendDescription(getDescription(element, editable), VariableInterpolator.getHelp());
+			return appendDescription(getDescription(element, editable), interpolate(VariableInterpolator.getHelp()));
 		} else if (element.getAnnotation(WorkingPeriod.class) != null) {
 			var timeTrackingSetting = OneDev.getInstance(SettingService.class).getIssueSetting().getTimeTrackingSetting();
 			return appendDescription(getDescription(element, editable), timeTrackingSetting.getWorkingPeriodHelp());
@@ -108,19 +110,27 @@ public class EditableUtils {
 	}
 	
 	private static String getDescription(AnnotatedElement element, Editable editable) {
-		String description = getBaseDescription(element, editable);
-		if (editable.topPlaceholder().length() != 0 || editable.topPlaceholderProvider().length() != 0) {
-			Project project = Project.get();
-			String inheritanceDescription = null;
-			if (project != null && !Project.DEFAULT_ID.equals(project.getId())) {
-				if (project.getParent() != null) {
-					inheritanceDescription = _T("Leave empty to inherit from the parent project.");
-				} else if (OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
-					inheritanceDescription = _T("Leave empty to use the <a href='https://docs.onedev.io/administration-guide/project-defaults' target='_blank'>default setting</a>.");
-				}
-			}
-			if (inheritanceDescription != null)
-				description = appendDescription(description, inheritanceDescription);
+		String description = editable.description();
+		if (!description.isEmpty()) {
+			description = isTranslatable(element) ? translateHtml(description) : interpolateHtml(description);
+		} else if (!editable.descriptionProvider().isEmpty()) {
+			Class<?> clazz;
+			if (element instanceof Class<?> elementClass)
+				clazz = elementClass;
+			else if (element instanceof Method method)
+				clazz = method.getDeclaringClass();
+			else
+				throw new RuntimeException("Unexpected element type: " + element);
+			description = (String) ReflectionUtils.invokeStaticMethod(clazz, editable.descriptionProvider());
+			if (description == null)
+				description = "";
+			// Providers handle translation, but OEM placeholders still need resolving outside Wicket.
+			description = interpolateHtml(description);
+		}
+		if (!editable.rootPlaceholder().isEmpty() || !editable.rootPlaceholderProvider().isEmpty()) {
+			var project = Project.get();
+			if (project != null && project.getParent() != null)
+				description = appendDescription(description, _T("Leave empty to inherit from the parent project."));
 		}
 		return description;
 	}
@@ -140,30 +150,6 @@ public class EditableUtils {
 		return description + " " + help;
 	}
 
-	private static String getBaseDescription(AnnotatedElement element, Editable editable) {
-		String description = editable.description();
-		if (description.length() != 0) {
-			if (isTranslatable(element))
-				return _T(description);
-			else
-				return description;
-		} else if (editable.descriptionProvider().length() != 0) {
-			Class<?> clazz;
-			if (element instanceof Class) 
-				clazz = (Class<?>) element;
-			else if (element instanceof Method)
-				clazz = ((Method) element).getDeclaringClass();
-			else 
-				throw new RuntimeException("Unexpected element type: " + element);
-			description = (String) ReflectionUtils.invokeStaticMethod(clazz, editable.descriptionProvider());
-			if (description == null)
-				description = "";
-			return description;
-		} else {
-			return "";
-		}
-	}
-
 	public static boolean isDisplayPlaceholderAsValue(AnnotatedElement element) {
 		return element.getAnnotation(Editable.class).displayPlaceholderAsValue();
 	}
@@ -173,17 +159,13 @@ public class EditableUtils {
 		Editable editable = element.getAnnotation(Editable.class);
 		Project project = Project.get();
 		if (project != null && project.getParent() == null) {
-			if ((editable.topPlaceholder().length() != 0 || editable.topPlaceholderProvider().length() != 0)
-					&& !Project.DEFAULT_ID.equals(project.getId()) && OneDev.getInstance(SubscriptionService.class).isSubscriptionActive()) {
-				return _T("Use default setting");
-			}
-			String placeholder = editable.topPlaceholder();
+			String placeholder = editable.rootPlaceholder();
 			if (placeholder.length() != 0) {
 				if (isTranslatable(element))
 					return _T(placeholder);
 				else
 					return placeholder;
-			} else if (editable.topPlaceholderProvider().length() != 0) {
+			} else if (editable.rootPlaceholderProvider().length() != 0) {
 				Class<?> clazz;
 				if (element instanceof Class) 
 					clazz = (Class<?>) element;
@@ -191,7 +173,7 @@ public class EditableUtils {
 					clazz = ((Method) element).getDeclaringClass();
 				else 
 					throw new RuntimeException("Unexpected element type: " + element);
-				return (String) ReflectionUtils.invokeStaticMethod(clazz, editable.topPlaceholderProvider());
+				return (String) ReflectionUtils.invokeStaticMethod(clazz, editable.rootPlaceholderProvider());
 			}
 		}
 		String placeholder = editable.placeholder();

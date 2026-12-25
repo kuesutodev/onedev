@@ -212,7 +212,8 @@ public abstract class WorkspaceListPanel extends Panel {
 			protected void onConfigure() {
 				super.onConfigure();
 				setEnabled(querySubmitted && queryModel.getObject() != null);
-				setVisible(SecurityUtils.getAuthUser() != null && getQuerySaveSupport() != null);
+				setVisible(SecurityUtils.getAuthUser() != null && getQuerySaveSupport() != null
+						&& (getProject() == null || SecurityUtils.canWorkOnProject(getProject())));
 			}
 
 			@Override
@@ -262,7 +263,7 @@ public abstract class WorkspaceListPanel extends Panel {
 										Collection<Workspace> workspaces = new ArrayList<>();
 										for (IModel<Workspace> each : selectionColumn.getSelections())
 											workspaces.add(each.getObject());
-										getWorkspaceService().delete(workspaces);
+										getWorkspaceService().delete(workspaces, getProject());
 										target.add(body);
 										selectionColumn.getSelections().clear();
 									}
@@ -324,7 +325,7 @@ public abstract class WorkspaceListPanel extends Panel {
 										Collection<Workspace> workspaces = new ArrayList<>();
 										for (Iterator<Workspace> it = (Iterator<Workspace>) dataProvider.iterator(0, workspacesTable.getItemCount()); it.hasNext(); )
 											workspaces.add(it.next());
-										getWorkspaceService().delete(workspaces);
+										getWorkspaceService().delete(workspaces, getProject());
 										dataProvider.detach();
 										target.add(body);
 										selectionColumn.getSelections().clear();
@@ -370,7 +371,8 @@ public abstract class WorkspaceListPanel extends Panel {
 			@Override
 			protected void onConfigure() {
 				super.onConfigure();
-				setVisible(getProject() != null && SecurityUtils.canManageWorkspaces(getProject()));
+				setVisible(getProject() != null && SecurityUtils.canWorkOnProject(getProject())
+						&& SecurityUtils.canManageWorkspaces(getProject()));
 			}
 
 		});

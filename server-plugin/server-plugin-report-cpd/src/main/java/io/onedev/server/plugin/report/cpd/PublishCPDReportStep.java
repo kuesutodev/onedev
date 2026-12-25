@@ -30,6 +30,7 @@ import org.unbescape.html.HtmlEscape;
 import jakarta.validation.constraints.NotEmpty;
 import java.io.File;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -38,9 +39,10 @@ import java.util.List;
 @Editable(order=10000, group=StepGroup.PUBLISH, name="CPD Report")
 public class PublishCPDReportStep extends PublishProblemReportStep {
 
+	@Serial
 	private static final long serialVersionUID = 1L;
 	
-	@Editable(order=100, description="Specify CPD result xml file relative to <a href='https://docs.onedev.io/concepts#job-workdir'>job working directory</a>, "
+	@Editable(order=100, description="Specify CPD result xml file relative to <a href='${docsite}/concepts#job-workdir'>job working directory</a>, "
 			+ "for instance, <tt>target/cpd.xml</tt>. Use * or ? for pattern match")
 	@Interpolative(variableSuggester="suggestVariables")
 	@Patterns(path=true)
@@ -119,8 +121,8 @@ public class PublishCPDReportStep extends PublishProblemReportStep {
 							String url  = "/" + build.getProject().getPath() + "/~files/" + paramsEncoder.encodePageParameters(params);
 							String message = String.format(""
 									+ "Duplicated with '%s' at <a href='%s'>line %s - %s</a>", 
-									HtmlEscape.escapeHtml5(duplicateWith.blobPath), url, duplicateWith.location.getFromRow()+1, 
-									duplicateWith.location.getToRow()+1);
+									HtmlEscape.escapeHtml5(duplicateWith.blobPath), HtmlEscape.escapeHtml5(url),
+									duplicateWith.location.getFromRow()+1, duplicateWith.location.getToRow()+1);
 							CodeProblem problem = new CodeProblem(
 									Severity.LOW, 
 									new BlobTarget(duplication.blobPath, duplication.location), 
