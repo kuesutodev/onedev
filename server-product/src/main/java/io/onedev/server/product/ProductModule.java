@@ -46,8 +46,11 @@ public class ProductModule extends AbstractPluginModule {
 		
 		contribute(ProjectNameReservation.class, () -> {
 			Set<String> reserved = new HashSet<>();
-			for (var file : getAssetsDir().listFiles())
-				reserved.add(file.getName());
+			var assetFiles = getAssetsDir().listFiles();
+			if (assetFiles != null) {
+				for (var file : assetFiles)
+					reserved.add(file.getName());
+			}
 			return reserved;
 		});
 		

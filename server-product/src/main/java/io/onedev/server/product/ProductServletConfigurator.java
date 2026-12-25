@@ -135,19 +135,22 @@ public class ProductServletConfigurator implements ServletConfigurator {
 		boolean hasSiteMapTxt = false;
 		boolean hasSiteMapXml = false;
 		boolean hasPrefetch = false;
-		for (File file: assetsDir.listFiles()) {
-			if (file.getName().equals("logo.png") || file.getName().equals("logo-dark.png"))
-				continue;
-			if (file.isFile()) {
-				context.addServlet(new ServletHolder(new FileAssetServlet(assetsDir)), "/" + file.getName());
-				if (file.getName().equals("sitemap.xml"))
-					hasSiteMapXml = true;
-				else if (file.getName().equals("sitemap.txt"))
-					hasSiteMapTxt = true;
-				else if (file.getName().equals("prefetch.json"))
-					hasPrefetch = true;
-			} else {
-				context.addServlet(new ServletHolder(new FileAssetServlet(file)), "/" + file.getName() + "/*");
+		File[] assetFiles = assetsDir.listFiles();
+		if (assetFiles != null) {
+			for (File file: assetFiles) {
+				if (file.getName().equals("logo.png") || file.getName().equals("logo-dark.png"))
+					continue;
+				if (file.isFile()) {
+					context.addServlet(new ServletHolder(new FileAssetServlet(assetsDir)), "/" + file.getName());
+					if (file.getName().equals("sitemap.xml"))
+						hasSiteMapXml = true;
+					else if (file.getName().equals("sitemap.txt"))
+						hasSiteMapTxt = true;
+					else if (file.getName().equals("prefetch.json"))
+						hasPrefetch = true;
+				} else {
+					context.addServlet(new ServletHolder(new FileAssetServlet(file)), "/" + file.getName() + "/*");
+				}
 			}
 		}
 		context.addServlet(new ServletHolder(new LogoAssetServlet()), "/logo.png");
@@ -162,8 +165,11 @@ public class ProductServletConfigurator implements ServletConfigurator {
 			context.addServlet(new ServletHolder(new ClasspathAssetServlet(ProductServletConfigurator.class)), "/prefetch.json");
 		
 		var incompatibilitiesDir = new File(Bootstrap.installDir, "incompatibilities");
-		for (var file: incompatibilitiesDir.listFiles())
-			context.addServlet(new ServletHolder(new FileAssetServlet(incompatibilitiesDir)), "/~help/" + file.getName());
+		var incompatibilityFiles = incompatibilitiesDir.listFiles();
+		if (incompatibilityFiles != null) {
+			for (var file: incompatibilityFiles)
+				context.addServlet(new ServletHolder(new FileAssetServlet(incompatibilitiesDir)), "/~help/" + file.getName());
+		}
 		
 		context.addServlet(new ServletHolder(jerseyServlet), "/~api/*");	
 		context.addServlet(new ServletHolder(serverServlet), "/~server");

@@ -26,8 +26,10 @@ import org.apache.wicket.markup.html.form.CheckBox;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.form.PasswordTextField;
 import org.apache.wicket.markup.html.form.TextField;
+import org.apache.wicket.markup.html.image.ExternalImage;
 import org.apache.wicket.markup.html.link.ExternalLink;
 import org.apache.wicket.markup.html.panel.Fragment;
+import io.onedev.commons.utils.StringUtils;
 import io.onedev.server.web.component.RepeatingView;
 import org.apache.wicket.model.IModel;
 import org.apache.wicket.model.Model;
@@ -196,6 +198,8 @@ public class LoginPage extends SimplePage {
 		for (SsoProvider provider: ssoProviders) {
 			ExternalLink ssoButton = new ExternalLink(ssoButtonsView.newChildId(), 
 					Model.of(serverUrl + "/" + MOUNT_PATH + "/" + STAGE_INITIATE + "/" + provider.getName()));
+			String imageUrl = provider.getConnector().getButtonImageUrl();
+			ssoButton.add(new ExternalImage("image", imageUrl).setVisible(StringUtils.isNotBlank(imageUrl)));
 			ssoButton.add(new Label("label", MessageFormat.format(_T("Login with {0}"), provider.getName())));
 			ssoButtonsView.add(ssoButton);
 		}

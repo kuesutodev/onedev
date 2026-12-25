@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import org.apache.wicket.Component;
 import org.apache.wicket.Session;
 import org.apache.wicket.markup.html.basic.Label;
+import org.apache.wicket.markup.html.image.ExternalImage;
 import org.apache.wicket.markup.html.link.Link;
 import org.apache.wicket.markup.html.list.ListItem;
 import org.apache.wicket.markup.html.list.ListView;
@@ -20,6 +21,7 @@ import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.request.flow.RedirectToUrlException;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 
+import io.onedev.commons.utils.StringUtils;
 import io.onedev.server.model.SsoProvider;
 import io.onedev.server.model.User;
 import io.onedev.server.service.SettingService;
@@ -65,6 +67,8 @@ public class MySsoAccountsPage extends MyPage {
 						throw new RedirectToUrlException(linkUrl);
 					}
 				};
+				String imageUrl = provider.getConnector().getButtonImageUrl();
+				linkButton.add(new ExternalImage("image", imageUrl).setVisible(StringUtils.isNotBlank(imageUrl)));
 				linkButton.add(new Label("label", MessageFormat.format(_T("Link {0}"), providerName)));
 				item.add(linkButton);
 			}
