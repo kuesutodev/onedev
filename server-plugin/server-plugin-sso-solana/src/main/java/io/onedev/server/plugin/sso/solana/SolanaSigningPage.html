@@ -1,5 +1,4 @@
 <wicket:extend>
-    <script src="https://bundle.run/bs58@4.0.1"></script>
     <style>
         .solana-container {
             max-width: 400px;
@@ -112,8 +111,34 @@
     
     <script>
         (function() {
-            // Use the bs58 library loaded from CDN for reliable Base58 encoding
-            // The library is available as window.bs58
+            function encodeBase58(bytes) {
+                const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+                if (!bytes || bytes.length === 0) {
+                    return '';
+                }
+                let zeros = 0;
+                while (zeros < bytes.length && bytes[zeros] === 0) {
+                    zeros++;
+                }
+                const digits = [0];
+                for (let i = zeros; i < bytes.length; i++) {
+                    let carry = bytes[i];
+                    for (let j = 0; j < digits.length; j++) {
+                        carry += digits[j] << 8;
+                        digits[j] = carry % 58;
+                        carry = (carry / 58) | 0;
+                    }
+                    while (carry > 0) {
+                        digits.push(carry % 58);
+                        carry = (carry / 58) | 0;
+                    }
+                }
+                let out = '1'.repeat(zeros);
+                for (let i = bytes.length === zeros ? -1 : digits.length - 1; i >= 0; i--) {
+                    out += ALPHABET[digits[i]];
+                }
+                return out;
+            }
             
             // Read configuration from hidden spans
             function getConfig() {
@@ -223,8 +248,8 @@
                     const encodedMessage = new TextEncoder().encode(message);
                     const signedMessage = await provider.signMessage(encodedMessage, 'utf8');
                     
-                    // Encode signature to Base58 using the bs58 library
-                    const signatureBase58 = bs58.encode(new Uint8Array(signedMessage.signature));
+                    // Encode signature to Base58
+                    const signatureBase58 = encodeBase58(new Uint8Array(signedMessage.signature));
                     
                     setButtonState('Verifying...', true);
                     showStatus('Verifying signature...', 'success');

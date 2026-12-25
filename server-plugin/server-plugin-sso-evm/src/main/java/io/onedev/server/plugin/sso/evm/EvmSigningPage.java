@@ -2,7 +2,6 @@ package io.onedev.server.plugin.sso.evm;
 
 import org.apache.wicket.markup.head.CssHeaderItem;
 import org.apache.wicket.markup.head.IHeaderResponse;
-import org.apache.wicket.markup.head.JavaScriptHeaderItem;
 import org.apache.wicket.markup.html.basic.Label;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
@@ -129,10 +128,6 @@ public class EvmSigningPage extends SimplePage {
 	@Override
 	public void renderHead(IHeaderResponse response) {
 		super.renderHead(response);
-		
-		// Add ethers.js from unpkg CDN (more reliable)
-		response.render(JavaScriptHeaderItem.forUrl(
-			"https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js", "ethers-js"));
 		
 		// Add basic styles
 		response.render(CssHeaderItem.forCSS(getStyles(), "web3-signin-styles"));
