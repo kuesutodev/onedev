@@ -16,11 +16,7 @@
 	</div>
 	<div class="card mt-6">
 		<div class="card-body">
-			<div class="alert alert-light-danger mb-5"><wicket:t>Restoring a snapshot replaces the current database, repositories, attachments, and instance assets. The server will enter maintenance mode while restore is running.</wicket:t></div>
-			<form wicket:id="restoreArchive">
-				<input wicket:id="archive" type="file" class="form-control mb-4">
-				<button wicket:id="restore" type="submit" class="btn btn-danger"><wicket:t>Restore Snapshot</wicket:t></button>
-			</form>
+			<div class="alert alert-light-info mb-0"><wicket:t>Destructive snapshot restoration is restricted to host CLI maintenance. Stop the server (or allow maintenance mode) and run <code>bin/restore-archive.sh &lt;path-to-archive.zip&gt;</code> (Windows: <code>bin\restore-archive.bat</code>) on the host.</wicket:t></div>
 		</div>
 	</div>
 </wicket:extend>

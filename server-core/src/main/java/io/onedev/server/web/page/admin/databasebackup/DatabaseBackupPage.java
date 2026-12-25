@@ -5,25 +5,20 @@ import io.onedev.commons.utils.ZipUtils;
 import io.onedev.server.OneDev;
 import io.onedev.server.cluster.ClusterService;
 import io.onedev.server.data.InstanceArchiveManager;
-import io.onedev.server.data.InstanceArchiveRestoreExecutor;
 import io.onedev.server.data.RepositoryArchiveMode;
 import io.onedev.server.service.SettingService;
 import io.onedev.server.data.DataService;
-import io.onedev.server.web.component.fileupload.FileUploadField;
 import io.onedev.server.web.editable.BeanContext;
 import io.onedev.server.web.page.admin.AdministrationPage;
 import org.apache.tika.mime.MimeTypes;
-import org.apache.wicket.AttributeModifier;
 import org.apache.wicket.Component;
 import org.apache.wicket.feedback.FencedFeedbackPanel;
 import org.apache.wicket.markup.html.basic.Label;
-import org.apache.wicket.markup.html.form.Button;
 import org.apache.wicket.markup.html.form.Form;
 import org.apache.wicket.markup.html.link.ResourceLink;
 import org.apache.wicket.model.LoadableDetachableModel;
 import org.apache.wicket.request.mapper.parameter.PageParameters;
 import org.apache.wicket.request.resource.AbstractResource;
-import org.apache.wicket.util.lang.Bytes;
 
 import static io.onedev.server.web.translation.Translation._T;
 
@@ -105,40 +100,6 @@ public class DatabaseBackupPage extends AdministrationPage {
 				"instance-backup-shallow.zip")));
 		form.add(new ResourceLink<Void>("backupArchiveNow",
 				newArchiveResource(RepositoryArchiveMode.FULL, "instance-backup.zip")));
-
-		var restoreForm = new Form<Void>("restoreArchive");
-		restoreForm.setMultiPart(true);
-		restoreForm.setMaxSize(Bytes.gigabytes(10));
-		var archiveField = new FileUploadField("archive");
-		archiveField.setRequired(true);
-		restoreForm.add(archiveField);
-		restoreForm.add(new Button("restore") {
-
-			@Override
-			public void onSubmit() {
-				super.onSubmit();
-				var uploads = archiveField.getFileUploads();
-				if (uploads == null || uploads.isEmpty()) {
-					error(_T("Please choose an archive file to restore"));
-					return;
-				}
-
-				File uploadedArchive = FileUtils.createTempFile("uploaded-instance-archive", ".zip");
-				try {
-					uploads.get(0).writeTo(uploadedArchive);
-					var logFile = OneDev.getInstance(InstanceArchiveRestoreExecutor.class).launch(uploadedArchive);
-					getSession().success(_T("Instance restore has been started. The server will enter maintenance mode and may become unavailable temporarily. Follow progress in " + logFile.getAbsolutePath()));
-					setResponsePage(DatabaseBackupPage.class);
-				} catch (Exception e) {
-					FileUtils.deletePath(uploadedArchive);
-					throw new RuntimeException(e);
-				}
-			}
-		});
-		restoreForm.add(AttributeModifier.append("class", "leave-confirm"));
-		restoreForm.get("restore").add(AttributeModifier.replace("onclick",
-				"return confirm('This will replace the current database, repositories, attachments, and instance assets. Continue?');"));
-		add(restoreForm);
 
 		add(form);
 	}
