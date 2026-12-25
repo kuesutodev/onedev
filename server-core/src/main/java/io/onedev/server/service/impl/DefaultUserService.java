@@ -70,6 +70,7 @@ import io.onedev.server.model.EmailAddress;
 import io.onedev.server.model.Project;
 import io.onedev.server.model.User;
 import io.onedev.server.model.support.TwoFactorAuthentication;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.model.support.code.BranchProtection;
 import io.onedev.server.model.support.code.TagProtection;
 import io.onedev.server.persistence.IdService;
@@ -184,6 +185,10 @@ public class DefaultUserService extends BaseEntityService<User> implements UserS
     @Override
 	public void update(User user, String oldName) {
 		Preconditions.checkState(!user.isNew());
+		if (SsoAccountHelper.isWalletAdminRequired()
+				&& !SsoAccountHelper.isActiveOrdinaryAdministrator(user)) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterUserMutation(true, user, query());
+		}
 		
     	user.setName(user.getName().toLowerCase());
     	
@@ -260,6 +265,9 @@ public class DefaultUserService extends BaseEntityService<User> implements UserS
     @Transactional
     @Override
 	public void delete(User user) {
+		if (SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterUserRemoval(true, user, query());
+		}
 		checkUsage(user);
     	
 		var query = getSession().createMutationQuery("update PullRequest set submitter=:unknown where submitter=:submitter");
@@ -409,6 +417,9 @@ public class DefaultUserService extends BaseEntityService<User> implements UserS
 	@Transactional
 	@Override
 	public void disable(User user) {
+		if (SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterUserRemoval(true, user, query());
+		}
 		checkUsage(user);
 		
 		for (var authorization: user.getProjectAuthorizations())
@@ -476,6 +487,9 @@ public class DefaultUserService extends BaseEntityService<User> implements UserS
 	@Transactional
 	@Override
 	public void convertToServiceAccount(User user) {
+		if (SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterUserRemoval(true, user, query());
+		}
 		for (var emailAddress: user.getEmailAddresses())
 			dao.remove(emailAddress);
 		for (var visit: user.getDashboardVisits())

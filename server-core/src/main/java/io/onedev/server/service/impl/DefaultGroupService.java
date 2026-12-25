@@ -24,6 +24,7 @@ import io.onedev.server.event.entity.EntityRemoved;
 import io.onedev.server.event.system.SystemStarting;
 import io.onedev.server.model.Group;
 import io.onedev.server.model.Project;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.model.support.code.BranchProtection;
 import io.onedev.server.model.support.code.TagProtection;
 import io.onedev.server.persistence.TransactionService;
@@ -78,6 +79,10 @@ public class DefaultGroupService extends BaseEntityService<Group> implements Gro
 	@Override
 	public void update(Group group, String oldName) {
 		Preconditions.checkState(!group.isNew());
+		if (!group.isAdministrator() && SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterGroupMutation(
+					true, group, false, SsoAccountHelper.queryAllUsersSafely(null));
+		}
 		if (oldName != null && !oldName.equals(group.getName())) {
 			for (Project project: projectService.query()) {
 				try {
@@ -99,6 +104,10 @@ public class DefaultGroupService extends BaseEntityService<Group> implements Gro
 	@Transactional
 	@Override
 	public void delete(Group group) {
+		if (group.isAdministrator() && SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterGroupMutation(
+					true, group, true, SsoAccountHelper.queryAllUsersSafely(null));
+		}
     	Usage usage = new Usage();
 		for (Project project: projectService.query()) {
 			try {

@@ -107,6 +107,103 @@ class SsoAccountHelperTest {
 		assertFalse(SsoAccountHelper.wouldLeaveAdministratorWithoutWallet(provider));
 	}
 
+	@Test
+	void preventsAdminLockoutAcrossUserGroupAndMembershipMutationsWhenRootIsPasswordOnly() {
+		// root (id=1) has only a password and NO linked wallet
+		var root = new User();
+		root.setId(User.ROOT_ID);
+		root.setName("root");
+
+		var adminGroup = new Group();
+		adminGroup.setId(20L);
+		adminGroup.setName("site-admins");
+		adminGroup.setAdministrator(true);
+
+		var backupAdminGroup = new Group();
+		backupAdminGroup.setId(21L);
+		backupAdminGroup.setName("backup-admins");
+		backupAdminGroup.setAdministrator(true);
+
+		var alice = new User();
+		alice.setId(2L);
+		alice.setName("alice");
+		var aliceMembership = new Membership();
+		aliceMembership.setId(300L);
+		aliceMembership.setUser(alice);
+		aliceMembership.setGroup(adminGroup);
+		alice.getMemberships().add(aliceMembership);
+
+		var connector = new TestWalletConnector();
+		connector.disablePassword = true;
+		connector.allowedSubjects = Set.of("0xAliceAdminWallet");
+
+		var provider = new SsoProvider();
+		provider.setId(110L);
+		provider.setName("evm");
+		provider.setConnector(connector);
+
+		var aliceWallet = new SsoAccount();
+		aliceWallet.setId(400L);
+		aliceWallet.setUser(alice);
+		aliceWallet.setProvider(provider);
+		aliceWallet.setSubject("0xAliceAdminWallet");
+		alice.getSsoAccounts().add(aliceWallet);
+
+		var allUsers = List.of(root, alice);
+
+		// Deleting, disabling, or converting alice while root lacks a wallet must fail closed
+		assertThrows(ExplicitException.class, () ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterUserRemoval(true, alice, allUsers));
+
+		alice.setDisabled(true);
+		assertThrows(ExplicitException.class, () ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterUserMutation(true, alice, allUsers));
+		alice.setDisabled(false);
+
+		alice.setType(User.Type.SERVICE);
+		assertThrows(ExplicitException.class, () ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterUserMutation(true, alice, allUsers));
+		alice.setType(User.Type.ORDINARY);
+
+		// Removing alice's sole admin group membership must fail closed
+		assertThrows(ExplicitException.class, () ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterMembershipsRemoval(
+						true, List.of(aliceMembership), allUsers));
+
+		// Clearing admin privilege on adminGroup or deleting adminGroup must fail closed
+		adminGroup.setAdministrator(false);
+		assertThrows(ExplicitException.class, () ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterGroupMutation(true, adminGroup, false, allUsers));
+		adminGroup.setAdministrator(true);
+		assertThrows(ExplicitException.class, () ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterGroupMutation(true, adminGroup, true, allUsers));
+
+		// If alice is also a member of backupAdminGroup, removing aliceMembership or deleting adminGroup succeeds
+		var secondMembership = new Membership();
+		secondMembership.setId(301L);
+		secondMembership.setUser(alice);
+		secondMembership.setGroup(backupAdminGroup);
+		alice.getMemberships().add(secondMembership);
+		assertDoesNotThrow(() ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterMembershipsRemoval(
+						true, List.of(aliceMembership), allUsers));
+		assertDoesNotThrow(() ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterGroupMutation(true, adminGroup, true, allUsers));
+		alice.getMemberships().remove(secondMembership);
+
+		// Once root also links a permitted wallet, deleting alice or adminGroup is safe
+		var rootWallet = new SsoAccount();
+		rootWallet.setId(401L);
+		rootWallet.setUser(root);
+		rootWallet.setProvider(provider);
+		rootWallet.setSubject("0xAliceAdminWallet");
+		root.getSsoAccounts().add(rootWallet);
+		assertDoesNotThrow(() ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterUserRemoval(true, alice, allUsers));
+		assertDoesNotThrow(() ->
+				SsoAccountHelper.ensureAdminWalletPreservedAfterGroupMutation(true, adminGroup, true, allUsers));
+	}
+
 	private static class TestWalletConnector extends SsoConnector {
 		private boolean disablePassword;
 		private Set<String> allowedSubjects = Set.of();

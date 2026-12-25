@@ -25,6 +25,7 @@ import com.google.common.collect.Maps;
 import io.onedev.server.model.Group;
 import io.onedev.server.model.Membership;
 import io.onedev.server.model.User;
+import io.onedev.server.model.support.administration.sso.SsoAccountHelper;
 import io.onedev.server.persistence.annotation.Sessional;
 import io.onedev.server.persistence.annotation.Transactional;
 import io.onedev.server.service.GroupService;
@@ -40,7 +41,17 @@ public class DefaultMembershipService extends BaseEntityService<Membership> impl
 
 	@Transactional
 	@Override
+	public void delete(Membership membership) {
+		delete(List.of(membership));
+	}
+
+	@Transactional
+	@Override
 	public void delete(Collection<Membership> memberships) {
+		if (SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterMembershipsRemoval(
+					true, memberships, SsoAccountHelper.queryAllUsersSafely(null));
+		}
 		for (Membership membership: memberships)
 			dao.remove(membership);
 	}
@@ -75,10 +86,18 @@ public class DefaultMembershipService extends BaseEntityService<Membership> impl
 				currentMap.put(membership.getGroup().getName(), membership));
 		
 		MapDifference<String, Membership> diff = Maps.difference(currentMap, syncMap);
+
+		boolean losesAdmin = SsoAccountHelper.isActiveOrdinaryAdministrator(user)
+				&& !user.isRoot()
+				&& syncMap.values().stream().noneMatch(m -> m.getGroup().isAdministrator());
+		if (losesAdmin && SsoAccountHelper.isWalletAdminRequired()) {
+			SsoAccountHelper.ensureAdminWalletPreservedAfterUserRemoval(
+					true, user, SsoAccountHelper.queryAllUsersSafely(null));
+		}
 		
 		for (var membership: diff.entriesOnlyOnLeft().values()) {
 			user.getMemberships().remove(membership);
-			delete(membership);
+			dao.remove(membership);
 		}
 		for (var membership: diff.entriesOnlyOnRight().values()) {
 			user.getMemberships().add(membership);
