@@ -4,6 +4,7 @@ import static io.onedev.server.persistence.PersistenceUtils.callWithTransaction;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -27,6 +28,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 import jakarta.inject.Inject;
@@ -65,6 +67,8 @@ public class InstanceArchiveManager {
 	static final int DEFAULT_MAX_ARCHIVE_ENTRIES = 250_000;
 
 	static final long DEFAULT_MAX_UNCOMPRESSED_BYTES = 20L * 1024 * 1024 * 1024;
+
+	private static final int MAX_MANIFEST_BYTES = 1024 * 1024;
 
 	private static final int STREAM_BUFFER_BYTES = 65_536;
 
@@ -137,6 +141,7 @@ public class InstanceArchiveManager {
 	public InstanceArchiveManifest restoreArchive(File archiveFile) {
 		var tempDir = createPrivateTempDir("restore-archive");
 		try {
+			preflightArchive(archiveFile, tempDir);
 			extractArchiveSafely(archiveFile, tempDir);
 			var manifest = readManifest(tempDir);
 			validateVersion(manifest);
@@ -152,6 +157,7 @@ public class InstanceArchiveManager {
 	public InstanceArchiveManifest verifyArchive(File archiveFile) {
 		var tempDir = createPrivateTempDir("verify-archive");
 		try {
+			preflightArchive(archiveFile, tempDir);
 			extractArchiveSafely(archiveFile, tempDir);
 			var manifest = readManifest(tempDir);
 			validateVersion(manifest);
@@ -232,6 +238,112 @@ public class InstanceArchiveManager {
 		return Files.getFileAttributeView(path, PosixFileAttributeView.class) != null;
 	}
 
+	void preflightArchive(File archiveFile, File stagingDir) {
+		if (archiveFile == null || !archiveFile.isFile())
+			throw new ExplicitException("Archive file not found: " + archiveFile);
+
+		try {
+			Path canonicalRoot = stagingDir.toPath().toRealPath();
+			int entryCount = 0;
+			long declaredBytes = 0;
+
+			try (var zipFile = new ZipFile(archiveFile, StandardCharsets.UTF_8)) {
+				ZipEntry manifestEntry = zipFile.getEntry(MANIFEST);
+				if (manifestEntry != null) {
+					if (manifestEntry.isDirectory())
+						throw new ExplicitException("Archive manifest must be a regular file");
+					byte[] manifestBytes = readBoundedEntryBytes(zipFile, manifestEntry);
+					var manifest = objectMapper.readValue(manifestBytes, InstanceArchiveManifest.class);
+					validateManifestMetadata(manifest);
+					validateVersion(manifest);
+				}
+
+				var entries = zipFile.entries();
+				while (entries.hasMoreElements()) {
+					ZipEntry entry = entries.nextElement();
+					entryCount++;
+					if (entryCount > maxArchiveEntries) {
+						throw new ExplicitException(
+								"Archive exceeds maximum entry count limit (" + maxArchiveEntries + ")");
+					}
+					String entryName = entry.getName();
+					boolean isDir = entry.isDirectory() || entryName.endsWith("/");
+					validateArchiveEntryPath(entryName, isDir, canonicalRoot);
+					if (entry.getSize() > 0) {
+						declaredBytes += entry.getSize();
+						if (declaredBytes > maxUncompressedBytes) {
+							throw new ExplicitException(
+									"Archive exceeds maximum uncompressed size limit (" + maxUncompressedBytes + " bytes)");
+						}
+					}
+				}
+			}
+
+			long requiredBytes = Math.max(declaredBytes, archiveFile.length());
+			long usableBytes = Files.getFileStore(canonicalRoot).getUsableSpace();
+			if (usableBytes > 0 && requiredBytes > usableBytes) {
+				throw new ExplicitException("Insufficient disk space in archive staging directory ("
+						+ usableBytes + " bytes available, at least " + requiredBytes + " bytes required)");
+			}
+		} catch (ExplicitException e) {
+			throw e;
+		} catch (IOException e) {
+			throw new ExplicitException("Failed to inspect archive: " + e.getMessage(), e);
+		}
+	}
+
+	private byte[] readBoundedEntryBytes(ZipFile zipFile, ZipEntry entry) throws IOException {
+		long maxManifestAllowed = Math.min(MAX_MANIFEST_BYTES, maxUncompressedBytes);
+		try (var input = zipFile.getInputStream(entry);
+				var output = new ByteArrayOutputStream()) {
+			byte[] buffer = new byte[8192];
+			long total = 0;
+			int read;
+			while ((read = input.read(buffer)) != -1) {
+				total += read;
+				if (total > maxUncompressedBytes) {
+					throw new ExplicitException(
+							"Archive exceeds maximum uncompressed size limit (" + maxUncompressedBytes + " bytes)");
+				}
+				if (total > maxManifestAllowed) {
+					throw new ExplicitException(
+							"Archive manifest exceeds maximum permitted size (" + MAX_MANIFEST_BYTES + " bytes)");
+				}
+				output.write(buffer, 0, read);
+			}
+			return output.toByteArray();
+		}
+	}
+
+	private Path validateArchiveEntryPath(String entryName, boolean isDirectory, Path canonicalRoot) {
+		if (entryName.isEmpty() || entryName.indexOf('\0') >= 0
+				|| entryName.contains("\\") || entryName.startsWith("/")
+				|| entryName.contains(":")) {
+			throw new ExplicitException("Invalid or unsafe archive entry path: " + entryName);
+		}
+
+		Path resolved = canonicalRoot.resolve(entryName).normalize();
+		if (resolved.equals(canonicalRoot) || !resolved.startsWith(canonicalRoot)) {
+			throw new ExplicitException("Archive entry escapes extraction root: " + entryName);
+		}
+
+		String normalized = canonicalRoot.relativize(resolved).toString().replace('\\', '/');
+		boolean allowed = (!isDirectory && MANIFEST.equals(normalized))
+				|| DB_DIR.equals(normalized)
+				|| normalized.startsWith(DB_DIR + "/")
+				|| (isDirectory && SITE_DIR.equals(normalized))
+				|| (SITE_DIR + "/" + PROJECTS_DIR).equals(normalized)
+				|| normalized.startsWith(SITE_DIR + "/" + PROJECTS_DIR + "/")
+				|| (SITE_DIR + "/" + ASSETS_DIR).equals(normalized)
+				|| normalized.startsWith(SITE_DIR + "/" + ASSETS_DIR + "/")
+				|| (SITE_DIR + "/" + LIB_DIR).equals(normalized)
+				|| normalized.startsWith(SITE_DIR + "/" + LIB_DIR + "/");
+		if (!allowed) {
+			throw new ExplicitException("Unexpected archive entry outside permitted segments: " + entryName);
+		}
+		return resolved;
+	}
+
 	void extractArchiveSafely(File archiveFile, File targetDir) {
 		if (archiveFile == null || !archiveFile.isFile())
 			throw new ExplicitException("Archive file not found: " + archiveFile);
@@ -254,18 +366,10 @@ public class InstanceArchiveManager {
 					}
 
 					String entryName = entry.getName();
-					if (entryName.isEmpty() || entryName.indexOf('\0') >= 0
-							|| entryName.contains("\\") || entryName.startsWith("/")
-							|| entryName.contains(":")) {
-						throw new ExplicitException("Invalid or unsafe archive entry path: " + entryName);
-					}
+					boolean isDir = entry.isDirectory() || entryName.endsWith("/");
+					Path resolved = validateArchiveEntryPath(entryName, isDir, canonicalRoot);
 
-					Path resolved = canonicalRoot.resolve(entryName).normalize();
-					if (!resolved.equals(canonicalRoot) && !resolved.startsWith(canonicalRoot)) {
-						throw new ExplicitException("Archive entry escapes extraction root: " + entryName);
-					}
-
-					if (entry.isDirectory() || entryName.endsWith("/")) {
+					if (isDir) {
 						ensureDirectoryNoSymlinks(canonicalRoot, resolved);
 						continue;
 					}
@@ -408,6 +512,20 @@ public class InstanceArchiveManager {
 		objectMapper.writerWithDefaultPrettyPrinter().writeValue(new File(tempDir, MANIFEST), manifest);
 	}
 
+	private void validateManifestMetadata(InstanceArchiveManifest manifest) {
+		if (!"full-instance-archive".equals(manifest.getType()))
+			throw new ExplicitException("Unsupported archive type: " + manifest.getType());
+		if (manifest.getFormatVersion() != InstanceArchiveManifest.CURRENT_FORMAT_VERSION) {
+			throw new ExplicitException("Unsupported archive format version: " + manifest.getFormatVersion());
+		}
+		if (!manifest.isDatabaseIncluded())
+			throw new ExplicitException("Archive does not include database data");
+		if (!manifest.isSiteIncluded())
+			throw new ExplicitException("Archive does not include site data");
+		if (manifest.getSegmentChecksums() == null || manifest.getSegmentChecksums().isEmpty())
+			throw new ExplicitException("Archive segment checksums not found");
+	}
+
 	private InstanceArchiveManifest readManifest(File tempDir) {
 		var manifestFile = new File(tempDir, MANIFEST);
 		if (!manifestFile.exists())
@@ -415,15 +533,7 @@ public class InstanceArchiveManager {
 
 		try {
 			var manifest = objectMapper.readValue(manifestFile, InstanceArchiveManifest.class);
-			if (!"full-instance-archive".equals(manifest.getType()))
-				throw new ExplicitException("Unsupported archive type: " + manifest.getType());
-			if (manifest.getFormatVersion() != InstanceArchiveManifest.CURRENT_FORMAT_VERSION) {
-				throw new ExplicitException("Unsupported archive format version: " + manifest.getFormatVersion());
-			}
-			if (!manifest.isDatabaseIncluded())
-				throw new ExplicitException("Archive does not include database data");
-			if (!manifest.isSiteIncluded())
-				throw new ExplicitException("Archive does not include site data");
+			validateManifestMetadata(manifest);
 			if (!new File(tempDir, DB_DIR).exists())
 				throw new ExplicitException("Archive database segment not found");
 			if (!new File(tempDir, SITE_DIR).exists())
@@ -434,8 +544,6 @@ public class InstanceArchiveManager {
 				throw new ExplicitException("Archive assets segment not found");
 			if (!new File(tempDir, SITE_DIR + "/" + LIB_DIR).exists())
 				throw new ExplicitException("Archive lib segment not found");
-			if (manifest.getSegmentChecksums() == null || manifest.getSegmentChecksums().isEmpty())
-				throw new ExplicitException("Archive segment checksums not found");
 			return manifest;
 		} catch (IOException e) {
 			throw new RuntimeException(e);
@@ -553,7 +661,9 @@ public class InstanceArchiveManager {
 		FileUtils.deletePath(targetGitDir);
 		FileUtils.createDir(targetGitDir.getParentFile());
 		var git = GitUtils.newGit().workingDir(targetGitDir.getParentFile());
-		git.addArgs("clone", "--bare", "--depth", "1", "--no-single-branch", "--no-local",
+		git.addArgs("-c", "core.hooksPath=/dev/null", "-c", "protocol.allow=never",
+				"-c", "protocol.file.allow=always",
+				"clone", "--bare", "--depth", "1", "--no-single-branch", "--no-local",
 				sourceGitDir.toURI().toString(), targetGitDir.getName());
 		git.execute(new LineConsumer() {
 

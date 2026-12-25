@@ -165,6 +165,44 @@ class InstanceArchiveManagerTest {
 		}
 	}
 
+	@Test
+	void preflightsManifestVersionBeforeExtractingSegmentsAndRejectsUnwhitelistedEntries() throws Exception {
+		// Wrong-version manifest placed after a huge db entry must fail on version preflight BEFORE extracting db/huge.xml
+		var wrongVersionManifest = new InstanceArchiveManifest();
+		wrongVersionManifest.setVersion("16.9.1");
+		wrongVersionManifest.setRepositoryMode(RepositoryArchiveMode.FULL);
+		var checksums = new LinkedHashMap<String, String>();
+		checksums.put("db", sha256("D:\n"));
+		wrongVersionManifest.setSegmentChecksums(checksums);
+		byte[] manifestBytes = mapper.writeValueAsBytes(wrongVersionManifest);
+
+		var boundedManager = new InstanceArchiveManager(null, mapper, 16, manifestBytes.length + 64);
+		var mismatchedWithLargePayload = Files.createTempFile(temporary, "preflight-version-", ".zip").toFile();
+		try (var zip = new ZipOutputStream(Files.newOutputStream(mismatchedWithLargePayload.toPath()))) {
+			zip.putNextEntry(new ZipEntry("db/huge.xml"));
+			zip.write(new byte[manifestBytes.length + 512]);
+			zip.closeEntry();
+			zip.putNextEntry(new ZipEntry("manifest.json"));
+			zip.write(manifestBytes);
+			zip.closeEntry();
+		}
+		var preflightError = assertThrows(ExplicitException.class,
+				() -> boundedManager.restoreArchive(mismatchedWithLargePayload));
+		assertTrue(preflightError.getMessage().contains("does not match current instance version"));
+
+		// Unexpected top-level or non-segment entries are rejected immediately
+		for (var unexpectedEntry : new String[] {"unexpected.txt", "bin/server.sh", "site/conf/wrapper.conf"}) {
+			var file = Files.createTempFile(temporary, "unexpected-", ".zip").toFile();
+			try (var zip = new ZipOutputStream(Files.newOutputStream(file.toPath()))) {
+				zip.putNextEntry(new ZipEntry(unexpectedEntry));
+				zip.write("bad".getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
+			}
+			var segmentError = assertThrows(ExplicitException.class, () -> manager.verifyArchive(file));
+			assertTrue(segmentError.getMessage().contains("outside permitted segments"));
+		}
+	}
+
 	private File archive(String version, RepositoryArchiveMode mode, boolean corrupt) throws Exception {
 		var manifest = new InstanceArchiveManifest();
 		manifest.setVersion(version);
